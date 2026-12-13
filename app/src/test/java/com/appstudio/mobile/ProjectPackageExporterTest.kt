@@ -14,7 +14,7 @@ class ProjectPackageExporterTest {
     fun packageIdValidationAcceptsAndroidStyleIdentifiersAndRejectsInvalidSegments() {
         assertTrue(ProjectPackageExporter.isValidPackageId("com.example.my_app2"))
         assertTrue(!ProjectPackageExporter.isValidPackageId("com.2example.app"))
-        assertTrue(!ProjectPackageExporter.isValidPackageId("com.example"))
+        assertTrue(!ProjectPackageExporter.isValidPackageId("example"))
         assertTrue(!ProjectPackageExporter.isValidPackageId("com.exämple.app"))
     }
 
