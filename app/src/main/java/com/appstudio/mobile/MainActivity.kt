@@ -245,6 +245,7 @@ private fun AppStudioApp() {
     var renameValue by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
     var previewDevice by remember { mutableStateOf("موبایل") }
+    var previewReloadKey by remember { mutableIntStateOf(0) }
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
@@ -770,26 +771,40 @@ private fun AppStudioApp() {
                         Modifier.fillMaxSize().padding(padding).background(Color.White)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().background(PageGray).padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             IconButton(onClick = { showPreview = false }) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت به ویرایشگر")
                             }
-                            Text("پیش‌نمایش", modifier = Modifier.weight(1f), fontSize = 16.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text("پیش‌نمایش زنده", fontSize = 14.sp, color = DeepNavy)
+                                Text(activeProject?.name ?: "پروژه فعال", fontSize = 11.sp, color = Color(0xFF8792A8), maxLines = 1)
+                            }
+                            Row(
+                                modifier = Modifier.background(Color(0xFFF1F4F9), RoundedCornerShape(14.dp)).padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 listOf("موبایل", "تبلت", "دسکتاپ").forEach { device ->
-                                    TextButton(
+                                    val selected = previewDevice == device
+                                    Surface(
                                         onClick = { previewDevice = device },
-                                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)
+                                        shape = RoundedCornerShape(11.dp),
+                                        color = if (selected) Color.White else Color.Transparent,
+                                        shadowElevation = if (selected) 1.dp else 0.dp
                                     ) {
                                         Text(
                                             device,
-                                            color = if (previewDevice == device) BrandBlue else Color.Gray,
-                                            fontSize = 11.sp
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                                            color = if (selected) BrandBlue else Color(0xFF68758A),
+                                            fontSize = 10.sp
                                         )
                                     }
                                 }
+                            }
+                            IconButton(onClick = { previewReloadKey++ }) {
+                                Icon(Icons.Default.Refresh, contentDescription = "بارگذاری دوباره پیش‌نمایش", tint = Color(0xFF52627A))
                             }
                             IconButton(onClick = { showPreview = false }) {
                                 Icon(Icons.Default.Code, contentDescription = "ویرایش HTML")
@@ -804,7 +819,7 @@ private fun AppStudioApp() {
                                 "دسکتاپ" -> 1024.dp
                                 else -> 390.dp
                             }
-                            key(activeProjectId, previewDevice) {
+                            key(activeProjectId, previewDevice, previewReloadKey) {
                                 AndroidView(
                                     modifier = Modifier
                                         .width(minOf(targetWidth, maxWidth))
