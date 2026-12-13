@@ -1,3 +1,48 @@
+
+import org.gradle.api.tasks.Exec
+
+val nativeProbeBuildDir = layout.buildDirectory.dir("generated/nativeProbe")
+val nativeProbeJniLibsDir = nativeProbeBuildDir.map { it.dir("jniLibs") }
+val nativeProbeExecutable = nativeProbeJniLibsDir.map { it.file("arm64-v8a/libappstudio_probe.so") }
+
+val buildNativeProbe by tasks.registering(Exec::class) {
+    val ndkVersion = "27.2.12479018"
+    val ndkPath = providers.environmentVariable("ANDROID_NDK_HOME")
+        .orElse(providers.environmentVariable("ANDROID_SDK_ROOT").map { "$it/ndk/$ndkVersion" })
+    val cmakeBuildDir = nativeProbeBuildDir.map { it.dir("cmake") }
+    inputs.files(fileTree("native-probe"))
+    outputs.file(nativeProbeExecutable)
+
+    doFirst {
+        val ndk = ndkPath.orNull
+            ?: throw GradleException("Android NDK $ndkVersion is required to build the debug native probe.")
+        val toolchain = file("$ndk/build/cmake/android.toolchain.cmake")
+        if (!toolchain.isFile) {
+            throw GradleException("Android NDK toolchain not found: $toolchain")
+        }
+        val outputDir = nativeProbeJniLibsDir.get().dir("arm64-v8a").asFile
+        outputDir.mkdirs()
+        commandLine(
+            "cmake",
+            "-S", file("native-probe").absolutePath,
+            "-B", cmakeBuildDir.get().asFile.absolutePath,
+            "-DCMAKE_TOOLCHAIN_FILE=${toolchain.absolutePath}",
+            "-DANDROID_ABI=arm64-v8a",
+            "-DANDROID_PLATFORM=android-24",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${outputDir.absolutePath}"
+        )
+    }
+}
+
+android.sourceSets.getByName("debug").jniLibs.srcDir(nativeProbeJniLibsDir)
+
+tasks.configureEach {
+    if (name == "mergeDebugNativeLibs") {
+        dependsOn(buildNativeProbe)
+    }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
