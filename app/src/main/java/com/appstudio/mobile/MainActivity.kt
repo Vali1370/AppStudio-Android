@@ -1,6 +1,11 @@
 package com.appstudio.mobile
 
 import android.os.Bundle
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import org.json.JSONArray
+import org.json.JSONObject
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -30,6 +35,58 @@ private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
 private val PageGray = Color(0xFFF4F4F6)
 
+private data class ManagedFile(
+    val uri: String,
+    val category: String,
+    val displayName: String
+)
+
+private fun loadManagedFiles(context: Context): List<ManagedFile> {
+    val raw = context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
+        .getString("managed_files", "[]") ?: "[]"
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            ManagedFile(
+                item.getString("uri"),
+                item.optString("category", "سایر"),
+                item.optString("displayName", "فایل بدون نام")
+            )
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun saveManagedFiles(context: Context, files: List<ManagedFile>) {
+    val array = JSONArray()
+    files.forEach { file ->
+        array.put(
+            JSONObject()
+                .put("uri", file.uri)
+                .put("category", file.category)
+                .put("displayName", file.displayName)
+        )
+    }
+    context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
+        .edit().putString("managed_files", array.toString()).apply()
+}
+
+private fun queryDisplayName(context: Context, uri: Uri): String {
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) cursor.getString(index) else null
+                } else null
+            } ?: (uri.lastPathSegment ?: "فایل بدون نام")
+    } catch (_: Exception) {
+        uri.lastPathSegment ?: "فایل بدون نام"
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,10 +96,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AppStudioApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
+    }
     var selectedTab by remember { mutableStateOf("ساخت") }
     var selectedFileType by remember { mutableStateOf("عکس") }
-    var files by remember { mutableStateOf(listOf<String>()) }
-    var projects by remember { mutableStateOf(listOf<String>()) }
+    var files by remember { mutableStateOf(loadManagedFiles(context)) }
+    var projects by remember {
+        mutableStateOf(preferences.getStringSet("projects", emptySet()).orEmpty().toList())
+    }
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
@@ -61,9 +124,25 @@ private fun AppStudioApp() {
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let {
-            files = files + it.toString()
-            notice = "فایل انتخاب شد. برای استفاده پایدار در پروژه، مرحله مدیریت URI و کپی امن فایل لازم است."
+        uri?.let { selectedUri ->
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    selectedUri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Some document providers do not offer persistable grants.
+            }
+            val newFile = ManagedFile(
+                uri = selectedUri.toString(),
+                category = selectedFileType,
+                displayName = queryDisplayName(context, selectedUri)
+            )
+            if (files.none { it.uri == newFile.uri }) {
+                files = files + newFile
+                saveManagedFiles(context, files)
+            }
+            notice = "فایل به فهرست منابع اضافه شد."
         }
     }
 
@@ -138,13 +217,34 @@ private fun AppStudioApp() {
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    if (files.isEmpty()) {
+                    val visibleFiles = files.filter { it.category == selectedFileType }
+                    if (visibleFiles.isEmpty()) {
                         Text("فایلی موجود نیست.", Modifier.align(Alignment.Center))
                     } else {
                         LazyColumn(Modifier.fillMaxSize().padding(10.dp)) {
-                            items(files) { uri ->
+                            items(visibleFiles, key = { it.uri }) { file ->
                                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                    Text(uri.substringAfterLast('/'), Modifier.padding(12.dp), fontSize = 12.sp)
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                                            Text(file.displayName, fontSize = 13.sp, maxLines = 2)
+                                            Text(file.category, fontSize = 11.sp, color = Color.Gray)
+                                        }
+                                        IconButton(onClick = {
+                                            files = files.filterNot { it.uri == file.uri }
+                                            saveManagedFiles(context, files)
+                                            try {
+                                                context.contentResolver.releasePersistableUriPermission(
+                                                    Uri.parse(file.uri),
+                                                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                                )
+                                            } catch (_: Exception) { }
+                                        }) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -268,6 +368,7 @@ private fun AppStudioApp() {
                 TextButton(onClick = {
                     if (projectName.isNotBlank()) {
                         projects = projects + projectName.trim()
+                        preferences.edit().putStringSet("projects", projects.toSet()).apply()
                         projectName = ""
                         showProjectDialog = false
                     }
