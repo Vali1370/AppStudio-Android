@@ -187,6 +187,9 @@ private fun AppStudioApp() {
     var activeProjectId by remember { mutableStateOf(projects.firstOrNull()?.id) }
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var exportAppLabel by remember { mutableStateOf("") }
+    var exportPackageId by remember { mutableStateOf("com.appstudio.generated") }
     var renameProjectId by remember { mutableStateOf<String?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
@@ -294,7 +297,7 @@ private fun AppStudioApp() {
                 val project = projects.firstOrNull { it.id == activeProjectId }
                     ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
                 val current = project.copy(html = html)
-                val bytes = ProjectPackageExporter.createZip(context, current)
+                val bytes = ProjectPackageExporter.createZip(context, current, exportAppLabel, exportPackageId)
                 context.contentResolver.openOutputStream(uri)?.use { output ->
                     output.write(bytes)
                     output.flush()
@@ -677,8 +680,9 @@ private fun AppStudioApp() {
                                         htmlImportPicker.launch(arrayOf("text/html", "text/plain", "application/xhtml+xml"))
                                     }) { Text("ورود HTML") }
                                     OutlinedButton(onClick = {
-                                        val name = activeProject?.name ?: "appstudio-project"
-                                        projectZipPicker.launch(ProjectPackageExporter.safeFileName(name) + ".zip")
+                                        exportAppLabel = activeProject?.name ?: "برنامه من"
+                                        exportPackageId = "com.appstudio.generated"
+                                        showExportDialog = true
                                     }) { Text("پروژه Android (ZIP)") }
                                 }
                             }
@@ -745,6 +749,50 @@ private fun AppStudioApp() {
             },
             dismissButton = {
                 TextButton(onClick = { showProjectDialog = false }) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (showExportDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = { Text("تنظیمات خروجی اندروید") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = exportAppLabel,
+                        onValueChange = { exportAppLabel = it },
+                        label = { Text("نام نمایشی برنامه") },
+                        supportingText = { Text("حداکثر ۴۰ نویسه") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = exportPackageId,
+                        onValueChange = { exportPackageId = it },
+                        label = { Text("شناسه بسته (Package ID)") },
+                        supportingText = { Text("مانند com.example.myapp؛ فقط حروف لاتین، عدد و زیرخط") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("آیکون پیش‌فرض AppStudio به خروجی اضافه می‌شود.", fontSize = 12.sp, color = Color.Gray)
+                    if (!ProjectPackageExporter.isValidPackageId(exportPackageId.trim())) {
+                        Text("شناسه بسته معتبر نیست؛ باید حداقل دو بخش داشته باشد.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = exportAppLabel.isNotBlank() && ProjectPackageExporter.isValidPackageId(exportPackageId.trim()),
+                    onClick = {
+                        val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".zip"
+                        showExportDialog = false
+                        projectZipPicker.launch(fileName)
+                    }
+                ) { Text("ساخت فایل ZIP") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportDialog = false }) { Text("انصراف") }
             }
         )
     }
