@@ -13,10 +13,15 @@ object ProjectPackageExporter {
         project: StudioProject,
         appLabelInput: String = project.name,
         packageIdInput: String = "com.appstudio.generated",
-        launcherIconPng: ByteArray? = null
+        launcherIconPng: ByteArray? = null,
+        versionNameInput: String = "1.0.0",
+        versionCodeInput: Int = 1
     ): ByteArray {
         val packageId = packageIdInput.trim()
         require(isValidPackageId(packageId)) { "شناسه بسته معتبر نیست؛ نمونه: com.example.myapp" }
+        val versionName = versionNameInput.trim()
+        require(versionName.isNotBlank() && versionName.length <= 32) { "نام نسخه باید بین ۱ تا ۳۲ نویسه باشد." }
+        require(versionCodeInput > 0) { "کد نسخه باید عدد صحیح مثبت باشد." }
         val safeLabel = appLabelInput.trim().ifBlank { project.name }.take(40)
         val html = ProjectAssets.exportHtml(context, project.id, project.html)
         val manifest = JSONObject()
@@ -25,6 +30,8 @@ object ProjectPackageExporter {
             .put("projectName", project.name)
             .put("appLabel", safeLabel)
             .put("applicationId", packageId)
+            .put("versionName", versionName)
+            .put("versionCode", versionCodeInput)
             .put("createdAt", project.createdAt)
             .put("exportedAt", System.currentTimeMillis())
             .put("entryPoint", "app/src/main/assets/index.html")
@@ -42,6 +49,10 @@ object ProjectPackageExporter {
             3. Gradle Sync را انجام دهید.
             4. از منوی Build گزینه Build APK(s) را اجرا کنید.
             5. برای انتشار، APK را با کلید امضای شخصی خود امضا کنید.
+
+            نام نسخه: ${versionName}
+            کد نسخه: ${versionCodeInput}
+            برای هر به‌روزرسانی منتشرشده، versionCode را افزایش دهید.
 
             این بسته سورس پروژه Android است، نه فایل APK آماده.
             برنامه با پوسته Android و WebView آفلاین اجرا می‌شود.
@@ -80,8 +91,8 @@ object ProjectPackageExporter {
                             applicationId '$packageId'
                             minSdk 24
                             targetSdk 35
-                            versionCode 1
-                            versionName '1.0'
+                            versionCode ${versionCodeInput}
+                            versionName '${versionName.replace("'", "\'")}'
                         }
                     }
                 """.trimIndent())
