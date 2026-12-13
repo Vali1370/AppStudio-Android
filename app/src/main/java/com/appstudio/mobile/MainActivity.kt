@@ -61,7 +61,7 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
         when (block.kind) {
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
             "دکمه" -> "<button type=\"button\" style=\"$style;border:0;cursor:pointer\">$text</button>"
-            "تصویر" -> if (block.text.startsWith("data:image/")) "<img src=\"$text\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>"
+            "تصویر" -> { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text))) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>" }
             else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
     }
@@ -252,7 +252,9 @@ private fun AppStudioApp() {
                 val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
                 require(mime.startsWith("image/")) { "فایل انتخاب‌شده تصویر نیست." }
                 val dataUri = "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
-                val next = canvasBlocks + CanvasBlock("تصویر", dataUri)
+                val projectId = activeProjectId ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
+                val assetRef = ProjectAssets.storeDataUri(context, projectId, dataUri)
+                val next = canvasBlocks + CanvasBlock("تصویر", assetRef)
                 canvasBlocks = next
                 selectedBlock = next.lastIndex
                 saveCanvas(context, next)
@@ -270,7 +272,7 @@ private fun AppStudioApp() {
         if (uri != null) {
             try {
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                    it.write(html)
+                    it.write(activeProjectId?.let { id -> ProjectAssets.exportHtml(context, id, html) } ?: html)
                 }
                 notice = "فایل HTML با موفقیت ذخیره شد."
             } catch (error: Exception) {
@@ -594,8 +596,10 @@ private fun AppStudioApp() {
                                         settings.loadWithOverviewMode = false
                                         settings.builtInZoomControls = true
                                         settings.displayZoomControls = false
-                                        settings.allowFileAccess = false
+                                        settings.allowFileAccess = true
                                         settings.allowContentAccess = false
+                                        settings.allowFileAccessFromFileURLs = false
+                                        settings.allowUniversalAccessFromFileURLs = false
                                         isVerticalScrollBarEnabled = true
                                         isHorizontalScrollBarEnabled = true
                                     }
@@ -605,7 +609,7 @@ private fun AppStudioApp() {
                                     if (webView.tag != content) {
                                         webView.tag = content
                                         webView.loadDataWithBaseURL(
-                                            "https://appstudio.local/",
+                                            activeProjectId?.let { id -> ProjectAssets.previewBaseUrl(context, id) } ?: "https://appstudio.local/",
                                             content,
                                             "text/html",
                                             "UTF-8",
@@ -872,7 +876,7 @@ private fun VisualEditorScreen(
                             onStyle(selectedIndex, blocks[selectedIndex].textColor, blocks[selectedIndex].backgroundColor, size.toInt())
                         }, valueRange = 10f..48f)
                     }
-                    if (blocks[selectedIndex].kind == "تصویر" && blocks[selectedIndex].text.startsWith("data:image/")) {
+                    if (blocks[selectedIndex].kind == "تصویر" && (blocks[selectedIndex].text.startsWith("data:image/") || ProjectAssets.isStoredAsset(blocks[selectedIndex].text))) {
                         Text("تصویر داخل پروژه ذخیره شده است.", color = Color.Gray, fontSize = 13.sp)
                         OutlinedButton(onClick = onPickImage) { Text("جایگزینی تصویر") }
                     } else {
