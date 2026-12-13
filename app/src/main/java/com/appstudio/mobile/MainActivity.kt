@@ -498,10 +498,11 @@ private fun AppStudioApp() {
     ) { padding ->
         when (selectedTab) {
             "فایل‌ها" -> Row(
-                Modifier.fillMaxSize().padding(padding).background(PageGray)
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC))
             ) {
                 Column(
-                    Modifier.width(104.dp).fillMaxHeight().background(Color.White)
+                    Modifier.width(92.dp).fillMaxHeight().background(Color.White).padding(horizontal = 5.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     fileTypes.keys.forEach { type ->
                         val icon = when (type) {
@@ -511,32 +512,75 @@ private fun AppStudioApp() {
                             "پی‌دی‌اف" -> Icons.Default.PictureAsPdf
                             else -> Icons.Default.FontDownload
                         }
+                        val active = selectedFileType == type
                         Column(
                             Modifier.fillMaxWidth().clickable { selectedFileType = type }
-                                .background(if (selectedFileType == type) Color(0xFFEAF5FF) else Color.White)
-                                .padding(vertical = 13.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .background(if (active) Color(0xFFEAF0FF) else Color.Transparent, RoundedCornerShape(14.dp))
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Icon(icon, contentDescription = type, modifier = Modifier.size(29.dp))
-                            Text(type, fontSize = 13.sp)
+                            Icon(icon, contentDescription = type, tint = if (active) Color(0xFF315FEA) else Color(0xFF8792A8), modifier = Modifier.size(25.dp))
+                            Text(type, fontSize = 11.sp, color = if (active) Color(0xFF315FEA) else Color(0xFF64748B), fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
                         }
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
+                Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 14.dp)) {
                     val visibleFiles = files.filter { it.category == selectedFileType }
+                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("منابع پروژه", fontSize = 20.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("$selectedFileType · ${visibleFiles.size} فایل", fontSize = 11.sp, color = Color(0xFF8792A8))
+                        }
+                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFEAF0FF)) {
+                            Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(10.dp).size(20.dp))
+                        }
+                    }
                     if (visibleFiles.isEmpty()) {
-                        Text("فایلی موجود نیست.", Modifier.align(Alignment.Center))
+                        Card(
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Default.Inventory2, null, tint = Color(0xFF315FEA), modifier = Modifier.size(38.dp))
+                                Text("هنوز فایلی اضافه نشده", color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                Text("منابعی مثل تصویر، ویدیو و فونت را از دستگاه انتخاب کنید.", color = Color(0xFF8792A8), fontSize = 11.sp)
+                                OutlinedButton(onClick = { filePicker.launch(arrayOf(fileTypes[selectedFileType] ?: "*/*")) }, shape = RoundedCornerShape(12.dp)) {
+                                    Icon(Icons.Default.Add, null)
+                                    Text("افزودن فایل")
+                                }
+                            }
+                        }
                     } else {
-                        LazyColumn(Modifier.fillMaxSize().padding(10.dp)) {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
                             items(visibleFiles, key = { it.uri }) { file ->
-                                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Card(
+                                    Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                ) {
                                     Row(
-                                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                                            Text(file.displayName, fontSize = 13.sp, maxLines = 2)
-                                            Text(file.category, fontSize = 11.sp, color = Color.Gray)
+                                        Box(Modifier.size(40.dp).background(Color(0xFFF0F4FA), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                            Icon(when (file.category) {
+                                                "عکس" -> Icons.Default.Image
+                                                "موسیقی" -> Icons.Default.MusicNote
+                                                "ویدیو" -> Icons.Default.VideoFile
+                                                "پی‌دی‌اف" -> Icons.Default.PictureAsPdf
+                                                else -> Icons.Default.InsertDriveFile
+                                            }, null, tint = Color(0xFF315FEA))
+                                        }
+                                        Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                            Text(file.displayName, fontSize = 12.sp, maxLines = 2, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                                            Text(file.category, fontSize = 10.sp, color = Color(0xFF8792A8))
                                         }
                                         IconButton(onClick = {
                                             files = files.filterNot { it.uri == file.uri }
@@ -548,18 +592,13 @@ private fun AppStudioApp() {
                                                 )
                                             } catch (_: Exception) { }
                                         }) {
-                                            Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل")
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل", tint = Color(0xFFDC6470))
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    FloatingActionButton(
-                        onClick = { filePicker.launch(arrayOf(fileTypes[selectedFileType] ?: "*/*")) },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-                        containerColor = BrandBlue
-                    ) { Icon(Icons.Default.Add, contentDescription = "افزودن فایل", tint = Color.White) }
                 }
             }
 
@@ -1120,57 +1159,91 @@ private fun VisualEditorScreen(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.background(PageGray).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier.background(Color(0xFFF4F6FC)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("ویرایشگر بصری", fontSize = 22.sp, color = DeepNavy)
-        Text("اجزای صفحه را اضافه و انتخاب کنید؛ تغییرات به‌صورت محلی ذخیره می‌شوند.", fontSize = 12.sp, color = Color.Gray)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = { onAdd("عنوان", "عنوان جدید") }) { Text("+ متن") }
-            OutlinedButton(onClick = { onAdd("دکمه", "دکمه جدید") }) { Text("+ دکمه") }
-            OutlinedButton(onClick = onPickImage) { Text("+ تصویر از گالری") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("ویرایشگر بصری", fontSize = 22.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("اجزای صفحه را طراحی و شخصی‌سازی کنید", fontSize = 12.sp, color = Color(0xFF8792A8))
+            }
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFEAF0FF)) {
+                Icon(Icons.Default.Palette, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(10.dp))
+            }
         }
-        Button(onClick = onSyncHtml, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Code, contentDescription = null)
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("افزودن جزء", fontSize = 13.sp, color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedButton(onClick = { onAdd("عنوان", "عنوان جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Icon(Icons.Default.Title, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("عنوان", fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = { onAdd("دکمه", "دکمه جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("دکمه", fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = onPickImage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Icon(Icons.Default.AddPhotoAlternate, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("تصویر", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        Button(
+            onClick = onSyncHtml,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF315FEA))
+        ) {
+            Icon(Icons.Default.Visibility, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("تبدیل طراحی به HTML و مشاهده پیش‌نمایش")
+            Text("ساخت HTML و مشاهده پیش‌نمایش")
         }
         Card(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(20.dp)
         ) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("پیش‌نمایش صفحه", color = Color.Gray, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("بوم طراحی", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("${blocks.size} جزء", color = Color(0xFF8792A8), fontSize = 11.sp)
+                }
                 if (blocks.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-                        Text("از نوار بالا یک جزء اضافه کنید.", color = Color.Gray)
+                    Column(Modifier.fillMaxWidth().height(180.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(Icons.Default.Widgets, null, tint = Color(0xFFB4C0D4), modifier = Modifier.size(42.dp))
+                        Text("صفحه هنوز خالی است", color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text("از بخش افزودن جزء شروع کنید.", color = Color(0xFF8792A8), fontSize = 11.sp)
                     }
                 }
                 blocks.forEachIndexed { index, block ->
                     val selected = selectedIndex == index
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { onSelect(index) },
-                        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, BrandBlue) else null,
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (selected) Color(0xFFEAF5FF) else Color(0xFFF7F8FA)
-                        )
+                        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF315FEA)) else null,
+                        colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFEAF0FF) else Color(0xFFF7F8FC)),
+                        shape = RoundedCornerShape(15.dp)
                     ) {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            when (block.kind) {
-                                "دکمه" -> Button(
-                                    onClick = { onSelect(index) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = colorFromHex(block.backgroundColor), contentColor = colorFromHex(block.textColor))
-                                ) { Text(block.text, fontSize = block.fontSize.sp) }
-                                "تصویر" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.Image, null, tint = BrandBlue, modifier = Modifier.size(38.dp))
-                                    Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp, modifier = Modifier.background(colorFromHex(block.backgroundColor), RoundedCornerShape(8.dp)).padding(8.dp))
-                                }
-                                else -> Text(block.text, fontSize = block.fontSize.sp, color = colorFromHex(block.textColor), modifier = Modifier.background(colorFromHex(block.backgroundColor), RoundedCornerShape(8.dp)).padding(8.dp))
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = RoundedCornerShape(10.dp), color = Color.White) {
+                                Icon(when (block.kind) {
+                                    "دکمه" -> Icons.Default.SmartButton
+                                    "تصویر" -> Icons.Default.Image
+                                    else -> Icons.Default.Title
+                                }, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(8.dp).size(19.dp))
                             }
+                            Box(Modifier.weight(1f).padding(horizontal = 10.dp).background(colorFromHex(block.backgroundColor), RoundedCornerShape(10.dp)).padding(10.dp), contentAlignment = Alignment.Center) {
+                                when (block.kind) {
+                                    "دکمه" -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
+                                    "تصویر" -> Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
+                                    else -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
+                                }
+                            }
+                            if (selected) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF315FEA), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -1180,39 +1253,42 @@ private fun VisualEditorScreen(
             var editedText by remember(selectedIndex, blocks[selectedIndex].text) {
                 mutableStateOf(blocks[selectedIndex].text)
             }
-            Card {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("تنظیم جزء انتخاب‌شده: ${blocks[selectedIndex].kind}")
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("تنظیم جزء انتخاب‌شده", color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(blocks[selectedIndex].kind, color = Color(0xFF315FEA), fontSize = 11.sp)
+                    }
                     val palette = listOf("#172033", "#FFFFFF", "#258DDF", "#E53935", "#2E7D32", "#7B1FA2", "#FFB300")
-                    Text("رنگ متن")
+                    Text("رنگ متن", fontSize = 12.sp, color = Color(0xFF64748B))
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         palette.forEach { hex ->
-                            Box(Modifier.size(30.dp).background(colorFromHex(hex), RoundedCornerShape(8.dp)).clickable {
+                            Box(Modifier.size(28.dp).background(colorFromHex(hex), RoundedCornerShape(9.dp)).clickable {
                                 onStyle(selectedIndex, hex, blocks[selectedIndex].backgroundColor, blocks[selectedIndex].fontSize)
                             }, contentAlignment = Alignment.Center) {
-                                if (blocks[selectedIndex].textColor == hex) Icon(Icons.Default.Check, null, tint = if (hex == "#FFFFFF" || hex == "#FFB300") Color.Black else Color.White, modifier = Modifier.size(17.dp))
+                                if (blocks[selectedIndex].textColor == hex) Icon(Icons.Default.Check, null, tint = if (hex == "#FFFFFF" || hex == "#FFB300") Color.Black else Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
-                    Text("رنگ پس‌زمینه")
+                    Text("رنگ پس‌زمینه", fontSize = 12.sp, color = Color(0xFF64748B))
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         palette.forEach { hex ->
-                            Box(Modifier.size(30.dp).background(colorFromHex(hex), RoundedCornerShape(8.dp)).clickable {
+                            Box(Modifier.size(28.dp).background(colorFromHex(hex), RoundedCornerShape(9.dp)).clickable {
                                 onStyle(selectedIndex, blocks[selectedIndex].textColor, hex, blocks[selectedIndex].fontSize)
                             }, contentAlignment = Alignment.Center) {
-                                if (blocks[selectedIndex].backgroundColor == hex) Icon(Icons.Default.Check, null, tint = if (hex == "#FFFFFF" || hex == "#FFB300") Color.Black else Color.White, modifier = Modifier.size(17.dp))
+                                if (blocks[selectedIndex].backgroundColor == hex) Icon(Icons.Default.Check, null, tint = if (hex == "#FFFFFF" || hex == "#FFB300") Color.Black else Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
                     if (blocks[selectedIndex].kind != "تصویر") {
-                        Text("اندازه متن: ${blocks[selectedIndex].fontSize}")
+                        Text("اندازه متن: ${blocks[selectedIndex].fontSize}", fontSize = 12.sp, color = Color(0xFF64748B))
                         Slider(value = blocks[selectedIndex].fontSize.toFloat(), onValueChange = { size ->
                             onStyle(selectedIndex, blocks[selectedIndex].textColor, blocks[selectedIndex].backgroundColor, size.toInt())
                         }, valueRange = 10f..48f)
                     }
                     if (blocks[selectedIndex].kind == "تصویر" && (blocks[selectedIndex].text.startsWith("data:image/") || ProjectAssets.isStoredAsset(blocks[selectedIndex].text))) {
-                        Text("تصویر داخل پروژه ذخیره شده است.", color = Color.Gray, fontSize = 13.sp)
-                        OutlinedButton(onClick = onPickImage) { Text("جایگزینی تصویر") }
+                        Text("تصویر داخل پروژه ذخیره شده است.", color = Color(0xFF8792A8), fontSize = 12.sp)
+                        OutlinedButton(onClick = onPickImage, shape = RoundedCornerShape(12.dp)) { Text("جایگزینی تصویر") }
                     } else {
                         OutlinedTextField(
                             value = editedText,
@@ -1222,25 +1298,18 @@ private fun VisualEditorScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("متن یا عنوان") },
+                            shape = RoundedCornerShape(13.dp),
                             singleLine = true
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(onClick = { onMove(selectedIndex, -1) }, enabled = selectedIndex > 0) {
-                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "انتقال به بالا")
-                            }
-                            IconButton(onClick = { onMove(selectedIndex, 1) }, enabled = selectedIndex < blocks.lastIndex) {
-                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "انتقال به پایین")
-                            }
+                            IconButton(onClick = { onMove(selectedIndex, -1) }, enabled = selectedIndex > 0) { Icon(Icons.Default.KeyboardArrowUp, "انتقال به بالا") }
+                            IconButton(onClick = { onMove(selectedIndex, 1) }, enabled = selectedIndex < blocks.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, "انتقال به پایین") }
                         }
                         TextButton(onClick = { onDelete(selectedIndex) }) {
-                            Icon(Icons.Default.DeleteOutline, null)
-                            Text("حذف جزء")
+                            Icon(Icons.Default.DeleteOutline, null, tint = Color(0xFFDC6470))
+                            Text("حذف جزء", color = Color(0xFFDC6470))
                         }
                     }
                 }
