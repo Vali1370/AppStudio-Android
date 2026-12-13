@@ -38,6 +38,41 @@ private val PageGray = Color(0xFFF4F4F6)
 
 private data class CanvasBlock(val kind: String, val text: String)
 
+private fun String.escapeHtml(): String = replace("&", "&amp;")
+    .replace("<", "&lt;").replace(">", "&gt;")
+    .replace("\"", "&quot;").replace("'", "&#39;")
+
+private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
+    val safeTitle = title.escapeHtml()
+    val content = blocks.joinToString("\\n") { block ->
+        val text = block.text.escapeHtml()
+        when (block.kind) {
+            "عنوان" -> "<h1>$text</h1>"
+            "دکمه" -> "<button type=\"button\">$text</button>"
+            "تصویر" -> "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">▧<span>$text</span></div>"
+            else -> "<p>$text</p>"
+        }
+    }
+    return """<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$safeTitle</title>
+<style>
+*{box-sizing:border-box}html{min-height:100%;background:#f4f6fb}
+body{margin:0;padding:24px;font-family:Tahoma,Arial,sans-serif;color:#172033;line-height:1.8}
+main{width:100%;max-width:760px;min-height:240px;margin:0 auto;padding:24px;background:#fff;border-radius:18px;box-shadow:0 8px 30px #15254a12}
+h1{font-size:clamp(24px,5vw,36px);margin:0 0 16px}
+p{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+button{border:0;border-radius:10px;padding:12px 20px;background:#258DDF;color:white;font-size:16px;cursor:pointer}
+.image-placeholder{min-height:150px;margin:12px 0;border:2px dashed #9bbbd5;border-radius:12px;background:#f3f8fc;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#47718e;font-size:32px}
+.image-placeholder span{font-size:14px}
+@media(max-width:480px){body{padding:10px}main{padding:16px;border-radius:12px}}
+</style></head>
+<body><main>$content</main></body></html>"""
+}
+
 private fun loadCanvas(context: Context): List<CanvasBlock> {
     val raw = context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .getString("visual_canvas", "[]") ?: "[]"
@@ -391,6 +426,12 @@ private fun AppStudioApp() {
             }
 
             "ویرایشگر" -> VisualEditorScreen(
+                onSyncHtml = {
+                    html = buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "برنامه من")
+                    persistWorkspace(updatedHtml = html)
+                    selectedTab = "ساخت"
+                    showPreview = true
+                },
                 blocks = canvasBlocks,
                 selectedIndex = selectedBlock,
                 onSelect = { selectedBlock = it },
@@ -620,6 +661,7 @@ private fun HomeAction(title: String, subtitle: String, onClick: () -> Unit) {
 
 @Composable
 private fun VisualEditorScreen(
+    onSyncHtml: () -> Unit,
     blocks: List<CanvasBlock>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
@@ -638,6 +680,11 @@ private fun VisualEditorScreen(
             OutlinedButton(onClick = { onAdd("عنوان", "عنوان جدید") }) { Text("+ متن") }
             OutlinedButton(onClick = { onAdd("دکمه", "دکمه جدید") }) { Text("+ دکمه") }
             OutlinedButton(onClick = { onAdd("تصویر", "محل تصویر") }) { Text("+ تصویر") }
+        }
+        Button(onClick = onSyncHtml, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Code, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("تبدیل طراحی به HTML و مشاهده پیش‌نمایش")
         }
         Card(
             modifier = Modifier.weight(1f).fillMaxWidth(),
