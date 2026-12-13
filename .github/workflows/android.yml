@@ -48,7 +48,7 @@ jobs:
           test -s app/src/main/assets/gradle-wrapper/gradlew
           test -s app/src/main/assets/gradle-wrapper/gradlew.bat
           test -s app/src/main/assets/gradle-wrapper/gradle-wrapper.jar
-          grep -Fqx 'distributionUrl=\u005chttps\u005c://services.gradle.org/distributions/gradle-8.9-bin.zip' app/src/main/assets/gradle-wrapper/gradle-wrapper.properties
+          grep -Fqx 'distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-bin.zip' app/src/main/assets/gradle-wrapper/gradle-wrapper.properties
           grep -Fq 'gradle-wrapper/gradle-wrapper.jar' app/src/main/java/com/appstudio/mobile/ProjectPackageExporter.kt
 
       - name: Build AppStudio debug APK
