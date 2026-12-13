@@ -68,12 +68,12 @@ jobs:
 
           config = Path("openjdk/make/autoconf/build-aux/config.sub")
           source = config.read_text()
-          marker = "while test $# -gt 0 ; do\\n    case $1 in\\n"
+          marker = "while test $# -gt 0 ; do\n    case $1 in\n"
           android_case = (
-              "        *-android* )\\n"
-              "            echo $1\\n"
-              "            exit\\n"
-              "            ;;\\n"
+              "        *-android* )\n"
+              "            echo $1\n"
+              "            exit\n"
+              "            ;;\n"
           )
           assert source.count(marker) == 1, "config.sub wrapper layout changed"
           assert "*-android*" not in source, "Android triplet handling already exists; review manually"
@@ -83,9 +83,9 @@ jobs:
           lines = jdwp.read_text().splitlines(keepends=True)
           start = next(i for i, line in enumerate(lines) if line.startswith("# JDWP_LOGGING causes"))
           cflags = next(i for i in range(start, len(lines)) if "CFLAGS := $(CFLAGS_JDKLIB) -DJDWP_LOGGING," in lines[i])
-          lines.insert(cflags + 1, "    CXXFLAGS := $(CXXFLAGS_JDKLIB), " + chr(92) + "\\n")
+          lines.insert(cflags + 1, "    CXXFLAGS := $(CXXFLAGS_JDKLIB), " + chr(92) + "\n")
           header = next(i for i in range(start, len(lines)) if lines[i].strip().startswith("libjdwp/export,"))
-          lines.insert(header + 1, "    EXTRA_SRC := java.base:libtinyiconv, " + chr(92) + "\\n")
+          lines.insert(header + 1, "    EXTRA_SRC := java.base:libtinyiconv, " + chr(92) + "\n")
           jdwp.write_text("".join(lines))
           PY
             rm openjdk/make/autoconf/build-aux/config.sub.rej
