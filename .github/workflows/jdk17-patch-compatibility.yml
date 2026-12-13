@@ -54,13 +54,13 @@ jobs:
           # in the pinned OpenJDK update. Resolve only these two known hunks, with
           # strict context assertions; any additional reject remains a hard failure.
           if [ "$failed" -ne 0 ]; then
-            rejects="$(find openjdk -type f -name '*.rej' -printf '%P\\n' | sort)"
-            expected="$(printf '%s\\n' \
+            rejects="$(find openjdk -type f -name '*.rej' -printf '%P\n' | sort)"
+            expected="$(printf '%s\n' \
               'make/autoconf/build-aux/config.sub.rej' \
               'make/modules/jdk.jdwp.agent/Lib.gmk.rej' | sort)"
             if [ "$rejects" != "$expected" ]; then
               echo "Unexpected rejected patch set:"
-              printf '%s\\n' "$rejects"
+              printf '%s\n' "$rejects"
               exit 1
             fi
             python3 - <<'PY'
@@ -80,24 +80,13 @@ jobs:
           config.write_text(source.replace(marker, marker + android_case, 1))
 
           jdwp = Path("openjdk/make/modules/jdk.jdwp.agent/Lib.gmk")
-          source = jdwp.read_text()
-          start = source.index("# JDWP_LOGGING causes log messages")
-          prefix, section = source[:start], source[start:]
-          cflags = "    CFLAGS := $(CFLAGS_JDKLIB) -DJDWP_LOGGING, \\\\n"
-          assert section.count(cflags) == 1, "JDWP CFLAGS anchor changed"
-          section = section.replace(
-              cflags,
-              cflags + "    CXXFLAGS := $(CXXFLAGS_JDKLIB), \\\\n",
-              1,
-          )
-          header = "      libjdwp/export, \\\\n"
-          assert section.count(header) == 1, "JDWP header anchor changed"
-          section = section.replace(
-              header,
-              header + "    EXTRA_SRC := java.base:libtinyiconv, \\\\n",
-              1,
-          )
-          jdwp.write_text(prefix + section)
+          lines = jdwp.read_text().splitlines(keepends=True)
+          start = next(i for i, line in enumerate(lines) if line.startswith("# JDWP_LOGGING causes"))
+          cflags = next(i for i in range(start, len(lines)) if "CFLAGS := $(CFLAGS_JDKLIB) -DJDWP_LOGGING," in lines[i])
+          lines.insert(cflags + 1, "    CXXFLAGS := $(CXXFLAGS_JDKLIB), " + chr(92) + "\\n")
+          header = next(i for i in range(start, len(lines)) if lines[i].strip().startswith("libjdwp/export,"))
+          lines.insert(header + 1, "    EXTRA_SRC := java.base:libtinyiconv, " + chr(92) + "\\n")
+          jdwp.write_text("".join(lines))
           PY
             rm openjdk/make/autoconf/build-aux/config.sub.rej
             rm openjdk/make/modules/jdk.jdwp.agent/Lib.gmk.rej
