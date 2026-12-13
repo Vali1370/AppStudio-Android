@@ -100,6 +100,41 @@ class ProjectPackageExporterTest {
     }
 
     @Test
+    fun customLauncherIconReplacesDefaultVectorIcon() {
+        val context = RuntimeEnvironment.getApplication()
+        val project = StudioProject(
+            id = "ci-custom-icon",
+            name = "Custom Icon Test",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = "<html><body>Icon</body></html>",
+            blocks = emptyList()
+        )
+        val iconBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val archive = ProjectPackageExporter.createZip(
+            context = context,
+            project = project,
+            packageIdInput = "com.appstudio.customicon",
+            launcherIconPng = iconBytes
+        )
+
+        val entries = mutableMapOf<String, ByteArray>()
+        java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(archive)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+            }
+        }
+
+        assertTrue(entries.getValue("app/src/main/res/drawable-nodpi/ic_launcher.png")
+            .contentEquals(iconBytes))
+        assertTrue(!entries.containsKey("app/src/main/res/drawable/ic_launcher.xml"))
+        assertTrue(entries.getValue("app/src/main/AndroidManifest.xml")
+            .toString(Charsets.UTF_8).contains("android:icon=\"@drawable/ic_launcher\""))
+    }
+
+    @Test
     fun exportedProjectZipIsWrittenForGeneratedBuild() {
         val context = RuntimeEnvironment.getApplication()
         val project = StudioProject(
