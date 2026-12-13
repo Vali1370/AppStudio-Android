@@ -61,7 +61,7 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
         when (block.kind) {
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
             "دکمه" -> "<button type=\"button\" style=\"$style;border:0;cursor:pointer\">$text</button>"
-            "تصویر" -> { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text))) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>" }
+            "تصویر" -> { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || block.text.startsWith("data:image/")) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>" }
             else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
     }
@@ -833,7 +833,7 @@ private fun VisualEditorScreen(
                                 ) { Text(block.text, fontSize = block.fontSize.sp) }
                                 "تصویر" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(Icons.Default.Image, null, tint = BrandBlue, modifier = Modifier.size(38.dp))
-                                    Text(if (block.text.startsWith("data:image/")) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp, modifier = Modifier.background(colorFromHex(block.backgroundColor), RoundedCornerShape(8.dp)).padding(8.dp))
+                                    Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp, modifier = Modifier.background(colorFromHex(block.backgroundColor), RoundedCornerShape(8.dp)).padding(8.dp))
                                 }
                                 else -> Text(block.text, fontSize = block.fontSize.sp, color = colorFromHex(block.textColor), modifier = Modifier.background(colorFromHex(block.backgroundColor), RoundedCornerShape(8.dp)).padding(8.dp))
                             }
