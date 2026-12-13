@@ -47,7 +47,7 @@ test "$(git -C openjdk-17 rev-parse HEAD)" = "8ea73158afc9f2c62f72df68beb8723032
 # script uses find/xargs ordering and cannot resolve the two known source
 # layout drifts in this pinned OpenJDK update, so the harness owns this step.
 PATCH_DIR="$WORK/patches/jre_17/android"
-mapfile -t PATCHES < <(find "$PATCH_DIR" -maxdepth 1 -type f -name '*.diff' -printf '%f\\n' | sort -V)
+mapfile -t PATCHES < <(find "$PATCH_DIR" -maxdepth 1 -type f -name '*.diff' -printf '%f\n' | sort -V)
 test "${#PATCHES[@]}" -eq 26
 patch_failed=0
 for patch in "${PATCHES[@]}"; do
@@ -57,8 +57,8 @@ for patch in "${PATCHES[@]}"; do
   fi
 done
 if [[ "$patch_failed" -eq 1 ]]; then
-  rejects="$(find openjdk-17 -type f -name '*.rej' -printf '%P\\n' | sort)"
-  expected="$(printf '%s\\n' \
+  rejects="$(find openjdk-17 -type f -name '*.rej' -printf '%P\n' | sort)"
+  expected="$(printf '%s\n' \
     'make/autoconf/build-aux/config.sub.rej' \
     'make/modules/jdk.jdwp.agent/Lib.gmk.rej' | sort)"
   test "$rejects" = "$expected"
@@ -66,12 +66,12 @@ if [[ "$patch_failed" -eq 1 ]]; then
 from pathlib import Path
 config = Path("openjdk-17/make/autoconf/build-aux/config.sub")
 source = config.read_text()
-marker = "while test $# -gt 0 ; do\\n    case $1 in\\n"
+marker = "while test $# -gt 0 ; do\n    case $1 in\n"
 android_case = (
-    "        *-android* )\\n"
-    "            echo $1\\n"
-    "            exit\\n"
-    "            ;;\\n"
+    "        *-android* )\n"
+    "            echo $1\n"
+    "            exit\n"
+    "            ;;\n"
 )
 assert source.count(marker) == 1
 assert "*-android*" not in source
@@ -81,9 +81,9 @@ jdwp = Path("openjdk-17/make/modules/jdk.jdwp.agent/Lib.gmk")
 lines = jdwp.read_text().splitlines(keepends=True)
 start = next(i for i, line in enumerate(lines) if line.startswith("# JDWP_LOGGING causes"))
 cflags = next(i for i in range(start, len(lines)) if "CFLAGS := $(CFLAGS_JDKLIB) -DJDWP_LOGGING," in lines[i])
-lines.insert(cflags + 1, "    CXXFLAGS := $(CXXFLAGS_JDKLIB), " + chr(92) + "\\n")
+lines.insert(cflags + 1, "    CXXFLAGS := $(CXXFLAGS_JDKLIB), " + chr(92) + "\n")
 header = next(i for i in range(start, len(lines)) if lines[i].strip().startswith("libjdwp/export,"))
-lines.insert(header + 1, "    EXTRA_SRC := java.base:libtinyiconv, " + chr(92) + "\\n")
+lines.insert(header + 1, "    EXTRA_SRC := java.base:libtinyiconv, " + chr(92) + "\n")
 jdwp.write_text("".join(lines))
 PY
   rm openjdk-17/make/autoconf/build-aux/config.sub.rej
@@ -105,8 +105,8 @@ reset = [i for i, line in enumerate(lines) if line.strip() == "git reset --hard"
 patch = [i for i, line in enumerate(lines) if 'find ../patches/jre_${TARGET_VERSION}/android' in line]
 assert len(reset) == 1, f"Expected one upstream source reset, found {len(reset)}"
 assert len(patch) == 1, f"Expected one upstream Android patch command, found {len(patch)}"
-lines[reset[0]] = "  # AppStudio harness already checked out and patched the pinned source.\\n"
-lines[patch[0]] = "  : # AppStudio harness already applied the pinned patch series.\\n"
+lines[reset[0]] = "  # AppStudio harness already checked out and patched the pinned source.\n"
+lines[patch[0]] = "  : # AppStudio harness already applied the pinned patch series.\n"
 p.write_text("".join(lines))
 PY
 
