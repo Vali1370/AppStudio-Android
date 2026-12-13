@@ -8,20 +8,30 @@ import java.util.zip.ZipOutputStream
 
 /** Exports a ready-to-open Android Studio project containing the offline web app. */
 object ProjectPackageExporter {
-    fun createZip(context: Context, project: StudioProject): ByteArray {
+    fun createZip(
+        context: Context,
+        project: StudioProject,
+        appLabelInput: String = project.name,
+        packageIdInput: String = "com.appstudio.generated"
+    ): ByteArray {
+        val packageId = packageIdInput.trim()
+        require(isValidPackageId(packageId)) { "شناسه بسته معتبر نیست؛ نمونه: com.example.myapp" }
+        val safeLabel = appLabelInput.trim().ifBlank { project.name }.take(40)
         val html = ProjectAssets.exportHtml(context, project.id, project.html)
         val manifest = JSONObject()
             .put("format", "appstudio-android-project")
             .put("formatVersion", 1)
             .put("projectName", project.name)
+            .put("appLabel", safeLabel)
+            .put("applicationId", packageId)
             .put("createdAt", project.createdAt)
             .put("exportedAt", System.currentTimeMillis())
             .put("entryPoint", "app/src/main/assets/index.html")
             .put("offlineReady", true)
             .toString(2)
-        val appLabel = project.name
-            .replace("&", "&amp;").replace("<", "").replace(">", "")
-            .replace("\"", "&quot;").replace("'", "&#39;").take(40)
+        val appLabel = safeLabel
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\"", "&quot;").replace("'", "&#39;")
         val guide = """
             پروژه اندروید ${project.name}
 
@@ -48,7 +58,7 @@ object ProjectPackageExporter {
                         repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
                         repositories { google(); mavenCentral() }
                     }
-                    rootProject.name = "AppStudioExport"
+                    rootProject.name = "${safeFileName(safeLabel)}"
                     include(":app")
                 """.trimIndent())
                 addText(zip, "build.gradle", """
@@ -63,10 +73,10 @@ object ProjectPackageExporter {
                 addText(zip, "app/build.gradle", """
                     plugins { id 'com.android.application' }
                     android {
-                        namespace 'com.appstudio.generated'
+                        namespace '$packageId'
                         compileSdk 35
                         defaultConfig {
-                            applicationId 'com.appstudio.generated'
+                            applicationId '$packageId'
                             minSdk 24
                             targetSdk 35
                             versionCode 1
@@ -79,6 +89,7 @@ object ProjectPackageExporter {
                     <manifest xmlns:android="http://schemas.android.com/apk/res/android">
                         <application
                             android:label="$appLabel"
+                            android:icon="@drawable/ic_launcher"
                             android:theme="@android:style/Theme.Material.Light.NoActionBar"
                             android:usesCleartextTraffic="false">
                             <activity android:name=".MainActivity" android:exported="true">
@@ -90,8 +101,9 @@ object ProjectPackageExporter {
                         </application>
                     </manifest>
                 """.trimIndent())
-                addText(zip, "app/src/main/java/com/appstudio/generated/MainActivity.java", """
-                    package com.appstudio.generated;
+                val javaPath = "app/src/main/java/${packageId.replace('.', '/')}/MainActivity.java"
+                addText(zip, javaPath, """
+                    package $packageId;
                     import android.app.Activity;
                     import android.os.Bundle;
                     import android.webkit.WebSettings;
@@ -116,10 +128,25 @@ object ProjectPackageExporter {
                         }
                     }
                 """.trimIndent())
+                addText(zip, "app/src/main/res/drawable/ic_launcher.xml", """
+                    <?xml version="1.0" encoding="utf-8"?>
+                    <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                        android:width="48dp" android:height="48dp"
+                        android:viewportWidth="48" android:viewportHeight="48">
+                        <path android:fillColor="#258DDF" android:pathData="M0,0h48v48h-48z"/>
+                        <path android:fillColor="#FFFFFF" android:pathData="M24,7L6,40h8l10,-19 10,19h8z"/>
+                        <path android:fillColor="#FFFFFF" android:pathData="M18,31h12v5h-12z"/>
+                    </vector>
+                """.trimIndent())
                 addText(zip, "app/src/main/assets/index.html", html)
             }
             buffer.toByteArray()
         }
+    }
+
+    fun isValidPackageId(value: String): Boolean {
+        val parts = value.split('.')
+        return parts.size >= 2 && parts.all { it.matches(Regex("[A-Za-z][A-Za-z0-9_]*")) }
     }
 
     private fun addText(zip: ZipOutputStream, path: String, content: String) {
