@@ -9,6 +9,30 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class ProjectPackageExporterTest {
+
+    @Test
+    fun packageIdValidationAcceptsAndroidStyleIdentifiersAndRejectsInvalidSegments() {
+        assertTrue(ProjectPackageExporter.isValidPackageId("com.example.my_app2"))
+        assertTrue(!ProjectPackageExporter.isValidPackageId("com.2example.app"))
+        assertTrue(!ProjectPackageExporter.isValidPackageId("com.example"))
+        assertTrue(!ProjectPackageExporter.isValidPackageId("com.exämple.app"))
+    }
+
+    @Test
+    fun versionNameValidationEnforcesAllowedCharactersAndLength() {
+        assertTrue(ProjectPackageExporter.isValidVersionName("1.2.3-beta+4"))
+        assertTrue(!ProjectPackageExporter.isValidVersionName(""))
+        assertTrue(!ProjectPackageExporter.isValidVersionName("1.0 beta"))
+        assertTrue(!ProjectPackageExporter.isValidVersionName("1.0/2"))
+        assertTrue(!ProjectPackageExporter.isValidVersionName("a".repeat(33)))
+    }
+
+    @Test
+    fun safeFileNameRemovesUnsupportedCharactersAndProvidesFallback() {
+        assertTrue(ProjectPackageExporter.safeFileName("  برنامه من / تست  ").matches(Regex("[A-Za-z0-9\\u0600-\\u06FF_-]+")))
+        assertTrue(ProjectPackageExporter.safeFileName("   ") == "appstudio-project")
+    }
+
     @Test
     fun exportedProjectZipIsWrittenForGeneratedBuild() {
         val context = RuntimeEnvironment.getApplication()
