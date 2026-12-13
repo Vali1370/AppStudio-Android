@@ -487,7 +487,7 @@ private fun AppStudioApp() {
                         else -> Icons.Default.Settings
                     }
                     NavigationBarItem(
-                        selected = selectedTab == label,
+                        selected = if (label == "خانه") selectedTab !in listOf("پروژه‌ها", "برنامه", "تنظیمات") else selectedTab == label,
                         onClick = { selectedTab = label },
                         icon = { Icon(icon, contentDescription = label) },
                         label = { Text(label) }
