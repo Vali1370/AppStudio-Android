@@ -23,7 +23,7 @@ object ProjectPackageExporter {
             .replace("&", "&amp;").replace("<", "").replace(">", "")
             .replace("\"", "&quot;").replace("'", "&#39;").take(40)
         val guide = """
-            پروژه اندروید \${project.name}
+            پروژه اندروید ${project.name}
 
             ساخت APK:
             1. ZIP را از حالت فشرده خارج کنید.
