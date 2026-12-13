@@ -208,7 +208,7 @@ object ProjectPackageExporter {
                 addText(zip, "app/src/main/assets/index.html", html)
             }
             buffer.toByteArray().also { archive ->
-                validateArchive(archive, packageId, versionName, versionCodeInput)
+                validateArchive(archive, packageId, safeLabel, versionName, versionCodeInput)
             }
         }
     }
@@ -220,6 +220,7 @@ object ProjectPackageExporter {
     private fun validateArchive(
         archive: ByteArray,
         packageId: String,
+        appLabel: String,
         versionName: String,
         versionCode: Int
     ) {
