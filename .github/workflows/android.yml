@@ -37,8 +37,16 @@ jobs:
           grep -Fq 'gradle-wrapper/gradle-wrapper.jar' app/src/main/java/com/appstudio/mobile/ProjectPackageExporter.kt
       - name: Build debug APK
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: gradle assembleDebug
+      - name: Verify packaged native probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROBE="app/build/generated/nativeProbe/jniLibs/arm64-v8a/libappstudio_probe.so"
+          test -x "$PROBE"
+          readelf -h "$PROBE" | grep -Eq 'Type:.*DYN'
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F 'lib/arm64-v8a/libappstudio_probe.so'
       - name: Generate sample Android project ZIP
         run: gradle testDebugUnitTest
       - name: Build generated Android project APK
