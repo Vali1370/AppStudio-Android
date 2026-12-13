@@ -72,3 +72,18 @@ still needs a compatible local Java runtime, Gradle distribution, Android
 platform and build-tools, plugin/dependency artifacts, and signing tools.
 Those components must be bundled or provisioned locally before claiming
 fully offline project builds.
+
+## On-device build readiness diagnostics
+
+The AppStudio export panel now includes **بررسی ابزارهای ساخت آفلاین روی گوشی**.
+It checks for the expected local Java launcher, Gradle 8.9 distribution,
+Android 35 platform, Build Tools executables, and cached Android Gradle Plugin
+8.7.3 under the app-private `filesDir/toolchain` layout.
+
+This is deliberately a presence check only. In particular, standard Android
+SDK Build Tools are normally host-platform binaries and cannot be assumed to
+run on Android/ARM64 merely because their files exist. The Java runtime,
+Gradle launcher, AAPT2, APK signer and ZIP aligner must each be Android/ARM64
+compatible and verified by actually invoking them on-device. At present,
+AppStudio does not bundle these components and does not claim that offline
+APK compilation is available.
