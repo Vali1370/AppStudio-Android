@@ -35,6 +35,29 @@ private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
 private val PageGray = Color(0xFFF4F4F6)
 
+private data class CanvasBlock(val kind: String, val text: String)
+
+private fun loadCanvas(context: Context): List<CanvasBlock> {
+    val raw = context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
+        .getString("visual_canvas", "[]") ?: "[]"
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            CanvasBlock(item.optString("kind"), item.optString("text"))
+        }
+    } catch (_: Exception) { emptyList() }
+}
+
+private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
+    val array = JSONArray()
+    blocks.forEach { block ->
+        array.put(JSONObject().put("kind", block.kind).put("text", block.text))
+    }
+    context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
+        .edit().putString("visual_canvas", array.toString()).apply()
+}
+
 private data class ManagedFile(
     val uri: String,
     val category: String,
@@ -109,6 +132,8 @@ private fun AppStudioApp() {
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
+    var canvasBlocks by remember { mutableStateOf(loadCanvas(context)) }
+    var selectedBlock by remember { mutableIntStateOf(-1) }
     var html by remember {
         mutableStateOf("<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><body><h1>برنامه من</h1><p>اولین صفحه من در AppStudio</p></body></html>")
     }
@@ -161,7 +186,7 @@ private fun AppStudioApp() {
                         .padding(horizontal = 16.dp, vertical = 9.dp))
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                    listOf("فایل‌ها", "برنامه", "پرداخت", "تبلیغات", "ساخت").forEach { tab ->
+                    listOf("فایل‌ها", "برنامه", "ویرایشگر", "پرداخت", "تبلیغات", "ساخت").forEach { tab ->
                         Text(
                             tab,
                             color = if (selectedTab == tab) BrandBlue else Color.DarkGray,
@@ -287,6 +312,27 @@ private fun AppStudioApp() {
                 }
             }
 
+            "ویرایشگر" -> VisualEditorScreen(
+                blocks = canvasBlocks,
+                selectedIndex = selectedBlock,
+                onSelect = { selectedBlock = it },
+                onAdd = { kind, text ->
+                    canvasBlocks = canvasBlocks + CanvasBlock(kind, text)
+                    selectedBlock = canvasBlocks.lastIndex
+                    saveCanvas(context, canvasBlocks)
+                },
+                onEdit = { index, text ->
+                    canvasBlocks = canvasBlocks.toMutableList().also { it[index] = it[index].copy(text = text) }
+                    saveCanvas(context, canvasBlocks)
+                },
+                onDelete = { index ->
+                    canvasBlocks = canvasBlocks.filterIndexed { i, _ -> i != index }
+                    selectedBlock = -1
+                    saveCanvas(context, canvasBlocks)
+                },
+                modifier = Modifier.fillMaxSize().padding(padding)
+            )
+
             "ساخت" -> Column(
                 Modifier.fillMaxSize().padding(padding).background(PageGray).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -340,6 +386,9 @@ private fun AppStudioApp() {
                 }
                 HomeAction("مدیریت صفحات وب", "ویرایش HTML و پیش‌نمایش") {
                     selectedTab = "ساخت"
+                }
+                HomeAction("ویرایشگر بصری", "افزودن متن، تصویر و دکمه به صفحه") {
+                    selectedTab = "ویرایشگر"
                 }
             }
 
@@ -400,6 +449,93 @@ private fun HomeAction(title: String, subtitle: String, onClick: () -> Unit) {
             Text(title, fontSize = 19.sp)
             Spacer(Modifier.height(6.dp))
             Text(subtitle, color = Color.Gray, fontSize = 13.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun VisualEditorScreen(
+    blocks: List<CanvasBlock>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onAdd: (String, String) -> Unit,
+    onEdit: (Int, String) -> Unit,
+    onDelete: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.background(PageGray).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("ویرایشگر بصری", fontSize = 22.sp, color = DeepNavy)
+        Text("اجزای صفحه را اضافه و انتخاب کنید؛ تغییرات به‌صورت محلی ذخیره می‌شوند.", fontSize = 12.sp, color = Color.Gray)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { onAdd("عنوان", "عنوان جدید") }) { Text("+ متن") }
+            OutlinedButton(onClick = { onAdd("دکمه", "دکمه جدید") }) { Text("+ دکمه") }
+            OutlinedButton(onClick = { onAdd("تصویر", "محل تصویر") }) { Text("+ تصویر") }
+        }
+        Card(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("پیش‌نمایش صفحه", color = Color.Gray, fontSize = 12.sp)
+                if (blocks.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+                        Text("از نوار بالا یک جزء اضافه کنید.", color = Color.Gray)
+                    }
+                }
+                blocks.forEachIndexed { index, block ->
+                    val selected = selectedIndex == index
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { onSelect(index) },
+                        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, BrandBlue) else null,
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (selected) Color(0xFFEAF5FF) else Color(0xFFF7F8FA)
+                        )
+                    ) {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                            when (block.kind) {
+                                "دکمه" -> Button(onClick = { onSelect(index) }) { Text(block.text) }
+                                "تصویر" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.Image, null, tint = BrandBlue, modifier = Modifier.size(38.dp))
+                                    Text(block.text)
+                                }
+                                else -> Text(block.text, fontSize = 20.sp, color = DeepNavy)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (selectedIndex in blocks.indices) {
+            var editedText by remember(selectedIndex, blocks[selectedIndex].text) {
+                mutableStateOf(blocks[selectedIndex].text)
+            }
+            Card {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("تنظیم جزء انتخاب‌شده: ${blocks[selectedIndex].kind}")
+                    OutlinedTextField(
+                        value = editedText,
+                        onValueChange = {
+                            editedText = it
+                            onEdit(selectedIndex, it)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("متن یا عنوان") },
+                        singleLine = true
+                    )
+                    TextButton(onClick = { onDelete(selectedIndex) }) {
+                        Icon(Icons.Default.DeleteOutline, null)
+                        Text("حذف جزء")
+                    }
+                }
+            }
         }
     }
 }
