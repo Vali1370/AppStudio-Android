@@ -959,6 +959,20 @@ private fun AppStudioApp() {
                                     Text("پروژه کامل Android Studio را به‌صورت ZIP دریافت کنید؛ ساخت APK نهایی در Android Studio انجام می‌شود.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 18.sp)
                                     TextButton(
                                         onClick = {
+                                            val report = BuildEnvironmentInspector.inspect(
+                                                context.filesDir,
+                                                java.io.File(applicationContext.applicationInfo.nativeLibraryDir),
+                                                context.filesDir.usableSpace
+                                            )
+                                            notice = report.toPersianSummary()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("بررسی ابزارهای ساخت آفلاین روی گوشی")
+                                        Icon(Icons.Default.Build, null, modifier = Modifier.size(16.dp))
+                                    }
+                                    TextButton(
+                                        onClick = {
                                             exportAppLabel = (activeProject?.name ?: "برنامه من").take(40)
                                             exportSettingsStore.saveAppLabel(exportAppLabel)
                                             exportLauncherIcon = null
