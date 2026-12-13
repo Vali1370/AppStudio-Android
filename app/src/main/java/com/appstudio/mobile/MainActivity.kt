@@ -254,9 +254,14 @@ private fun AppStudioApp() {
                 val dataUri = "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
                 val projectId = activeProjectId ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
                 val assetRef = ProjectAssets.storeDataUri(context, projectId, dataUri)
-                val next = canvasBlocks + CanvasBlock("تصویر", assetRef)
+                val replacing = selectedBlock in canvasBlocks.indices && canvasBlocks[selectedBlock].kind == "تصویر"
+                val previousRef = if (replacing) canvasBlocks[selectedBlock].text else null
+                val next = if (replacing) {
+                    canvasBlocks.toMutableList().also { it[selectedBlock] = it[selectedBlock].copy(text = assetRef) }
+                } else canvasBlocks + CanvasBlock("تصویر", assetRef)
+                if (previousRef != null) ProjectAssets.deleteAsset(context, projectId, previousRef)
                 canvasBlocks = next
-                selectedBlock = next.lastIndex
+                if (!replacing) selectedBlock = next.lastIndex
                 saveCanvas(context, next)
                 persistWorkspace(updatedBlocks = next)
                 notice = "تصویر به طراحی اضافه شد."
@@ -533,6 +538,8 @@ private fun AppStudioApp() {
                     persistWorkspace(updatedBlocks = next)
                 },
                 onDelete = { index ->
+                    val removedBlock = canvasBlocks[index]
+                    if (removedBlock.kind == "تصویر" && ProjectAssets.isStoredAsset(removedBlock.text)) activeProjectId?.let { ProjectAssets.deleteAsset(context, it, removedBlock.text) }
                     val next = canvasBlocks.filterIndexed { i, _ -> i != index }
                     canvasBlocks = next
                     selectedBlock = -1
