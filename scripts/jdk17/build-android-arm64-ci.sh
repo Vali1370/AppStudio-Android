@@ -43,8 +43,73 @@ git -C openjdk-17 fetch --depth 1 origin 8ea73158afc9f2c62f72df68beb8723032bf695
 git -C openjdk-17 checkout --detach FETCH_HEAD
 test "$(git -C openjdk-17 rev-parse HEAD)" = "8ea73158afc9f2c62f72df68beb8723032bf695e"
 
-# 6_buildjdk.sh resets the source and applies all 26 Android patches in numeric
-# order, then configures and builds the full JDK images.
+# Apply the pinned Android patch series in numeric order. The upstream
+# script uses find/xargs ordering and cannot resolve the two known source
+# layout drifts in this pinned OpenJDK update, so the harness owns this step.
+PATCH_DIR="$WORK/patches/jre_17/android"
+mapfile -t PATCHES < <(find "$PATCH_DIR" -maxdepth 1 -type f -name '*.diff' -printf '%f\\n' | sort -V)
+test "${#PATCHES[@]}" -eq 26
+patch_failed=0
+for patch in "${PATCHES[@]}"; do
+  echo "Applying $patch"
+  if ! git -C openjdk-17 apply --reject --whitespace=fix "$PATCH_DIR/$patch"; then
+    patch_failed=1
+  fi
+done
+if [[ "$patch_failed" -eq 1 ]]; then
+  rejects="$(find openjdk-17 -type f -name '*.rej' -printf '%P\\n' | sort)"
+  expected="$(printf '%s\\n' \
+    'make/autoconf/build-aux/config.sub.rej' \
+    'make/modules/jdk.jdwp.agent/Lib.gmk.rej' | sort)"
+  test "$rejects" = "$expected"
+  python3 - <<'PY'
+from pathlib import Path
+config = Path("openjdk-17/make/autoconf/build-aux/config.sub")
+source = config.read_text()
+marker = "while test $# -gt 0 ; do\\n    case $1 in\\n"
+android_case = (
+    "        *-android* )\\n"
+    "            echo $1\\n"
+    "            exit\\n"
+    "            ;;\\n"
+)
+assert source.count(marker) == 1
+assert "*-android*" not in source
+config.write_text(source.replace(marker, marker + android_case, 1))
+
+jdwp = Path("openjdk-17/make/modules/jdk.jdwp.agent/Lib.gmk")
+lines = jdwp.read_text().splitlines(keepends=True)
+start = next(i for i, line in enumerate(lines) if line.startswith("# JDWP_LOGGING causes"))
+cflags = next(i for i in range(start, len(lines)) if "CFLAGS := $(CFLAGS_JDKLIB) -DJDWP_LOGGING," in lines[i])
+lines.insert(cflags + 1, "    CXXFLAGS := $(CXXFLAGS_JDKLIB), " + chr(92) + "\\n")
+header = next(i for i in range(start, len(lines)) if lines[i].strip().startswith("libjdwp/export,"))
+lines.insert(header + 1, "    EXTRA_SRC := java.base:libtinyiconv, " + chr(92) + "\\n")
+jdwp.write_text("".join(lines))
+PY
+  rm openjdk-17/make/autoconf/build-aux/config.sub.rej
+  rm openjdk-17/make/modules/jdk.jdwp.agent/Lib.gmk.rej
+  test "$(sh openjdk-17/make/autoconf/build-aux/config.sub aarch64-linux-android)" = "aarch64-linux-android"
+  test "$(sh openjdk-17/make/autoconf/build-aux/config.sub aarch64-unknown-linux-android)" = "aarch64-unknown-linux-android"
+  grep -Fq 'CXXFLAGS := $(CXXFLAGS_JDKLIB)' openjdk-17/make/modules/jdk.jdwp.agent/Lib.gmk
+  grep -Fq 'EXTRA_SRC := java.base:libtinyiconv' openjdk-17/make/modules/jdk.jdwp.agent/Lib.gmk
+fi
+test -z "$(find openjdk-17 -type f -name '*.rej' -print -quit)"
+
+# Prevent the upstream helper from resetting the now-patched source or
+# applying the same patches a second time; leave its configure/build logic intact.
+python3 - <<'PY'
+from pathlib import Path
+p = Path("6_buildjdk.sh")
+lines = p.read_text().splitlines(keepends=True)
+reset = [i for i, line in enumerate(lines) if line.strip() == "git reset --hard"]
+patch = [i for i, line in enumerate(lines) if 'find ../patches/jre_${TARGET_VERSION}/android' in line]
+assert len(reset) == 1, f"Expected one upstream source reset, found {len(reset)}"
+assert len(patch) == 1, f"Expected one upstream Android patch command, found {len(patch)}"
+lines[reset[0]] = "  # AppStudio harness already checked out and patched the pinned source.\\n"
+lines[patch[0]] = "  : # AppStudio harness already applied the pinned patch series.\\n"
+p.write_text("".join(lines))
+PY
+
 bash ./6_buildjdk.sh
 test -x openjdk-17/build/linux-aarch64-server-release/images/jdk/bin/java
 test -x openjdk-17/build/linux-aarch64-server-release/images/jdk/bin/javac
