@@ -166,6 +166,38 @@ private fun AppStudioApp() {
         "پی‌دی‌اف" to "application/pdf",
         "فونت" to "*/*"
     )
+    val htmlExportPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/html")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(html)
+                }
+                notice = "فایل HTML با موفقیت ذخیره شد."
+            } catch (error: Exception) {
+                notice = "ذخیره فایل ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+            }
+        }
+    }
+
+    val htmlImportPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val imported = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                if (imported != null) {
+                    html = imported
+                    persistWorkspace(updatedHtml = imported)
+                    notice = "فایل HTML وارد پروژه شد."
+                }
+            } catch (error: Exception) {
+                notice = "خواندن فایل ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+            }
+        }
+    }
+
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -385,8 +417,16 @@ private fun AppStudioApp() {
                             modifier = Modifier.fillMaxWidth().height(220.dp),
                             label = { Text("کد HTML") }
                         )
-                        Button(onClick = { showPreview = !showPreview }) {
-                            Text(if (showPreview) "بازگشت به ویرایشگر" else "پیش‌نمایش سریع")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { showPreview = !showPreview }) {
+                                Text(if (showPreview) "بازگشت به ویرایشگر" else "پیش‌نمایش")
+                            }
+                            OutlinedButton(onClick = {
+                                htmlExportPicker.launch("index.html")
+                            }) { Text("خروجی HTML") }
+                            OutlinedButton(onClick = {
+                                htmlImportPicker.launch(arrayOf("text/html", "text/plain", "application/xhtml+xml"))
+                            }) { Text("ورود HTML") }
                         }
                     }
                 }
