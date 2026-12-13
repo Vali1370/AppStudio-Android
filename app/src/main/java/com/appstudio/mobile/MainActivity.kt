@@ -1064,7 +1064,7 @@ private fun AppStudioApp() {
                         HorizontalDivider(color = Color(0xFFF0F2F7))
                         ListItem(headlineContent = { Text("ویرایش HTML") }, supportingContent = { Text("مشاهده و ویرایش کد صفحه") }, leadingContent = { Icon(Icons.Default.Code, null, tint = Color(0xFF315FEA)) }, modifier = Modifier.clickable { selectedTab = "ساخت"; showPreview = false })
                         HorizontalDivider(color = Color(0xFFF0F2F7))
-                        ListItem(headlineContent = { Text("خروجی پروژه اندروید") }, supportingContent = { Text("ساخت بسته ZIP برای Android Studio") }, leadingContent = { Icon(Icons.Default.Archive, null, tint = Color(0xFF13A89E)) }, modifier = Modifier.clickable { showExportDialog = true })
+                        ListItem(headlineContent = { Text("خروجی پروژه اندروید") }, supportingContent = { Text("ساخت بسته ZIP برای Android Studio") }, leadingContent = { Icon(Icons.Default.Archive, null, tint = Color(0xFF13A89E)) }, modifier = Modifier.clickable { exportAppLabel = activeProject?.name ?: "برنامه من"; showExportDialog = true })
                     }
                 }
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF))) {
