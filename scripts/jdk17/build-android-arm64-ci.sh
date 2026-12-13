@@ -32,6 +32,11 @@ git fetch --depth 1 origin e2b02bbc3d4c426f8895560d33eff76df2031ef3
 git checkout --detach FETCH_HEAD
 test "$(git rev-parse HEAD)" = "e2b02bbc3d4c426f8895560d33eff76df2031ef3"
 
+# Supply the Android devkit metadata consumed by OpenJDK configure. The
+# upstream global build script normally copies this after NDK installation.
+cp devkit.info.arm64 "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/devkit.info"
+test -s "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/devkit.info"
+
 # Build the exact prerequisite library versions used by the pinned port.
 ./3_getlibs.sh
 ./4_buildlibs.sh
