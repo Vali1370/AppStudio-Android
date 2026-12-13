@@ -50,7 +50,7 @@ jobs:
               failed=1
             fi
           done
-          # The upstream Android patch set predates two harmless layout changes
+          # The upstream Android patch set predates two source-layout changes
           # in the pinned OpenJDK update. Resolve only these two known hunks, with
           # strict context assertions; any additional reject remains a hard failure.
           if [ "$failed" -ne 0 ]; then
@@ -105,4 +105,4 @@ jobs:
             echo "Patch series is not cleanly applicable to the pinned source."
             exit 1
           fi
-          echo "All 26 Android patches applied cleanly."
+          echo "All 26 Android patches accounted for; two known context drifts were adapted and asserted."
