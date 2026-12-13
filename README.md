@@ -17,7 +17,7 @@
 - خروجی پروژه Android Studio به‌صورت ZIP با نام نمایشی، شناسه بسته، نام نسخه و کد نسخه قابل تنظیم؛ Gradle Wrapper کامل 8.9، ساخت APK از خط فرمان، پیکربندی Debug/Release، راهنمای ساخت APK/AAB امضاشده، فایل‌های محافظت‌شده در gitignore و انتخاب آیکون سفارشی
 - ویرایش، ورود و خروجی گرفتن از HTML
 - پیش‌نمایش مستقل با حالت‌های موبایل، تبلت و دسکتاپ
-- ساخت خودکار APK آزمایشی AppStudio با GitHub Actions
+- ساخت و اعتبارسنجی APK آزمایشی خود AppStudio با GitHub Actions (آزمون CI جدا از پروژه‌های خصوصی کاربران است)
 
 ## اجرا
 1. Android Studio سازگار با Android Gradle Plugin 8.7 را نصب کنید.
@@ -26,7 +26,7 @@
 4. روی دستگاه یا Emulator اجرا کنید.
 
 ## ساخت APK آزمایشی AppStudio
-از مسیر Build > Build APK(s) در Android Studio استفاده کنید. در GitHub نیز با هر Push به شاخه main، گردش‌کار Android CI اجرا می‌شود و APK آزمایشی خود AppStudio را به‌عنوان Artifact منتشر می‌کند.
+از مسیر Build > Build APK(s) در Android Studio استفاده کنید. در GitHub نیز با هر Push به شاخه main، گردش‌کار Android CI اجرا می‌شود و APK آزمایشی خود AppStudio را به‌عنوان Artifact منتشر می‌کند. CI همچنین یک پروژه نمونه ثابت و غیرشخصی را برای آزمون صحت قالب خروجی build می‌کند؛ پروژه‌های کاربران به GitHub Actions یا سرویس ابری ارسال نمی‌شوند و این آزمون، قابلیت build آفلاین روی گوشی را اثبات نمی‌کند.
 
 ## ساخت APK پروژه خروجی‌شده
 
