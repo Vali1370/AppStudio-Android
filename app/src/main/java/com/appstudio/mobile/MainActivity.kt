@@ -286,6 +286,26 @@ private fun AppStudioApp() {
         }
     }
 
+    val projectZipPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val project = projects.firstOrNull { it.id == activeProjectId }
+                    ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
+                val current = project.copy(html = html)
+                val bytes = ProjectPackageExporter.createZip(context, current)
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    output.write(bytes)
+                    output.flush()
+                } ?: throw IllegalStateException("ذخیره فایل ممکن نشد.")
+                notice = "بسته ZIP پروژه با موفقیت ذخیره شد. این خروجی وب آفلاین است، نه APK."
+            } catch (error: Exception) {
+                notice = "ساخت بسته پروژه ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+            }
+        }
+    }
+
     val htmlImportPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -656,12 +676,16 @@ private fun AppStudioApp() {
                                     OutlinedButton(onClick = {
                                         htmlImportPicker.launch(arrayOf("text/html", "text/plain", "application/xhtml+xml"))
                                     }) { Text("ورود HTML") }
+                                    OutlinedButton(onClick = {
+                                        val name = activeProject?.name ?: "appstudio-project"
+                                        projectZipPicker.launch(ProjectPackageExporter.safeFileName(name) + ".zip")
+                                    }) { Text("بسته ZIP پروژه") }
                                 }
                             }
                         }
                         Card {
                             Text(
-                                "پروژه‌ها فعلاً در محیط نمونه مدیریت می‌شوند. موتور تولید APK در مرحله بعد اضافه می‌شود.",
+                                "بسته ZIP شامل HTML خودبسنده و راهنمای اجراست. این خروجی هنوز APK مستقل نیست.",
                                 Modifier.padding(16.dp)
                             )
                         }
