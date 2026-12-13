@@ -2,8 +2,10 @@ package com.appstudio.mobile
 
 import android.content.Context
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** Exports a ready-to-open Android Studio project containing the offline web app. */
@@ -205,7 +207,85 @@ object ProjectPackageExporter {
                 }
                 addText(zip, "app/src/main/assets/index.html", html)
             }
-            buffer.toByteArray()
+            buffer.toByteArray().also { archive ->
+                validateArchive(archive, packageId, versionName, versionCodeInput)
+            }
+        }
+    }
+
+    /**
+     * Re-opens the generated archive before returning it so missing or malformed
+     * critical project files are caught at export time, not after sharing the ZIP.
+     */
+    private fun validateArchive(
+        archive: ByteArray,
+        packageId: String,
+        versionName: String,
+        versionCode: Int
+    ) {
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(archive)).use { input ->
+            while (true) {
+                val entry = input.nextEntry ?: break
+                require(!entry.isDirectory) { "پوشه غیرمنتظره در بسته خروجی: ${entry.name}" }
+                require(!entries.containsKey(entry.name)) { "فایل تکراری در بسته خروجی: ${entry.name}" }
+                entries[entry.name] = input.readBytes()
+                input.closeEntry()
+            }
+        }
+
+        val requiredEntries = setOf(
+            "index.html",
+            "project.json",
+            "README_FA.txt",
+            "settings.gradle",
+            "build.gradle",
+            "gradle.properties",
+            "gradlew",
+            "gradlew.bat",
+            "gradle/wrapper/gradle-wrapper.jar",
+            "gradle/wrapper/gradle-wrapper.properties",
+            "app/build.gradle",
+            "app/proguard-rules.pro",
+            "app/src/main/AndroidManifest.xml",
+            "app/src/main/assets/index.html",
+            "app/src/main/java/${packageId.replace('.', '/')}/MainActivity.java"
+        )
+        val missing = requiredEntries - entries.keys
+        require(missing.isEmpty()) { "فایل‌های ضروری در بسته خروجی وجود ندارند: ${missing.joinToString()}" }
+
+        val wrapperProperties = entries.getValue("gradle/wrapper/gradle-wrapper.properties")
+            .toString(Charsets.UTF_8)
+        require(
+            wrapperProperties.lineSequence().any {
+                it.trim() == "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-bin.zip"
+            }
+        ) { "نشانی Gradle Wrapper در بسته خروجی معتبر نیست." }
+
+        val manifest = JSONObject(entries.getValue("project.json").toString(Charsets.UTF_8))
+        require(manifest.optString("applicationId") == packageId) {
+            "شناسه بسته در manifest خروجی با تنظیمات برنامه مطابقت ندارد."
+        }
+        require(manifest.optString("versionName") == versionName) {
+            "نام نسخه در manifest خروجی با تنظیمات برنامه مطابقت ندارد."
+        }
+        require(manifest.optInt("versionCode") == versionCode) {
+            "کد نسخه در manifest خروجی با تنظیمات برنامه مطابقت ندارد."
+        }
+
+        val appGradle = entries.getValue("app/build.gradle").toString(Charsets.UTF_8)
+        require(appGradle.contains("applicationId '$packageId'")) {
+            "شناسه بسته در فایل Gradle خروجی ثبت نشده است."
+        }
+        require(appGradle.contains("versionName '$versionName'") &&
+            appGradle.contains("versionCode $versionCode")
+        ) { "اطلاعات نسخه در فایل Gradle خروجی ثبت نشده است." }
+
+        require(entries.getValue("gradle/wrapper/gradle-wrapper.jar").isNotEmpty()) {
+            "فایل اجرایی Gradle Wrapper خالی است."
+        }
+        require(entries.getValue("app/src/main/assets/index.html").isNotEmpty()) {
+            "فایل HTML برنامه در بسته خروجی خالی است."
         }
     }
 
