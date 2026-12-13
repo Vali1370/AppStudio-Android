@@ -224,6 +224,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppStudioApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val exportPreferences = remember {
+        context.getSharedPreferences("appstudio_data", android.content.Context.MODE_PRIVATE)
+    }
     var selectedTab by remember { mutableStateOf("ساخت") }
     var selectedFileType by remember { mutableStateOf("عکس") }
     var files by remember { mutableStateOf(loadManagedFiles(context)) }
@@ -236,10 +239,10 @@ private fun AppStudioApp() {
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
-    var exportAppLabel by remember { mutableStateOf("") }
-    var exportPackageId by remember { mutableStateOf("com.appstudio.generated") }
-    var exportVersionName by remember { mutableStateOf("1.0.0") }
-    var exportVersionCode by remember { mutableStateOf("1") }
+    var exportAppLabel by remember { mutableStateOf(exportPreferences.getString("export_app_label", "") ?: "") }
+    var exportPackageId by remember { mutableStateOf(exportPreferences.getString("export_package_id", "com.appstudio.generated") ?: "com.appstudio.generated") }
+    var exportVersionName by remember { mutableStateOf(exportPreferences.getString("export_version_name", "1.0.0") ?: "1.0.0") }
+    var exportVersionCode by remember { mutableStateOf(exportPreferences.getString("export_version_code", "1") ?: "1") }
     var exportLauncherIcon by remember { mutableStateOf<ByteArray?>(null) }
     var renameProjectId by remember { mutableStateOf<String?>(null) }
     var renameValue by remember { mutableStateOf("") }
@@ -957,10 +960,8 @@ private fun AppStudioApp() {
                                     Text("پروژه کامل Android Studio را به‌صورت ZIP دریافت کنید؛ ساخت APK نهایی در Android Studio انجام می‌شود.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 18.sp)
                                     TextButton(
                                         onClick = {
-                                            exportAppLabel = activeProject?.name ?: "برنامه من"
-                                            exportPackageId = "com.appstudio.generated"
-                                            exportVersionName = "1.0.0"
-                                            exportVersionCode = "1"
+                                            exportAppLabel = (activeProject?.name ?: "برنامه من").take(40)
+                                            exportPreferences.edit().putString("export_app_label", exportAppLabel).apply()
                                             exportLauncherIcon = null
                                             showExportDialog = true
                                         },
@@ -1064,7 +1065,11 @@ private fun AppStudioApp() {
                         HorizontalDivider(color = Color(0xFFF0F2F7))
                         ListItem(headlineContent = { Text("ویرایش HTML") }, supportingContent = { Text("مشاهده و ویرایش کد صفحه") }, leadingContent = { Icon(Icons.Default.Code, null, tint = Color(0xFF315FEA)) }, modifier = Modifier.clickable { selectedTab = "ساخت"; showPreview = false })
                         HorizontalDivider(color = Color(0xFFF0F2F7))
-                        ListItem(headlineContent = { Text("خروجی پروژه اندروید") }, supportingContent = { Text("ساخت بسته ZIP برای Android Studio") }, leadingContent = { Icon(Icons.Default.Archive, null, tint = Color(0xFF13A89E)) }, modifier = Modifier.clickable { exportAppLabel = activeProject?.name ?: "برنامه من"; showExportDialog = true })
+                        ListItem(headlineContent = { Text("خروجی پروژه اندروید") }, supportingContent = { Text("ساخت بسته ZIP برای Android Studio") }, leadingContent = { Icon(Icons.Default.Archive, null, tint = Color(0xFF13A89E)) }, modifier = Modifier.clickable {
+                            exportAppLabel = (activeProject?.name ?: "برنامه من").take(40)
+                            exportPreferences.edit().putString("export_app_label", exportAppLabel).apply()
+                            showExportDialog = true
+                        })
                     }
                 }
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF))) {
@@ -1129,7 +1134,10 @@ private fun AppStudioApp() {
                 ) {
                     OutlinedTextField(
                         value = exportAppLabel,
-                        onValueChange = { exportAppLabel = it.take(40) },
+                        onValueChange = {
+                            exportAppLabel = it.take(40)
+                            exportPreferences.edit().putString("export_app_label", exportAppLabel).apply()
+                        },
                         label = { Text("نام نمایشی برنامه") },
                         supportingText = { Text("${exportAppLabel.length}/۴۰ نویسه") },
                         singleLine = true,
@@ -1137,7 +1145,10 @@ private fun AppStudioApp() {
                     )
                     OutlinedTextField(
                         value = exportPackageId,
-                        onValueChange = { exportPackageId = it },
+                        onValueChange = {
+                            exportPackageId = it
+                            exportPreferences.edit().putString("export_package_id", exportPackageId).apply()
+                        },
                         label = { Text("شناسه بسته (Package ID)") },
                         supportingText = { Text("مانند com.example.myapp؛ فقط حروف لاتین، عدد و زیرخط") },
                         singleLine = true,
@@ -1145,7 +1156,10 @@ private fun AppStudioApp() {
                     )
                     OutlinedTextField(
                         value = exportVersionName,
-                        onValueChange = { exportVersionName = it },
+                        onValueChange = {
+                            exportVersionName = it
+                            exportPreferences.edit().putString("export_version_name", exportVersionName).apply()
+                        },
                         label = { Text("نام نسخه (Version Name)") },
                         supportingText = { Text("مثلاً 1.0.0 یا 2.1-beta") },
                         singleLine = true,
@@ -1153,7 +1167,10 @@ private fun AppStudioApp() {
                     )
                     OutlinedTextField(
                         value = exportVersionCode,
-                        onValueChange = { exportVersionCode = it.filter(Char::isDigit).take(9) },
+                        onValueChange = {
+                            exportVersionCode = it.filter(Char::isDigit).take(9)
+                            exportPreferences.edit().putString("export_version_code", exportVersionCode).apply()
+                        },
                         label = { Text("کد نسخه (Version Code)") },
                         supportingText = { Text("عدد مثبت؛ در هر انتشار جدید افزایش یابد.") },
                         singleLine = true,
