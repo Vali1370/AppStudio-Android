@@ -871,8 +871,8 @@ private fun AppStudioApp() {
                     if (!ProjectPackageExporter.isValidPackageId(exportPackageId.trim())) {
                         Text("شناسه بسته معتبر نیست؛ باید حداقل دو بخش داشته باشد.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
-                    if (exportVersionName.isBlank()) {
-                        Text("نام نسخه نباید خالی باشد.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    if (!ProjectPackageExporter.isValidVersionName(exportVersionName)) {
+                        Text("نام نسخه فقط شامل حروف لاتین، عدد، نقطه، خط تیره و + باشد (حداکثر ۳۲ نویسه).", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
                     if (exportVersionCode.toIntOrNull()?.let { it > 0 } != true) {
                         Text("کد نسخه باید عدد صحیح مثبت باشد.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -881,7 +881,7 @@ private fun AppStudioApp() {
             },
             confirmButton = {
                 TextButton(
-                    enabled = exportAppLabel.isNotBlank() && ProjectPackageExporter.isValidPackageId(exportPackageId.trim()) && exportVersionName.isNotBlank() && exportVersionCode.toIntOrNull()?.let { it > 0 } == true,
+                    enabled = exportAppLabel.isNotBlank() && ProjectPackageExporter.isValidPackageId(exportPackageId.trim()) && ProjectPackageExporter.isValidVersionName(exportVersionName) && exportVersionCode.toIntOrNull()?.let { it > 0 } == true,
                     onClick = {
                         val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".zip"
                         showExportDialog = false
