@@ -6,48 +6,126 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Builds a portable offline web-project archive. */
+/** Exports a ready-to-open Android Studio project containing the offline web app. */
 object ProjectPackageExporter {
     fun createZip(context: Context, project: StudioProject): ByteArray {
         val html = ProjectAssets.exportHtml(context, project.id, project.html)
         val manifest = JSONObject()
-            .put("format", "appstudio-web-project")
+            .put("format", "appstudio-android-project")
             .put("formatVersion", 1)
             .put("projectName", project.name)
             .put("createdAt", project.createdAt)
             .put("exportedAt", System.currentTimeMillis())
-            .put("entryPoint", "index.html")
+            .put("entryPoint", "app/src/main/assets/index.html")
             .put("offlineReady", true)
             .toString(2)
+        val appLabel = project.name
+            .replace("&", "&amp;").replace("<", "").replace(">", "")
+            .replace("\"", "&quot;").replace("'", "&#39;").take(40)
         val guide = """
-            بسته پروژه ${project.name}
+            پروژه اندروید \${project.name}
 
-            شروع سریع:
-            1. فایل ZIP را از حالت فشرده خارج کنید.
-            2. فایل index.html را با مرورگر باز کنید.
-            3. برای انتشار روی هاست، تمام محتویات پوشه را منتقل کنید.
+            ساخت APK:
+            1. ZIP را از حالت فشرده خارج کنید.
+            2. پوشه را در Android Studio باز کنید.
+            3. Gradle Sync را انجام دهید.
+            4. از منوی Build گزینه Build APK(s) را اجرا کنید.
+            5. برای انتشار، APK را با کلید امضای شخصی خود امضا کنید.
 
-            این خروجی یک بسته وب آفلاین است و APK اندروید نیست.
-            برای ساخت APK مستقل، پروژه باید در یک محیط Android SDK/Gradle
-            با کلید امضای متعلق به سازنده Build و امضا شود.
+            این بسته سورس پروژه Android است، نه فایل APK آماده.
+            برنامه با پوسته Android و WebView آفلاین اجرا می‌شود.
+            کلید امضا یا اطلاعات محرمانه در این بسته قرار ندارد.
         """.trimIndent()
 
         return ByteArrayOutputStream().use { buffer ->
             ZipOutputStream(buffer).use { zip ->
-                zip.putNextEntry(ZipEntry("index.html"))
-                zip.write(html.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
+                addText(zip, "index.html", html)
+                addText(zip, "project.json", manifest)
+                addText(zip, "README_FA.txt", guide)
+                addText(zip, "settings.gradle", """
+                    pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+                    dependencyResolutionManagement {
+                        repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                        repositories { google(); mavenCentral() }
+                    }
+                    rootProject.name = "AppStudioExport"
+                    include(":app")
+                """.trimIndent())
+                addText(zip, "build.gradle", """
+                    plugins {
+                        id 'com.android.application' version '8.7.3' apply false
+                    }
+                """.trimIndent())
+                addText(zip, "gradle.properties", """
+                    org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+                    android.useAndroidX=true
+                """.trimIndent())
+                addText(zip, "app/build.gradle", """
+                    plugins { id 'com.android.application' }
+                    android {
+                        namespace 'com.appstudio.generated'
+                        compileSdk 35
+                        defaultConfig {
+                            applicationId 'com.appstudio.generated'
+                            minSdk 24
+                            targetSdk 35
+                            versionCode 1
+                            versionName '1.0'
+                        }
+                    }
+                """.trimIndent())
+                addText(zip, "app/src/main/AndroidManifest.xml", """
+                    <?xml version="1.0" encoding="utf-8"?>
+                    <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                        <application
+                            android:label="$appLabel"
+                            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                            android:usesCleartextTraffic="false">
+                            <activity android:name=".MainActivity" android:exported="true">
+                                <intent-filter>
+                                    <action android:name="android.intent.action.MAIN" />
+                                    <category android:name="android.intent.category.LAUNCHER" />
+                                </intent-filter>
+                            </activity>
+                        </application>
+                    </manifest>
+                """.trimIndent())
+                addText(zip, "app/src/main/java/com/appstudio/generated/MainActivity.java", """
+                    package com.appstudio.generated;
+                    import android.app.Activity;
+                    import android.os.Bundle;
+                    import android.webkit.WebSettings;
+                    import android.webkit.WebView;
+                    import android.webkit.WebViewClient;
 
-                zip.putNextEntry(ZipEntry("project.json"))
-                zip.write(manifest.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
-
-                zip.putNextEntry(ZipEntry("README_FA.txt"))
-                zip.write(guide.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
+                    public class MainActivity extends Activity {
+                        @Override
+                        protected void onCreate(Bundle state) {
+                            super.onCreate(state);
+                            WebView webView = new WebView(this);
+                            WebSettings settings = webView.getSettings();
+                            settings.setJavaScriptEnabled(true);
+                            settings.setDomStorageEnabled(true);
+                            settings.setAllowFileAccess(true);
+                            settings.setAllowContentAccess(false);
+                            settings.setAllowFileAccessFromFileURLs(false);
+                            settings.setAllowUniversalAccessFromFileURLs(false);
+                            webView.setWebViewClient(new WebViewClient());
+                            setContentView(webView);
+                            webView.loadUrl("file:///android_asset/index.html");
+                        }
+                    }
+                """.trimIndent())
+                addText(zip, "app/src/main/assets/index.html", html)
             }
             buffer.toByteArray()
         }
+    }
+
+    private fun addText(zip: ZipOutputStream, path: String, content: String) {
+        zip.putNextEntry(ZipEntry(path))
+        zip.write(content.toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
     }
 
     fun safeFileName(name: String): String {
