@@ -20,7 +20,7 @@ object ProjectPackageExporter {
         val packageId = packageIdInput.trim()
         require(isValidPackageId(packageId)) { "شناسه بسته معتبر نیست؛ نمونه: com.example.myapp" }
         val versionName = versionNameInput.trim()
-        require(versionName.isNotBlank() && versionName.length <= 32) { "نام نسخه باید بین ۱ تا ۳۲ نویسه باشد." }
+        require(isValidVersionName(versionName)) { "نام نسخه فقط می‌تواند شامل حروف لاتین، عدد، نقطه، خط تیره و + باشد (حداکثر ۳۲ نویسه)." }
         require(versionCodeInput > 0) { "کد نسخه باید عدد صحیح مثبت باشد." }
         val safeLabel = appLabelInput.trim().ifBlank { project.name }.take(40)
         val html = ProjectAssets.exportHtml(context, project.id, project.html)
@@ -92,7 +92,7 @@ object ProjectPackageExporter {
                             minSdk 24
                             targetSdk 35
                             versionCode ${versionCodeInput}
-                            versionName '${versionName.replace("'", "\'")}'
+                            versionName '$versionName'
                         }
                     }
                 """.trimIndent())
@@ -159,6 +159,9 @@ object ProjectPackageExporter {
             buffer.toByteArray()
         }
     }
+
+    fun isValidVersionName(value: String): Boolean =
+        value.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+-]{0,31}"))
 
     fun isValidPackageId(value: String): Boolean {
         val parts = value.split('.')
