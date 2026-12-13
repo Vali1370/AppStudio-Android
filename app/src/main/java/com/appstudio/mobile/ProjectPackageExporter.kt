@@ -48,15 +48,18 @@ object ProjectPackageExporter {
             2. پوشه را در Android Studio باز کنید.
             3. Gradle Sync را انجام دهید.
             4. از منوی Build گزینه Build APK(s) را اجرا کنید.
-            5. برای انتشار، APK را با کلید امضای شخصی خود امضا کنید.
+            5. برای ساخت نسخه انتشار، از Build > Generate Signed Bundle / APK استفاده کنید.
+            6. بین Android App Bundle (AAB) و APK انتخاب کنید و کلید امضای خود را در Android Studio بسازید یا انتخاب کنید.
+            7. فایل کلید و رمز آن را در محل امن و خارج از مخزن نگهداری و پشتیبان‌گیری کنید.
+            8. برای انتشار به‌روزرسانی همان برنامه، از همان کلید قبلی استفاده و versionCode را افزایش دهید.
 
             نام نسخه: ${versionName}
             کد نسخه: ${versionCodeInput}
-            برای هر به‌روزرسانی منتشرشده، versionCode را افزایش دهید.
 
             این بسته سورس پروژه Android است، نه فایل APK آماده.
             برنامه با پوسته Android و WebView آفلاین اجرا می‌شود.
-            کلید امضا یا اطلاعات محرمانه در این بسته قرار ندارد.
+            هیچ کلید امضا یا رمز عبوری در این بسته قرار ندارد.
+            پیکربندی Release آماده است؛ امضای نهایی از طریق Android Studio انجام می‌شود.
         """.trimIndent()
 
         return ByteArrayOutputStream().use { buffer ->
@@ -82,6 +85,32 @@ object ProjectPackageExporter {
                     org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
                     android.useAndroidX=true
                 """.trimIndent())
+                addText(zip, ".gitignore", """
+                    .gradle/
+                    **/build/
+                    local.properties
+                    *.jks
+                    *.keystore
+                    signing.properties
+                    **/secrets.properties
+                """.trimIndent())
+                addText(zip, "app/proguard-rules.pro", """
+                    # Add project-specific ProGuard/R8 rules here.
+                    # Release minification is disabled by default for this generated WebView app.
+                """.trimIndent())
+                addText(zip, "README_RELEASE_FA.md", """
+                    راهنمای ساخت و امضای نسخه انتشار
+
+                    ۱) پروژه را در Android Studio باز و Gradle Sync را کامل کنید.
+                    ۲) از منوی Build گزینه Generate Signed Bundle / APK را انتخاب کنید.
+                    ۳) برای انتشار در فروشگاه، معمولاً Android App Bundle (AAB) را انتخاب کنید؛ برای نصب مستقیم می‌توانید APK بسازید.
+                    ۴) در پنجره امضا، یک keystore جدید بسازید یا keystore قبلی همین برنامه را انتخاب کنید.
+                    ۵) رمزها و فایل keystore را خارج از پروژه و مخزن Git نگهداری کنید و چند نسخه پشتیبان امن داشته باشید.
+                    ۶) برای به‌روزرسانی همین برنامه، applicationId و کلید امضا باید ثابت بمانند و versionCode افزایش یابد.
+
+                    هشدار: فایل keystore و رمزهای آن را برای دیگران ارسال نکنید و در Git commit نکنید.
+                    پیکربندی Release در app/build.gradle حاضر است؛ امضای نهایی عمداً به‌صورت محلی و در Android Studio انجام می‌شود.
+                """.trimIndent())
                 addText(zip, "app/build.gradle", """
                     plugins { id 'com.android.application' }
                     android {
@@ -93,6 +122,16 @@ object ProjectPackageExporter {
                             targetSdk 35
                             versionCode ${versionCodeInput}
                             versionName '$versionName'
+                        }
+                        buildTypes {
+                            debug {
+                                applicationIdSuffix ".debug"
+                                versionNameSuffix "-debug"
+                            }
+                            release {
+                                minifyEnabled false
+                                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+                            }
                         }
                     }
                 """.trimIndent())
