@@ -50,6 +50,64 @@ jobs:
               failed=1
             fi
           done
+          # The upstream Android patch set predates two harmless layout changes
+          # in the pinned OpenJDK update. Resolve only these two known hunks, with
+          # strict context assertions; any additional reject remains a hard failure.
+          if [ "$failed" -ne 0 ]; then
+            rejects="$(find openjdk -type f -name '*.rej' -printf '%P\\n' | sort)"
+            expected="$(printf '%s\\n' \
+              'make/autoconf/build-aux/config.sub.rej' \
+              'make/modules/jdk.jdwp.agent/Lib.gmk.rej' | sort)"
+            if [ "$rejects" != "$expected" ]; then
+              echo "Unexpected rejected patch set:"
+              printf '%s\\n' "$rejects"
+              exit 1
+            fi
+            python3 - <<'PY'
+          from pathlib import Path
+
+          config = Path("openjdk/make/autoconf/build-aux/config.sub")
+          source = config.read_text()
+          marker = "while test $# -gt 0 ; do\\n    case $1 in\\n"
+          android_case = (
+              "        *-android* )\\n"
+              "            echo $1\\n"
+              "            exit\\n"
+              "            ;;\\n"
+          )
+          assert source.count(marker) == 1, "config.sub wrapper layout changed"
+          assert "*-android*" not in source, "Android triplet handling already exists; review manually"
+          config.write_text(source.replace(marker, marker + android_case, 1))
+
+          jdwp = Path("openjdk/make/modules/jdk.jdwp.agent/Lib.gmk")
+          source = jdwp.read_text()
+          start = source.index("# JDWP_LOGGING causes log messages")
+          prefix, section = source[:start], source[start:]
+          cflags = "    CFLAGS := $(CFLAGS_JDKLIB) -DJDWP_LOGGING, \\\\n"
+          assert section.count(cflags) == 1, "JDWP CFLAGS anchor changed"
+          section = section.replace(
+              cflags,
+              cflags + "    CXXFLAGS := $(CXXFLAGS_JDKLIB), \\\\n",
+              1,
+          )
+          header = "      libjdwp/export, \\\\n"
+          assert section.count(header) == 1, "JDWP header anchor changed"
+          section = section.replace(
+              header,
+              header + "    EXTRA_SRC := java.base:libtinyiconv, \\\\n",
+              1,
+          )
+          jdwp.write_text(prefix + section)
+          PY
+            rm openjdk/make/autoconf/build-aux/config.sub.rej
+            rm openjdk/make/modules/jdk.jdwp.agent/Lib.gmk.rej
+            test "$(sh openjdk/make/autoconf/build-aux/config.sub aarch64-linux-android)" = "aarch64-linux-android"
+            test "$(sh openjdk/make/autoconf/build-aux/config.sub aarch64-unknown-linux-android)" = "aarch64-unknown-linux-android"
+            grep -Fq 'CXXFLAGS := $(CXXFLAGS_JDKLIB)' openjdk/make/modules/jdk.jdwp.agent/Lib.gmk
+            grep -Fq 'EXTRA_SRC := java.base:libtinyiconv' openjdk/make/modules/jdk.jdwp.agent/Lib.gmk
+            failed=0
+            echo "Resolved the two known context drifts using asserted compatibility edits."
+          fi
           echo "Rejected hunks:"
           find openjdk -type f -name '*.rej' -print
           echo "Applied diff summary:"
