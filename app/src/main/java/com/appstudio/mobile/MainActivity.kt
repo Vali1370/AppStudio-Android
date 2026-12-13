@@ -1123,12 +1123,15 @@ private fun AppStudioApp() {
             onDismissRequest = { showExportDialog = false },
             title = { Text("تنظیمات خروجی اندروید") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = exportAppLabel,
-                        onValueChange = { exportAppLabel = it },
+                        onValueChange = { exportAppLabel = it.take(40) },
                         label = { Text("نام نمایشی برنامه") },
-                        supportingText = { Text("حداکثر ۴۰ نویسه") },
+                        supportingText = { Text("${exportAppLabel.length}/۴۰ نویسه") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
