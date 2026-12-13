@@ -43,11 +43,14 @@ object ProjectPackageExporter {
         val guide = """
             پروژه اندروید ${project.name}
 
-            ساخت APK:
+            ساخت APK با Gradle Wrapper:
             1. ZIP را از حالت فشرده خارج کنید.
-            2. پوشه را در Android Studio باز کنید.
-            3. Gradle Sync را انجام دهید.
-            4. از منوی Build گزینه Build APK(s) را اجرا کنید.
+            2. JDK 17 و Android SDK (API 35) را نصب کنید.
+            3. در Linux/macOS دستور chmod +x gradlew و سپس ./gradlew assembleDebug را اجرا کنید.
+            4. در Windows دستور gradlew.bat assembleDebug را اجرا کنید.
+            5. فایل APK در app/build/outputs/apk/debug/ ساخته می‌شود.
+            6. یا پوشه را در Android Studio باز کنید؛ Gradle Wrapper به‌صورت خودکار استفاده می‌شود.
+            نکته: دریافت اولیه Gradle 8.9 و وابستگی‌های Android Gradle Plugin به اینترنت نیاز دارد. پس از cache شدن، ساخت‌های بعدی می‌توانند آفلاین انجام شوند (با --offline).
             5. برای ساخت نسخه انتشار، از Build > Generate Signed Bundle / APK استفاده کنید.
             6. بین Android App Bundle (AAB) و APK انتخاب کنید و کلید امضای خود را در Android Studio بسازید یا انتخاب کنید.
             7. فایل کلید و رمز آن را در محل امن و خارج از مخزن نگهداری و پشتیبان‌گیری کنید.
@@ -56,7 +59,7 @@ object ProjectPackageExporter {
             نام نسخه: ${versionName}
             کد نسخه: ${versionCodeInput}
 
-            این بسته سورس پروژه Android است، نه فایل APK آماده.
+            این بسته سورس پروژه Android به‌همراه Gradle Wrapper کامل است، نه فایل APK آماده.
             برنامه با پوسته Android و WebView آفلاین اجرا می‌شود.
             هیچ کلید امضا یا رمز عبوری در این بسته قرار ندارد.
             پیکربندی Release آماده است؛ امضای نهایی از طریق Android Studio انجام می‌شود.
@@ -76,6 +79,12 @@ object ProjectPackageExporter {
                     rootProject.name = "${safeFileName(safeLabel)}"
                     include(":app")
                 """.trimIndent())
+                addText(zip, "gradlew", readAssetText(context, "gradle-wrapper/gradlew"))
+                addText(zip, "gradlew.bat", readAssetText(context, "gradle-wrapper/gradlew.bat"))
+                addText(zip, "gradle/wrapper/gradle-wrapper.properties", readAssetText(context, "gradle-wrapper/gradle-wrapper.properties"))
+                context.assets.open("gradle-wrapper/gradle-wrapper.jar").use {
+                    addBytes(zip, "gradle/wrapper/gradle-wrapper.jar", it.readBytes())
+                }
                 addText(zip, "build.gradle", """
                     plugins {
                         id 'com.android.application' version '8.7.3' apply false
@@ -206,6 +215,9 @@ object ProjectPackageExporter {
         val parts = value.split('.')
         return parts.size >= 2 && parts.all { it.matches(Regex("[A-Za-z][A-Za-z0-9_]*")) }
     }
+
+    private fun readAssetText(context: Context, path: String): String =
+        context.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
 
     private fun addBytes(zip: ZipOutputStream, path: String, content: ByteArray) {
         zip.putNextEntry(ZipEntry(path))
