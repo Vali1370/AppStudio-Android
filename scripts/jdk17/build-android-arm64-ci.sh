@@ -100,6 +100,31 @@ PY
 fi
 test -z "$(find openjdk-17 -type f -name '*.rej' -print -quit)"
 
+# Android is classified as Linux for target CPU purposes, but Bionic does not
+# provide ALSA. Keep ALSA enabled on desktop Linux only.
+python3 - <<'PY'
+from pathlib import Path
+p = Path("openjdk-17/make/autoconf/libraries.m4")
+source = p.read_text()
+old = """  # Check if alsa is needed
+  if test "x$OPENJDK_TARGET_OS" = xlinux; then
+    NEEDS_LIB_ALSA=true
+  else
+    NEEDS_LIB_ALSA=false
+  fi
+"""
+new = """  # Check if alsa is needed. Android uses the Linux target CPU model but
+  # Bionic does not provide ALSA.
+  if test "x$OPENJDK_TARGET_OS" = xlinux && test "x$host_os" != xandroid; then
+    NEEDS_LIB_ALSA=true
+  else
+    NEEDS_LIB_ALSA=false
+  fi
+"""
+assert source.count(old) == 1, "Expected exactly one JDK 17 ALSA platform check"
+p.write_text(source.replace(old, new, 1))
+PY
+
 # Prevent the upstream helper from resetting the now-patched source or
 # applying the same patches a second time; leave its configure/build logic intact.
 python3 - <<'PY'
