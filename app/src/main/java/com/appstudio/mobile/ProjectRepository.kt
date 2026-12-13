@@ -120,6 +120,7 @@ object ProjectRepository {
 
     fun delete(context: Context, id: String) {
         save(context, load(context).filterNot { it.id == id })
+        ProjectAssets.deleteProject(context, id)
     }
 
     fun defaultHtml(title: String = "برنامه من"): String {
