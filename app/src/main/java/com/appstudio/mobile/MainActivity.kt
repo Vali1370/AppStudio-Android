@@ -297,7 +297,7 @@ private fun AppStudioApp() {
 
     Scaffold(
         topBar = {
-            Column(Modifier.fillMaxWidth().background(Color(0xFFF6F0F8))) {
+            if (!showPreview) Column(Modifier.fillMaxWidth().background(Color(0xFFF6F0F8))) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -322,7 +322,7 @@ private fun AppStudioApp() {
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            if (!showPreview) NavigationBar(containerColor = Color.White) {
                 listOf("خانه", "پروژه‌ها", "تنظیمات").forEachIndexed { index, label ->
                     val icon = when (index) {
                         0 -> Icons.Default.Home
