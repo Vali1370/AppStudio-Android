@@ -166,6 +166,42 @@ private fun queryDisplayName(context: Context, uri: Uri): String {
     }
 }
 
+private fun createLauncherIconPng(context: Context, uri: Uri): ByteArray {
+    val source = context.contentResolver.openInputStream(uri)?.use {
+        android.graphics.BitmapFactory.decodeStream(it)
+    } ?: throw IllegalStateException("خواندن تصویر آیکون ممکن نشد.")
+    try {
+        require(source.width <= 8192 && source.height <= 8192) { "ابعاد تصویر آیکون بیش از حد بزرگ است." }
+        val side = minOf(source.width, source.height)
+        val cropped = android.graphics.Bitmap.createBitmap(
+            source,
+            (source.width - side) / 2,
+            (source.height - side) / 2,
+            side,
+            side
+        )
+        try {
+            val scaled = android.graphics.Bitmap.createScaledBitmap(cropped, 512, 512, true)
+            try {
+                return java.io.ByteArrayOutputStream().use { output ->
+                    check(scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)) {
+                        "تبدیل تصویر آیکون ناموفق بود."
+                    }
+                    output.toByteArray().also {
+                        require(it.size <= 2 * 1024 * 1024) { "حجم آیکون خروجی بیش از ۲ مگابایت است." }
+                    }
+                }
+            } finally {
+                if (scaled !== cropped) scaled.recycle()
+            }
+        } finally {
+            cropped.recycle()
+        }
+    } finally {
+        source.recycle()
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -190,6 +226,7 @@ private fun AppStudioApp() {
     var showExportDialog by remember { mutableStateOf(false) }
     var exportAppLabel by remember { mutableStateOf("") }
     var exportPackageId by remember { mutableStateOf("com.appstudio.generated") }
+    var exportLauncherIcon by remember { mutableStateOf<ByteArray?>(null) }
     var renameProjectId by remember { mutableStateOf<String?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
@@ -289,6 +326,21 @@ private fun AppStudioApp() {
         }
     }
 
+    val launcherIconPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val mime = context.contentResolver.getType(uri) ?: ""
+                require(mime.startsWith("image/")) { "فایل انتخاب‌شده تصویر نیست." }
+                exportLauncherIcon = createLauncherIconPng(context, uri)
+                notice = "آیکون سفارشی برای خروجی انتخاب شد."
+            } catch (error: Exception) {
+                notice = error.localizedMessage ?: "انتخاب آیکون ناموفق بود."
+            }
+        }
+    }
+
     val projectZipPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
@@ -297,7 +349,7 @@ private fun AppStudioApp() {
                 val project = projects.firstOrNull { it.id == activeProjectId }
                     ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
                 val current = project.copy(html = html)
-                val bytes = ProjectPackageExporter.createZip(context, current, exportAppLabel, exportPackageId)
+                val bytes = ProjectPackageExporter.createZip(context, current, exportAppLabel, exportPackageId, exportLauncherIcon)
                 context.contentResolver.openOutputStream(uri)?.use { output ->
                     output.write(bytes)
                     output.flush()
@@ -682,6 +734,7 @@ private fun AppStudioApp() {
                                     OutlinedButton(onClick = {
                                         exportAppLabel = activeProject?.name ?: "برنامه من"
                                         exportPackageId = "com.appstudio.generated"
+                                        exportLauncherIcon = null
                                         showExportDialog = true
                                     }) { Text("پروژه Android (ZIP)") }
                                 }
@@ -775,7 +828,26 @@ private fun AppStudioApp() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("آیکون پیش‌فرض AppStudio به خروجی اضافه می‌شود.", fontSize = 12.sp, color = Color.Gray)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(onClick = { launcherIconPicker.launch("image/*") }) {
+                            Icon(Icons.Default.Image, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (exportLauncherIcon == null) "انتخاب آیکون" else "تغییر آیکون")
+                        }
+                        if (exportLauncherIcon != null) {
+                            TextButton(onClick = { exportLauncherIcon = null }) { Text("بازگشت به پیش‌فرض") }
+                        }
+                    }
+                    Text(
+                        if (exportLauncherIcon == null) "آیکون پیش‌فرض AppStudio استفاده می‌شود."
+                        else "آیکون سفارشی انتخاب شده و به PNG مربعی ۵۱۲ پیکسل تبدیل می‌شود.",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
                     if (!ProjectPackageExporter.isValidPackageId(exportPackageId.trim())) {
                         Text("شناسه بسته معتبر نیست؛ باید حداقل دو بخش داشته باشد.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
