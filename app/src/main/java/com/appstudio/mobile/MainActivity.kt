@@ -940,6 +940,62 @@ private fun AppStudioApp() {
                 }
             }
 
+            "تنظیمات" -> Column(
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC))
+                    .verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("تنظیمات", color = Color(0xFF17233C), fontSize = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("مدیریت تجربه و اطلاعات AppStudio", color = Color(0xFF8792A8), fontSize = 13.sp)
+                }
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(50.dp).background(Brush.linearGradient(listOf(Color(0xFF315FEA), Color(0xFF13A89E))), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("اپ‌استودیو", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("نسخه محلی · بدون نیاز به حساب کاربری", color = Color(0xFF8792A8), fontSize = 11.sp)
+                        }
+                        Surface(color = Color(0xFFE8F7F2), shape = RoundedCornerShape(20.dp)) {
+                            Text("آفلاین", color = Color(0xFF13866F), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        }
+                    }
+                }
+                Text("فضای کاری", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column {
+                        ListItem(headlineContent = { Text("پروژه فعال") }, supportingContent = { Text(activeProject?.name ?: "پروژه‌ای انتخاب نشده است") }, leadingContent = { Icon(Icons.Default.Folder, null, tint = Color(0xFF315FEA)) }, trailingContent = { Icon(Icons.Default.ChevronLeft, null, tint = Color(0xFF8792A8)) }, modifier = Modifier.clickable { selectedTab = "پروژه‌ها" })
+                        HorizontalDivider(color = Color(0xFFF0F2F7))
+                        ListItem(headlineContent = { Text("پروژه‌های ذخیره‌شده") }, supportingContent = { Text("${projects.size} پروژه روی همین دستگاه") }, leadingContent = { Icon(Icons.Default.Apps, null, tint = Color(0xFF315FEA)) }, trailingContent = { Text(projects.size.toString(), color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) })
+                        HorizontalDivider(color = Color(0xFFF0F2F7))
+                        ListItem(headlineContent = { Text("منابع و فایل‌ها") }, supportingContent = { Text("${files.size} فایل ثبت‌شده در فهرست منابع") }, leadingContent = { Icon(Icons.Default.PermMedia, null, tint = Color(0xFF13A89E)) }, trailingContent = { Icon(Icons.Default.ChevronLeft, null, tint = Color(0xFF8792A8)) }, modifier = Modifier.clickable { selectedTab = "فایل‌ها" })
+                    }
+                }
+                Text("ابزارها", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column {
+                        ListItem(headlineContent = { Text("ویرایشگر بصری") }, supportingContent = { Text("طراحی صفحه با بلوک‌های آماده") }, leadingContent = { Icon(Icons.Default.Widgets, null, tint = Color(0xFF315FEA)) }, modifier = Modifier.clickable { selectedTab = "ویرایشگر" })
+                        HorizontalDivider(color = Color(0xFFF0F2F7))
+                        ListItem(headlineContent = { Text("ویرایش HTML") }, supportingContent = { Text("مشاهده و ویرایش کد صفحه") }, leadingContent = { Icon(Icons.Default.Code, null, tint = Color(0xFF315FEA)) }, modifier = Modifier.clickable { selectedTab = "ساخت"; showPreview = false })
+                        HorizontalDivider(color = Color(0xFFF0F2F7))
+                        ListItem(headlineContent = { Text("خروجی پروژه اندروید") }, supportingContent = { Text("ساخت بسته ZIP برای Android Studio") }, leadingContent = { Icon(Icons.Default.Archive, null, tint = Color(0xFF13A89E)) }, modifier = Modifier.clickable { showExportDialog = true })
+                    }
+                }
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF))) {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Default.Info, null, tint = Color(0xFF315FEA))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("درباره ساخت APK", color = Color(0xFF2446B8), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Text("AppStudio پروژه Android Studio را به‌صورت ZIP آماده می‌کند. برای ساخت APK و امضای نسخه انتشار، ZIP را در Android Studio باز کنید. ساخت مستقیم APK روی گوشی هنوز در دسترس نیست.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 19.sp)
+                        }
+                    }
+                }
+                Text("اطلاعات نسخه", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("AppStudio · نسخه 0.1.0", color = Color(0xFF8792A8), fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+            }
+
             else -> Column(
                 Modifier.fillMaxSize().padding(padding).background(PageGray).padding(20.dp)
             ) {
