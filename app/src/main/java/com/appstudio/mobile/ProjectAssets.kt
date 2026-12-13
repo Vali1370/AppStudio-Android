@@ -45,6 +45,13 @@ object ProjectAssets {
         return "assets/$name"
     }
 
+    fun deleteAsset(context: Context, projectId: String, reference: String) {
+        if (!isStoredAsset(reference)) return
+        val name = reference.removePrefix(PREFIX)
+        if (!name.matches(Regex("[A-Za-z0-9-]+\\.(jpg|png|webp|gif)"))) return
+        File(File(File(projectDir(context, projectId), "assets"), name).absolutePath).delete()
+    }
+
     fun deleteProject(context: Context, projectId: String) {
         File(File(context.filesDir, "projects"), projectId).deleteRecursively()
     }
