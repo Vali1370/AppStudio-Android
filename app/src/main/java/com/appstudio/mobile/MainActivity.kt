@@ -299,7 +299,7 @@ private fun AppStudioApp() {
                     output.write(bytes)
                     output.flush()
                 } ?: throw IllegalStateException("ذخیره فایل ممکن نشد.")
-                notice = "بسته ZIP پروژه با موفقیت ذخیره شد. این خروجی وب آفلاین است، نه APK."
+                notice = "پروژه Android Studio به‌صورت ZIP ذخیره شد. برای ساخت APK، آن را در Android Studio باز و Build APK را اجرا کنید."
             } catch (error: Exception) {
                 notice = "ساخت بسته پروژه ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
             }
@@ -679,13 +679,13 @@ private fun AppStudioApp() {
                                     OutlinedButton(onClick = {
                                         val name = activeProject?.name ?: "appstudio-project"
                                         projectZipPicker.launch(ProjectPackageExporter.safeFileName(name) + ".zip")
-                                    }) { Text("بسته ZIP پروژه") }
+                                    }) { Text("پروژه Android (ZIP)") }
                                 }
                             }
                         }
                         Card {
                             Text(
-                                "بسته ZIP شامل HTML خودبسنده و راهنمای اجراست. این خروجی هنوز APK مستقل نیست.",
+                                "خروجی ZIP شامل پروژه Android Studio، پوسته WebView و صفحه HTML آفلاین است؛ برای تولید APK باید در Android Studio Build شود.",
                                 Modifier.padding(16.dp)
                             )
                         }
