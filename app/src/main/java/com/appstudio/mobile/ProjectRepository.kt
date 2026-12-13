@@ -21,7 +21,10 @@ data class StudioProject(
 data class StudioBlock(
     val id: String,
     val type: String,
-    val text: String
+    val text: String,
+    val textColor: String = "#172033",
+    val backgroundColor: String = "#FFFFFF",
+    val fontSize: Int = 18
 )
 
 object ProjectRepository {
@@ -41,7 +44,10 @@ object ProjectRepository {
                     StudioBlock(
                         id = block.optString("id", UUID.randomUUID().toString()),
                         type = block.optString("type", "text"),
-                        text = block.optString("text", "")
+                        text = block.optString("text", ""),
+                        textColor = block.optString("textColor", "#172033"),
+                        backgroundColor = block.optString("backgroundColor", "#FFFFFF"),
+                        fontSize = block.optInt("fontSize", 18).coerceIn(10, 48)
                     )
                 }
                 StudioProject(
@@ -68,6 +74,9 @@ object ProjectRepository {
                         .put("id", block.id)
                         .put("type", block.type)
                         .put("text", block.text)
+                        .put("textColor", block.textColor)
+                        .put("backgroundColor", block.backgroundColor)
+                        .put("fontSize", block.fontSize)
                 )
             }
             array.put(
