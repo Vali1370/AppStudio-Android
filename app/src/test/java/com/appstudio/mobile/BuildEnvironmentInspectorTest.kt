@@ -56,7 +56,7 @@ class BuildEnvironmentInspectorTest {
                 libs,
                 BuildEnvironmentInspector.MIN_FREE_BYTES
             )
-            assertTrue(report.readyByPresence)
+            assertTrue(report.toPersianSummary(), report.readyByPresence)
             assertTrue(report.missing.isEmpty())
         } finally {
             root.deleteRecursively()
