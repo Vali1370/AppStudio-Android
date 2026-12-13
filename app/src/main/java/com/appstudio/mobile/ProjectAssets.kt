@@ -33,7 +33,7 @@ object ProjectAssets {
             else -> "jpg"
         }
         val name = "${UUID.randomUUID()}.$ext"
-        File(projectDir(context, projectId), name).writeBytes(bytes)
+        File(File(projectDir(context, projectId), "assets").apply { mkdirs() }, name).writeBytes(bytes)
         return PREFIX + name
     }
 
@@ -58,7 +58,7 @@ object ProjectAssets {
 
     fun exportHtml(context: Context, projectId: String, html: String): String {
         val root = projectDir(context, projectId)
-        val pattern = Regex("""src=["']assets/([A-Za-z0-9-]+\\.(?:jpg|png|webp|gif))["']""")
+        val pattern = Regex("""src=["\']assets/([A-Za-z0-9-]+\.(?:jpg|png|webp|gif))["\']""")
         return pattern.replace(html) { match ->
             val file = File(File(root, "assets"), match.groupValues[1])
             if (!file.isFile) match.value else {
