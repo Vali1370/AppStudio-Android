@@ -129,3 +129,17 @@ The inspected MDTCopper JDK 17 Android patch directory contains 26 numbered patc
 The MDTCopper patch source was pinned for inspection to repository commit `e2b02bbc3d4c426f8895560d33eff76df2031ef3` (branch `jdk25` at inspection time). AppStudio now has a narrowly scoped GitHub Actions workflow, `.github/workflows/jdk17-patch-compatibility.yml`, that checks only whether the 26 Android patches apply in numeric order to the proposed OpenJDK 17.0.21.1 source commit `8ea73158afc9f2c62f72df68beb8723032bf695e`. This workflow does not build AppStudio, a user project, or a JDK binary; it only checks source patch applicability. Its result must be inspected before treating the source pin as compatible.
 
 This check is not a JDK build and cannot validate the NDK/compiler/linker combination, resulting ELF dependencies, runtime launch, licensing, or on-device behavior. The JDK 17 port remains unadopted until those separate checks are completed.
+
+## JDK 17 Android patch compatibility check
+
+The pinned OpenJDK 17.0.21.1 source commit `8ea73158afc9f2c62f72df68beb8723032bf695e` and Android patch-set commit `e2b02bbc3d4c426f8895560d33eff76df2031ef3` were checked together in GitHub Actions run `49157161698`.
+
+- All 26 patches were enumerated in numeric order.
+- 24 patches applied without rejected hunks.
+- Two source-layout differences were handled by narrowly scoped compatibility edits:
+  - The current `config.sub` wrapper now returns Android target triplets unchanged before delegating to the generic Autoconf script. The workflow tests both `aarch64-linux-android` and `aarch64-unknown-linux-android`.
+  - The JDWP library recipe receives the Android patch's `CXXFLAGS` and `EXTRA_SRC := java.base:libtinyiconv` entries at asserted anchors in the current file.
+- The workflow fails if the reject set differs from those exact two known files, if either source anchor changes, or if the resulting checks fail.
+
+This is a **patch-application and configuration smoke check only**. It does not configure or compile OpenJDK, prove the Android JDK runtime works, or build an AppStudio user's project. The Android JDK candidate remains unadopted pending a real NDK build, artifact inspection, licensing review, and on-device execution tests.
+
