@@ -1,3 +1,8 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
 
 import org.gradle.api.tasks.Exec
 
@@ -33,6 +38,12 @@ val buildNativeProbe by tasks.registering(Exec::class) {
             "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${outputDir.absolutePath}"
         )
     }
+
+    doLast {
+        exec {
+            commandLine("cmake", "--build", cmakeBuildDir.get().asFile.absolutePath, "--config", "Release")
+        }
+    }
 }
 
 android.sourceSets.getByName("debug").jniLibs.srcDir(nativeProbeJniLibsDir)
@@ -42,13 +53,6 @@ tasks.configureEach {
         dependsOn(buildNativeProbe)
     }
 }
-
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-}
-
 android {
     namespace = "com.appstudio.mobile"
     compileSdk = 35
