@@ -22,6 +22,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Validate bundled Gradle Wrapper assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/src/main/assets/gradle-wrapper/gradlew
+          test -s app/src/main/assets/gradle-wrapper/gradlew.bat
+          test -s app/src/main/assets/gradle-wrapper/gradle-wrapper.jar
+          grep -Fqx 'distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-bin.zip' app/src/main/assets/gradle-wrapper/gradle-wrapper.properties
+          grep -Fq 'gradle-wrapper/gradle-wrapper.jar' app/src/main/java/com/appstudio/mobile/ProjectPackageExporter.kt
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK artifact
