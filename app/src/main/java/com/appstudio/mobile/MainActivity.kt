@@ -226,6 +226,8 @@ private fun AppStudioApp() {
     var showExportDialog by remember { mutableStateOf(false) }
     var exportAppLabel by remember { mutableStateOf("") }
     var exportPackageId by remember { mutableStateOf("com.appstudio.generated") }
+    var exportVersionName by remember { mutableStateOf("1.0.0") }
+    var exportVersionCode by remember { mutableStateOf("1") }
     var exportLauncherIcon by remember { mutableStateOf<ByteArray?>(null) }
     var renameProjectId by remember { mutableStateOf<String?>(null) }
     var renameValue by remember { mutableStateOf("") }
@@ -349,7 +351,7 @@ private fun AppStudioApp() {
                 val project = projects.firstOrNull { it.id == activeProjectId }
                     ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
                 val current = project.copy(html = html)
-                val bytes = ProjectPackageExporter.createZip(context, current, exportAppLabel, exportPackageId, exportLauncherIcon)
+                val bytes = ProjectPackageExporter.createZip(context, current, exportAppLabel, exportPackageId, exportLauncherIcon, exportVersionName, exportVersionCode.toInt())
                 context.contentResolver.openOutputStream(uri)?.use { output ->
                     output.write(bytes)
                     output.flush()
@@ -734,6 +736,8 @@ private fun AppStudioApp() {
                                     OutlinedButton(onClick = {
                                         exportAppLabel = activeProject?.name ?: "برنامه من"
                                         exportPackageId = "com.appstudio.generated"
+                                        exportVersionName = "1.0.0"
+                                        exportVersionCode = "1"
                                         exportLauncherIcon = null
                                         showExportDialog = true
                                     }) { Text("پروژه Android (ZIP)") }
@@ -828,6 +832,22 @@ private fun AppStudioApp() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = exportVersionName,
+                        onValueChange = { exportVersionName = it },
+                        label = { Text("نام نسخه (Version Name)") },
+                        supportingText = { Text("مثلاً 1.0.0 یا 2.1-beta") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = exportVersionCode,
+                        onValueChange = { exportVersionCode = it.filter(Char::isDigit).take(9) },
+                        label = { Text("کد نسخه (Version Code)") },
+                        supportingText = { Text("عدد مثبت؛ در هر انتشار جدید افزایش یابد.") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -851,11 +871,17 @@ private fun AppStudioApp() {
                     if (!ProjectPackageExporter.isValidPackageId(exportPackageId.trim())) {
                         Text("شناسه بسته معتبر نیست؛ باید حداقل دو بخش داشته باشد.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
+                    if (exportVersionName.isBlank()) {
+                        Text("نام نسخه نباید خالی باشد.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
+                    if (exportVersionCode.toIntOrNull()?.let { it > 0 } != true) {
+                        Text("کد نسخه باید عدد صحیح مثبت باشد.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = exportAppLabel.isNotBlank() && ProjectPackageExporter.isValidPackageId(exportPackageId.trim()),
+                    enabled = exportAppLabel.isNotBlank() && ProjectPackageExporter.isValidPackageId(exportPackageId.trim()) && exportVersionName.isNotBlank() && exportVersionCode.toIntOrNull()?.let { it > 0 } == true,
                     onClick = {
                         val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".zip"
                         showExportDialog = false
