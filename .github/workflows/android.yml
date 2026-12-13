@@ -71,14 +71,27 @@ jobs:
           cd generated-project
           ./gradlew assembleDebug --no-daemon
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           test -s "$APK_PATH"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/aapt"
           echo "Generated APK:"
           ls -lh "$APK_PATH"
-          if command -v apksigner >/dev/null 2>&1; then
-            apksigner verify --verbose "$APK_PATH"
-          else
-            echo "apksigner is unavailable; non-empty APK check completed."
-          fi
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_PATH"
+          "$BUILD_TOOLS/aapt" dump badging "$APK_PATH" | grep -F "package: name='com.appstudio.ci.exporttest'"
+          unzip -l "$APK_PATH" | grep -Eq '[[:space:]]classes[0-9]*\.dex
+      - name: Upload generated project APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-project-debug-apk
+          path: generated-project/app/build/outputs/apk/debug/*.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: appstudio-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+          unzip -l "$APK_PATH" | grep -F 'assets/index.html'
       - name: Upload generated project APK
         uses: actions/upload-artifact@v4
         with:
