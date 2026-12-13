@@ -57,8 +57,8 @@ The app's targetSdk must remain 35 during this work. Do not lower it as a shortc
 | Milestone | Acceptance test | Status |
 | --- | --- | --- |
 | Native executable packaging | Launch packaged ARM64 PIE from nativeLibraryDir on Android 14 | Verified on POCO F4 |
-| Local toolchain preflight | Detect required files, executable permissions, and minimum free storage | Implemented; CI tests pending |
-| JVM runtime | Run `java -version` from the packaged Android/ARM64 runtime on Android 14 | Not implemented |
+| Local toolchain preflight | Detect required files, executable permissions, and minimum free storage | Implemented; CI unit tests passed on commit `819adaf` |
+| JVM runtime | Run `java -version` from the packaged Android/ARM64 runtime on Android 14 | Candidate JDK 17 runtime identified; not integrated or device-tested |
 | Gradle runtime | Run Gradle 8.9 with the local JVM and no network access | Not implemented |
 | Android build tools | Run AAPT2, D8, zipalign, and apksigner on-device | Not implemented |
 | End-to-end export | Build, align, sign, and install a real user project while offline | Not implemented |
@@ -66,3 +66,14 @@ The app's targetSdk must remain 35 during this work. Do not lower it as a shortc
 ## Reference architecture
 
 Code On The Go documents an on-device architecture that uses a Termux-derived Android package environment and runs Gradle through the Tooling API in a separate JVM process. Its architecture is useful as a technical reference, but this repository does not copy its GPL-licensed implementation. AppStudio must independently validate a targetSdk 35-compatible runtime and its packaging/licensing before adopting any component.
+
+
+## JDK runtime candidate research (December 2026)
+
+A public Android OpenJDK build project, [openjdk-android-hostcraft](https://github.com/Project-crafting/openjdk-android-hostcraft), publishes an Android ARM64 JDK 17 runtime archive. Its latest inspected release is `openjdk-2026.11.01-0456`; the `jre-17-aarch64.tar.xz` asset is 26,847,324 bytes compressed. JDK 17 is the correct Java major version to investigate first because this project currently uses Gradle 8.9 and Android Gradle Plugin 8.7.3.
+
+This is a research candidate only. The published artifact is described as a JRE, not a complete JDK, and has not yet been checked for the compiler/tool modules and launcher behaviour required by Gradle and AGP. Its project documents Android device use and OpenJDK/Android port patches, but AppStudio has not independently verified the exact artifact, source provenance, redistribution obligations, 16 KB ELF alignment, or execution on the POCO F4. Do not bundle it until those checks pass and the corresponding source/license notices are handled.
+
+A separate Android OpenJDK 21 candidate was also inspected. It is not the first choice: the current AppStudio build stack is based on Java 17, and that candidate's documented jlink module set intentionally omits developer tools such as `jdk.compiler`. No runtime candidate has been adopted.
+
+The next JVM milestone is therefore a controlled ARM64 JDK 17 compatibility probe, not a Gradle integration: verify the exact archive checksum and source release, inspect all ELF dependencies and page alignment, unpack only into app-private data, launch its Java executable through the verified native-library execution path (or an explicitly validated launcher), and capture `java -version` on the POCO F4. Only after that succeeds should Gradle 8.9 be attempted.
