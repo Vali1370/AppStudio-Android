@@ -961,7 +961,7 @@ private fun AppStudioApp() {
                                         onClick = {
                                             val report = BuildEnvironmentInspector.inspect(
                                                 context.filesDir,
-                                                java.io.File(applicationContext.applicationInfo.nativeLibraryDir),
+                                                java.io.File(context.applicationInfo.nativeLibraryDir),
                                                 context.filesDir.usableSpace
                                             )
                                             notice = report.toPersianSummary()
