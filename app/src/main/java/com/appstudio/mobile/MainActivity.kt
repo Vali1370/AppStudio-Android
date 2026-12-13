@@ -564,34 +564,86 @@ private fun AppStudioApp() {
             }
 
             "برنامه", "پروژه‌ها" -> Column(
-                Modifier.fillMaxSize().padding(padding).background(DeepNavy).padding(16.dp)
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).padding(18.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("پروژه‌های من", color = Color.White, fontSize = 22.sp, modifier = Modifier.weight(1f))
-                    Button(onClick = { showProjectDialog = true }) { Icon(Icons.Default.Add, null); Text("جدید") }
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("پروژه‌های من", color = Color(0xFF17233C), fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("${projects.size} پروژه ذخیره‌شده روی دستگاه", color = Color(0xFF8792A8), fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = { showProjectDialog = true },
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("پروژه جدید")
+                    }
                 }
                 if (projects.isEmpty()) {
-                    Card(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                        Text("هنوز پروژه‌ای نساخته‌اید.", Modifier.padding(24.dp))
+                    Card(
+                        Modifier.fillMaxWidth().padding(top = 14.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color(0xFF315FEA), modifier = Modifier.size(42.dp))
+                            Spacer(Modifier.height(12.dp))
+                            Text("هنوز پروژه‌ای نساخته‌اید", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Text("با ساخت یک پروژه جدید، طراحی اپ خود را شروع کنید.", color = Color(0xFF8792A8), fontSize = 12.sp)
+                            Spacer(Modifier.height(14.dp))
+                            OutlinedButton(onClick = { showProjectDialog = true }, shape = RoundedCornerShape(12.dp)) {
+                                Icon(Icons.Default.Add, null)
+                                Text("ساخت اولین پروژه")
+                            }
+                        }
                     }
                 } else {
-                    LazyColumn {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        contentPadding = PaddingValues(bottom = 20.dp)
+                    ) {
                         items(projects, key = { it.id }) { project ->
-                            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            ) {
                                 ListItem(
                                     modifier = Modifier.clickable { openProject(project) },
-                                    headlineContent = { Text(project.name) },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    headlineContent = { Text(project.name, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
                                     supportingContent = {
-                                        Text(if (project.id == activeProjectId) "پروژه فعال" else "آخرین ویرایش: " + android.text.format.DateFormat.format("yyyy/MM/dd", project.updatedAt))
+                                        Text(
+                                            if (project.id == activeProjectId) "● پروژه فعال" else "آخرین ویرایش: " + android.text.format.DateFormat.format("yyyy/MM/dd", project.updatedAt),
+                                            color = if (project.id == activeProjectId) Color(0xFF13A89E) else Color(0xFF8792A8),
+                                            fontSize = 11.sp
+                                        )
                                     },
-                                    leadingContent = { Icon(Icons.Default.Android, null, tint = BrandBlue) },
+                                    leadingContent = {
+                                        Box(
+                                            Modifier.size(44.dp).background(Color(0xFFEEF2FF), RoundedCornerShape(14.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Default.Android, null, tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
+                                        }
+                                    },
                                     trailingContent = {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             IconButton(onClick = {
                                                 renameProjectId = project.id
                                                 renameValue = project.name
                                             }) {
-                                                Icon(Icons.Default.Edit, contentDescription = "تغییر نام")
+                                                Icon(Icons.Default.Edit, contentDescription = "تغییر نام", tint = Color(0xFF64748B))
                                             }
                                             IconButton(onClick = {
                                                 ProjectRepository.delete(context, project.id)
@@ -606,7 +658,7 @@ private fun AppStudioApp() {
                                                     }
                                                 }
                                             }) {
-                                                Icon(Icons.Default.Delete, contentDescription = "حذف")
+                                                Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFDC6470))
                                             }
                                         }
                                     }
