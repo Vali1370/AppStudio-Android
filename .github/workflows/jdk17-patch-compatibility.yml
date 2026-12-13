@@ -1,0 +1,49 @@
+name: JDK 17 Android patch compatibility
+
+on:
+  workflow_dispatch:
+
+jobs:
+  patch-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch pinned OpenJDK 17.0.21.1 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init openjdk
+          git -C openjdk remote add origin https://github.com/openjdk/jdk17u.git
+          git -C openjdk fetch --depth 1 origin 8ea73158afc9f2c62f72df68beb8723032bf695e
+          git -C openjdk checkout --detach FETCH_HEAD
+          test "$(git -C openjdk rev-parse HEAD)" = "8ea73158afc9f2c62f72df68beb8723032bf695e"
+
+      - name: Fetch pinned Android patch series
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init android-openjdk
+          git -C android-openjdk remote add origin https://github.com/MDTCopper/android-openjdk.git
+          git -C android-openjdk fetch --depth 1 origin e2b02bbc3d4c426f8895560d33eff76df2031ef3
+          git -C android-openjdk checkout --detach FETCH_HEAD
+          test "$(git -C android-openjdk rev-parse HEAD)" = "e2b02bbc3d4c426f8895560d33eff76df2031ef3"
+
+      - name: Apply all JDK 17 Android patches in numeric order
+        shell: bash
+        run: |
+          set -euo pipefail
+          PATCH_DIR="$GITHUB_WORKSPACE/android-openjdk/patches/jre_17/android"
+          mapfile -t PATCHES < <(find "$PATCH_DIR" -maxdepth 1 -type f -name '*.diff' -printf '%f\n' | sort -V)
+          test "${#PATCHES[@]}" -eq 26
+          printf 'Patch order:\n'
+          printf '  %s\n' "${PATCHES[@]}"
+          for patch in "${PATCHES[@]}"; do
+            echo "Applying $patch"
+            git -C openjdk apply --reject --whitespace=fix "$PATCH_DIR/$patch"
+          done
+          if find openjdk -type f -name '*.rej' -print -quit | grep -q .; then
+            echo "Rejected patch hunks were found."
+            exit 1
+          fi
+          echo "All 26 Android patches applied cleanly."
+          git -C openjdk diff --stat
