@@ -37,7 +37,17 @@ private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
 private val PageGray = Color(0xFFF4F4F6)
 
-private data class CanvasBlock(val kind: String, val text: String)
+private data class CanvasBlock(
+    val kind: String,
+    val text: String,
+    val textColor: String = "#172033",
+    val backgroundColor: String = "#FFFFFF",
+    val fontSize: Int = 18
+)
+
+private fun colorFromHex(value: String): Color = try {
+    Color(android.graphics.Color.parseColor(value))
+} catch (_: Exception) { Color(0xFF172033) }
 
 private fun String.escapeHtml(): String = replace("&", "&amp;")
     .replace("<", "&lt;").replace(">", "&gt;")
@@ -47,11 +57,12 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
     val safeTitle = title.escapeHtml()
     val content = blocks.joinToString("\n") { block ->
         val text = block.text.escapeHtml()
+        val style = "color:${block.textColor};background-color:${block.backgroundColor};font-size:${block.fontSize}px;padding:10px 14px;border-radius:10px"
         when (block.kind) {
-            "عنوان" -> "<h1>$text</h1>"
-            "دکمه" -> "<button type=\"button\">$text</button>"
-            "تصویر" -> if (block.text.startsWith("data:image/")) "<img src=\"$text\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">▧<span>$text</span></div>"
-            else -> "<p>$text</p>"
+            "عنوان" -> "<h1 style=\"$style\">$text</h1>"
+            "دکمه" -> "<button type=\"button\" style=\"$style;border:0;cursor:pointer\">$text</button>"
+            "تصویر" -> if (block.text.startsWith("data:image/")) "<img src=\"$text\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>"
+            else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
     }
     return """<!doctype html>
@@ -81,7 +92,12 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
         val array = JSONArray(raw)
         (0 until array.length()).map { i ->
             val item = array.getJSONObject(i)
-            CanvasBlock(item.optString("kind"), item.optString("text"))
+            CanvasBlock(
+                item.optString("kind"), item.optString("text"),
+                item.optString("textColor", "#172033"),
+                item.optString("backgroundColor", "#FFFFFF"),
+                item.optInt("fontSize", 18).coerceIn(10, 48)
+            )
         }
     } catch (_: Exception) { emptyList() }
 }
@@ -89,7 +105,10 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
 private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
     val array = JSONArray()
     blocks.forEach { block ->
-        array.put(JSONObject().put("kind", block.kind).put("text", block.text))
+        array.put(JSONObject().put("kind", block.kind).put("text", block.text)
+                .put("textColor", block.textColor)
+                .put("backgroundColor", block.backgroundColor)
+                .put("fontSize", block.fontSize))
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .edit().putString("visual_canvas", array.toString()).apply()
@@ -174,7 +193,9 @@ private fun AppStudioApp() {
     var previewDevice by remember { mutableStateOf("موبایل") }
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
-        mutableStateOf(activeProject?.blocks?.map { CanvasBlock(it.type, it.text) } ?: loadCanvas(context))
+        mutableStateOf(activeProject?.blocks?.map {
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize)
+        } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
@@ -184,7 +205,10 @@ private fun AppStudioApp() {
         val current = projects.firstOrNull { it.id == activeProjectId } ?: return
         val storedBlocks = updatedBlocks.mapIndexed { index, block ->
             val oldId = current.blocks.getOrNull(index)?.id
-            StudioBlock(oldId ?: "block-$index-" + System.currentTimeMillis(), block.kind, block.text)
+            StudioBlock(
+                oldId ?: "block-$index-" + System.currentTimeMillis(),
+                block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize
+            )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks))
         projects = ProjectRepository.load(context)
@@ -193,7 +217,9 @@ private fun AppStudioApp() {
     fun openProject(project: StudioProject) {
         activeProjectId = project.id
         html = project.html
-        canvasBlocks = project.blocks.map { CanvasBlock(it.type, it.text) }
+        canvasBlocks = project.blocks.map {
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize)
+        }
         selectedBlock = -1
         selectedTab = "ساخت"
     }
@@ -496,6 +522,14 @@ private fun AppStudioApp() {
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
+                onStyle = { index, textColor, backgroundColor, fontSize ->
+                    val next = canvasBlocks.toMutableList().also {
+                        it[index] = it[index].copy(textColor = textColor, backgroundColor = backgroundColor, fontSize = fontSize.coerceIn(10, 48))
+                    }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
                 onDelete = { index ->
                     val next = canvasBlocks.filterIndexed { i, _ -> i != index }
                     canvasBlocks = next
@@ -743,6 +777,7 @@ private fun VisualEditorScreen(
     onSelect: (Int) -> Unit,
     onAdd: (String, String) -> Unit,
     onEdit: (Int, String) -> Unit,
+    onStyle: (Int, String, String, Int) -> Unit,
     onDelete: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -788,12 +823,15 @@ private fun VisualEditorScreen(
                     ) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                             when (block.kind) {
-                                "دکمه" -> Button(onClick = { onSelect(index) }) { Text(block.text) }
+                                "دکمه" -> Button(
+                                    onClick = { onSelect(index) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = colorFromHex(block.backgroundColor), contentColor = colorFromHex(block.textColor))
+                                ) { Text(block.text, fontSize = block.fontSize.sp) }
                                 "تصویر" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(Icons.Default.Image, null, tint = BrandBlue, modifier = Modifier.size(38.dp))
-                                    Text(if (block.text.startsWith("data:image/")) "تصویر انتخاب‌شده" else block.text)
+                                    Text(if (block.text.startsWith("data:image/")) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp, modifier = Modifier.background(colorFromHex(block.backgroundColor), RoundedCornerShape(8.dp)).padding(8.dp))
                                 }
-                                else -> Text(block.text, fontSize = 20.sp, color = DeepNavy)
+                                else -> Text(block.text, fontSize = block.fontSize.sp, color = colorFromHex(block.textColor), modifier = Modifier.background(colorFromHex(block.backgroundColor), RoundedCornerShape(8.dp)).padding(8.dp))
                             }
                         }
                     }
@@ -807,6 +845,33 @@ private fun VisualEditorScreen(
             Card {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("تنظیم جزء انتخاب‌شده: ${blocks[selectedIndex].kind}")
+                    val palette = listOf("#172033", "#FFFFFF", "#258DDF", "#E53935", "#2E7D32", "#7B1FA2", "#FFB300")
+                    Text("رنگ متن")
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        palette.forEach { hex ->
+                            Box(Modifier.size(30.dp).background(colorFromHex(hex), RoundedCornerShape(8.dp)).clickable {
+                                onStyle(selectedIndex, hex, blocks[selectedIndex].backgroundColor, blocks[selectedIndex].fontSize)
+                            }, contentAlignment = Alignment.Center) {
+                                if (blocks[selectedIndex].textColor == hex) Icon(Icons.Default.Check, null, tint = if (hex == "#FFFFFF" || hex == "#FFB300") Color.Black else Color.White, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                    Text("رنگ پس‌زمینه")
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        palette.forEach { hex ->
+                            Box(Modifier.size(30.dp).background(colorFromHex(hex), RoundedCornerShape(8.dp)).clickable {
+                                onStyle(selectedIndex, blocks[selectedIndex].textColor, hex, blocks[selectedIndex].fontSize)
+                            }, contentAlignment = Alignment.Center) {
+                                if (blocks[selectedIndex].backgroundColor == hex) Icon(Icons.Default.Check, null, tint = if (hex == "#FFFFFF" || hex == "#FFB300") Color.Black else Color.White, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                    if (blocks[selectedIndex].kind != "تصویر") {
+                        Text("اندازه متن: ${blocks[selectedIndex].fontSize}")
+                        Slider(value = blocks[selectedIndex].fontSize.toFloat(), onValueChange = { size ->
+                            onStyle(selectedIndex, blocks[selectedIndex].textColor, blocks[selectedIndex].backgroundColor, size.toInt())
+                        }, valueRange = 10f..48f)
+                    }
                     if (blocks[selectedIndex].kind == "تصویر" && blocks[selectedIndex].text.startsWith("data:image/")) {
                         Text("تصویر داخل پروژه ذخیره شده است.", color = Color.Gray, fontSize = 13.sp)
                         OutlinedButton(onClick = onPickImage) { Text("جایگزینی تصویر") }
