@@ -132,6 +132,8 @@ private fun AppStudioApp() {
     var activeProjectId by remember { mutableStateOf(projects.firstOrNull()?.id) }
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
+    var renameProjectId by remember { mutableStateOf<String?>(null) }
+    var renameValue by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
@@ -357,14 +359,28 @@ private fun AppStudioApp() {
                                     },
                                     leadingContent = { Icon(Icons.Default.Android, null, tint = BrandBlue) },
                                     trailingContent = {
-                                        IconButton(onClick = {
-                                            ProjectRepository.delete(context, project.id)
-                                            projects = ProjectRepository.load(context)
-                                            if (activeProjectId == project.id) {
-                                                projects.firstOrNull()?.let { openProject(it) }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = {
+                                                renameProjectId = project.id
+                                                renameValue = project.name
+                                            }) {
+                                                Icon(Icons.Default.Edit, contentDescription = "تغییر نام")
                                             }
-                                        }) {
-                                            Icon(Icons.Default.Delete, contentDescription = "حذف")
+                                            IconButton(onClick = {
+                                                ProjectRepository.delete(context, project.id)
+                                                projects = ProjectRepository.load(context)
+                                                if (activeProjectId == project.id) {
+                                                    val next = projects.firstOrNull()
+                                                    if (next != null) openProject(next)
+                                                    else {
+                                                        val created = ProjectRepository.create(context, "پروژه من")
+                                                        projects = ProjectRepository.load(context)
+                                                        openProject(created)
+                                                    }
+                                                }
+                                            }) {
+                                                Icon(Icons.Default.Delete, contentDescription = "حذف")
+                                            }
                                         }
                                     }
                                 )
@@ -505,6 +521,34 @@ private fun AppStudioApp() {
             },
             dismissButton = {
                 TextButton(onClick = { showProjectDialog = false }) { Text("انصراف") }
+            }
+        )
+    }
+
+    renameProjectId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { renameProjectId = null },
+            title = { Text("تغییر نام پروژه") },
+            text = {
+                OutlinedTextField(
+                    value = renameValue,
+                    onValueChange = { renameValue = it },
+                    label = { Text("نام جدید") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val current = projects.firstOrNull { it.id == id }
+                    if (current != null && renameValue.isNotBlank()) {
+                        ProjectRepository.update(context, current.copy(name = renameValue.trim()))
+                        projects = ProjectRepository.load(context)
+                    }
+                    renameProjectId = null
+                }) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameProjectId = null }) { Text("انصراف") }
             }
         )
     }
