@@ -1,10 +1,10 @@
+import org.gradle.api.tasks.Exec
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-
-import org.gradle.api.tasks.Exec
 
 val nativeProbeBuildDir = layout.buildDirectory.dir("generated/nativeProbe")
 val nativeProbeJniLibsDir = nativeProbeBuildDir.map { it.dir("jniLibs") }
