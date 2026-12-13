@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import android.webkit.WebView
@@ -49,7 +50,7 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
         when (block.kind) {
             "عنوان" -> "<h1>$text</h1>"
             "دکمه" -> "<button type=\"button\">$text</button>"
-            "تصویر" -> "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">▧<span>$text</span></div>"
+            "تصویر" -> if (block.text.startsWith("data:image/")) "<img src=\"$text\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">▧<span>$text</span></div>"
             else -> "<p>$text</p>"
         }
     }
@@ -203,6 +204,39 @@ private fun AppStudioApp() {
         "پی‌دی‌اف" to "application/pdf",
         "فونت" to "*/*"
     )
+    val visualImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 5 * 1024 * 1024) { "حجم تصویر باید کمتر از ۵ مگابایت باشد." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: throw IllegalStateException("خواندن تصویر ممکن نشد.")
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                require(mime.startsWith("image/")) { "فایل انتخاب‌شده تصویر نیست." }
+                val dataUri = "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                val next = canvasBlocks + CanvasBlock("تصویر", dataUri)
+                canvasBlocks = next
+                selectedBlock = next.lastIndex
+                saveCanvas(context, next)
+                persistWorkspace(updatedBlocks = next)
+                notice = "تصویر به طراحی اضافه شد."
+            } catch (error: Exception) {
+                notice = error.localizedMessage ?: "افزودن تصویر ناموفق بود."
+            }
+        }
+    }
+
     val htmlExportPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/html")
     ) { uri ->
@@ -434,6 +468,19 @@ private fun AppStudioApp() {
                 },
                 blocks = canvasBlocks,
                 selectedIndex = selectedBlock,
+                onPickImage = { visualImagePicker.launch("image/*") },
+                onMove = { index, delta ->
+                    val target = index + delta
+                    if (target in canvasBlocks.indices) {
+                        val next = canvasBlocks.toMutableList().apply {
+                            add(target, removeAt(index))
+                        }
+                        canvasBlocks = next
+                        selectedBlock = target
+                        saveCanvas(context, next)
+                        persistWorkspace(updatedBlocks = next)
+                    }
+                },
                 onSelect = { selectedBlock = it },
                 onAdd = { kind, text ->
                     val next = canvasBlocks + CanvasBlock(kind, text)
@@ -664,6 +711,8 @@ private fun VisualEditorScreen(
     onSyncHtml: () -> Unit,
     blocks: List<CanvasBlock>,
     selectedIndex: Int,
+    onPickImage: () -> Unit,
+    onMove: (Int, Int) -> Unit,
     onSelect: (Int) -> Unit,
     onAdd: (String, String) -> Unit,
     onEdit: (Int, String) -> Unit,
@@ -679,7 +728,7 @@ private fun VisualEditorScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = { onAdd("عنوان", "عنوان جدید") }) { Text("+ متن") }
             OutlinedButton(onClick = { onAdd("دکمه", "دکمه جدید") }) { Text("+ دکمه") }
-            OutlinedButton(onClick = { onAdd("تصویر", "محل تصویر") }) { Text("+ تصویر") }
+            OutlinedButton(onClick = onPickImage) { Text("+ تصویر از گالری") }
         }
         Button(onClick = onSyncHtml, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Code, contentDescription = null)
@@ -741,9 +790,23 @@ private fun VisualEditorScreen(
                         label = { Text("متن یا عنوان") },
                         singleLine = true
                     )
-                    TextButton(onClick = { onDelete(selectedIndex) }) {
-                        Icon(Icons.Default.DeleteOutline, null)
-                        Text("حذف جزء")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            IconButton(onClick = { onMove(selectedIndex, -1) }, enabled = selectedIndex > 0) {
+                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "انتقال به بالا")
+                            }
+                            IconButton(onClick = { onMove(selectedIndex, 1) }, enabled = selectedIndex < blocks.lastIndex) {
+                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "انتقال به پایین")
+                            }
+                        }
+                        TextButton(onClick = { onDelete(selectedIndex) }) {
+                            Icon(Icons.Default.DeleteOutline, null)
+                            Text("حذف جزء")
+                        }
                     }
                 }
             }
