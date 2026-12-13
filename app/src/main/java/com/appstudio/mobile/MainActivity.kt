@@ -44,7 +44,7 @@ private fun String.escapeHtml(): String = replace("&", "&amp;")
 
 private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
     val safeTitle = title.escapeHtml()
-    val content = blocks.joinToString("\\n") { block ->
+    val content = blocks.joinToString("\n") { block ->
         val text = block.text.escapeHtml()
         when (block.kind) {
             "عنوان" -> "<h1>$text</h1>"
