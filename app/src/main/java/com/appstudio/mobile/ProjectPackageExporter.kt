@@ -12,7 +12,8 @@ object ProjectPackageExporter {
         context: Context,
         project: StudioProject,
         appLabelInput: String = project.name,
-        packageIdInput: String = "com.appstudio.generated"
+        packageIdInput: String = "com.appstudio.generated",
+        launcherIconPng: ByteArray? = null
     ): ByteArray {
         val packageId = packageIdInput.trim()
         require(isValidPackageId(packageId)) { "شناسه بسته معتبر نیست؛ نمونه: com.example.myapp" }
@@ -128,16 +129,20 @@ object ProjectPackageExporter {
                         }
                     }
                 """.trimIndent())
-                addText(zip, "app/src/main/res/drawable/ic_launcher.xml", """
-                    <?xml version="1.0" encoding="utf-8"?>
-                    <vector xmlns:android="http://schemas.android.com/apk/res/android"
-                        android:width="48dp" android:height="48dp"
-                        android:viewportWidth="48" android:viewportHeight="48">
-                        <path android:fillColor="#258DDF" android:pathData="M0,0h48v48h-48z"/>
-                        <path android:fillColor="#FFFFFF" android:pathData="M24,7L6,40h8l10,-19 10,19h8z"/>
-                        <path android:fillColor="#FFFFFF" android:pathData="M18,31h12v5h-12z"/>
-                    </vector>
-                """.trimIndent())
+                if (launcherIconPng != null) {
+                    addBytes(zip, "app/src/main/res/drawable-nodpi/ic_launcher.png", launcherIconPng)
+                } else {
+                    addText(zip, "app/src/main/res/drawable/ic_launcher.xml", """
+                        <?xml version="1.0" encoding="utf-8"?>
+                        <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                            android:width="48dp" android:height="48dp"
+                            android:viewportWidth="48" android:viewportHeight="48">
+                            <path android:fillColor="#258DDF" android:pathData="M0,0h48v48h-48z"/>
+                            <path android:fillColor="#FFFFFF" android:pathData="M24,7L6,40h8l10,-19 10,19h8z"/>
+                            <path android:fillColor="#FFFFFF" android:pathData="M18,31h12v5h-12z"/>
+                        </vector>
+                    """.trimIndent())
+                }
                 addText(zip, "app/src/main/assets/index.html", html)
             }
             buffer.toByteArray()
@@ -147,6 +152,12 @@ object ProjectPackageExporter {
     fun isValidPackageId(value: String): Boolean {
         val parts = value.split('.')
         return parts.size >= 2 && parts.all { it.matches(Regex("[A-Za-z][A-Za-z0-9_]*")) }
+    }
+
+    private fun addBytes(zip: ZipOutputStream, path: String, content: ByteArray) {
+        zip.putNextEntry(ZipEntry(path))
+        zip.write(content)
+        zip.closeEntry()
     }
 
     private fun addText(zip: ZipOutputStream, path: String, content: String) {
