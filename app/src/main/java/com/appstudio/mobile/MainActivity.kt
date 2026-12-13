@@ -417,54 +417,94 @@ private fun AppStudioApp() {
                 modifier = Modifier.fillMaxSize().padding(padding)
             )
 
-            "ساخت" -> Column(
-                Modifier.fillMaxSize().padding(padding).background(PageGray).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Card {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("ویرایشگر HTML", fontSize = 20.sp)
-                        OutlinedTextField(
-                            value = html,
-                            onValueChange = {
-                                html = it
-                                persistWorkspace(updatedHtml = it)
-                            },
-                            modifier = Modifier.fillMaxWidth().height(220.dp),
-                            label = { Text("کد HTML") }
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { showPreview = !showPreview }) {
-                                Text(if (showPreview) "بازگشت به ویرایشگر" else "پیش‌نمایش")
+            "ساخت" -> {
+                if (showPreview) {
+                    Column(
+                        Modifier.fillMaxSize().padding(padding).background(Color.White)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().background(PageGray).padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { showPreview = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت به ویرایشگر")
                             }
-                            OutlinedButton(onClick = {
-                                htmlExportPicker.launch("index.html")
-                            }) { Text("خروجی HTML") }
-                            OutlinedButton(onClick = {
-                                htmlImportPicker.launch(arrayOf("text/html", "text/plain", "application/xhtml+xml"))
-                            }) { Text("ورود HTML") }
+                            Text("پیش‌نمایش کامل صفحه", modifier = Modifier.weight(1f), fontSize = 16.sp)
+                            IconButton(onClick = { showPreview = false }) {
+                                Icon(Icons.Default.Code, contentDescription = "ویرایش HTML")
+                            }
+                        }
+                        key(activeProjectId) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { viewContext ->
+                                    WebView(viewContext).apply {
+                                        webViewClient = WebViewClient()
+                                        settings.javaScriptEnabled = true
+                                        settings.domStorageEnabled = true
+                                        settings.useWideViewPort = true
+                                        settings.loadWithOverviewMode = false
+                                        settings.builtInZoomControls = true
+                                        settings.displayZoomControls = false
+                                        settings.allowFileAccess = false
+                                        settings.allowContentAccess = false
+                                        isVerticalScrollBarEnabled = true
+                                        isHorizontalScrollBarEnabled = true
+                                    }
+                                },
+                                update = { webView ->
+                                    val content = html
+                                    if (webView.tag != content) {
+                                        webView.tag = content
+                                        webView.loadDataWithBaseURL(
+                                            "https://appstudio.local/",
+                                            content,
+                                            "text/html",
+                                            "UTF-8",
+                                            null
+                                        )
+                                    }
+                                }
+                            )
                         }
                     }
-                }
-                if (showPreview) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { context ->
-                            WebView(context).apply {
-                                webViewClient = WebViewClient()
-                                settings.javaScriptEnabled = false
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                            }
-                        },
-                        update = { it.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null) }
-                    )
                 } else {
-                    Card {
-                        Text(
-                            "پروژه‌ها فعلاً در محیط نمونه مدیریت می‌شوند. موتور تولید APK در مرحله بعد اضافه می‌شود.",
-                            Modifier.padding(16.dp)
-                        )
+                    Column(
+                        Modifier.fillMaxSize().padding(padding).background(PageGray).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Card {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("ویرایشگر HTML", fontSize = 20.sp)
+                                OutlinedTextField(
+                                    value = html,
+                                    onValueChange = {
+                                        html = it
+                                        persistWorkspace(updatedHtml = it)
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    label = { Text("کد HTML") }
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Button(onClick = { showPreview = true }) { Text("پیش‌نمایش") }
+                                    OutlinedButton(onClick = { htmlExportPicker.launch("index.html") }) {
+                                        Text("خروجی HTML")
+                                    }
+                                    OutlinedButton(onClick = {
+                                        htmlImportPicker.launch(arrayOf("text/html", "text/plain", "application/xhtml+xml"))
+                                    }) { Text("ورود HTML") }
+                                }
+                            }
+                        }
+                        Card {
+                            Text(
+                                "پروژه‌ها فعلاً در محیط نمونه مدیریت می‌شوند. موتور تولید APK در مرحله بعد اضافه می‌شود.",
+                                Modifier.padding(16.dp)
+                            )
+                        }
                     }
                 }
             }
