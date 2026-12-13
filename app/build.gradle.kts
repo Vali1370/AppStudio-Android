@@ -13,7 +13,7 @@ val nativeProbeExecutable = nativeProbeJniLibsDir.map { it.file("arm64-v8a/libap
 val buildNativeProbe by tasks.registering(Exec::class) {
     val ndkVersion = "27.2.12479018"
     val ndkPath = providers.environmentVariable("ANDROID_NDK_HOME")
-        .orElse(providers.environmentVariable("ANDROID_SDK_ROOT").map { "$it/ndk/$ndkVersion" })
+        .orElse(providers.environmentVariable("ANDROID_SDK_ROOT").orElse(providers.environmentVariable("ANDROID_HOME")).map { "$it/ndk/$ndkVersion" })
     val cmakeBuildDir = nativeProbeBuildDir.map { it.dir("cmake") }
     inputs.files(fileTree("native-probe"))
     outputs.file(nativeProbeExecutable)
