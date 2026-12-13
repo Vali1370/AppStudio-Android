@@ -845,48 +845,117 @@ private fun AppStudioApp() {
                     }
                 } else {
                     Column(
-                        Modifier.fillMaxSize().padding(padding).background(PageGray).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Card {
-                            Column(Modifier.padding(16.dp)) {
-                                Text("ویرایشگر HTML", fontSize = 20.sp)
-                                OutlinedTextField(
-                                    value = html,
-                                    onValueChange = {
-                                        html = it
-                                        persistWorkspace(updatedHtml = it)
-                                    },
-                                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                                    label = { Text("کد HTML") }
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Button(onClick = { showPreview = true }) { Text("پیش‌نمایش") }
-                                    OutlinedButton(onClick = { htmlExportPicker.launch("index.html") }) {
-                                        Text("خروجی HTML")
-                                    }
-                                    OutlinedButton(onClick = {
-                                        htmlImportPicker.launch(arrayOf("text/html", "text/plain", "application/xhtml+xml"))
-                                    }) { Text("ورود HTML") }
-                                    OutlinedButton(onClick = {
-                                        exportAppLabel = activeProject?.name ?: "برنامه من"
-                                        exportPackageId = "com.appstudio.generated"
-                                        exportVersionName = "1.0.0"
-                                        exportVersionCode = "1"
-                                        exportLauncherIcon = null
-                                        showExportDialog = true
-                                    }) { Text("پروژه Android (ZIP)") }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("ویرایشگر HTML", color = Color(0xFF17233C), fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                Text(activeProject?.name ?: "پروژه فعال", color = Color(0xFF8792A8), fontSize = 12.sp)
+                            }
+                            Surface(color = Color(0xFFE8F7F2), shape = RoundedCornerShape(20.dp)) {
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF13866F), modifier = Modifier.size(14.dp))
+                                    Text("ذخیره خودکار", color = Color(0xFF13866F), fontSize = 11.sp)
                                 }
                             }
                         }
-                        Card {
-                            Text(
-                                "خروجی ZIP شامل پروژه Android Studio، پوسته WebView و صفحه HTML آفلاین است؛ برای تولید APK باید در Android Studio Build شود.",
-                                Modifier.padding(16.dp)
-                            )
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Icon(Icons.Default.Code, null, tint = Color(0xFF315FEA), modifier = Modifier.size(19.dp))
+                                        Text("کد صفحه", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    }
+                                    Text("${html.length} نویسه", color = Color(0xFF8792A8), fontSize = 11.sp)
+                                }
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF111827),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = html,
+                                        onValueChange = {
+                                            html = it
+                                            persistWorkspace(updatedHtml = it)
+                                        },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 440.dp),
+                                        textStyle = androidx.compose.ui.text.TextStyle(
+                                            color = Color(0xFFE5E7EB),
+                                            fontSize = 12.sp,
+                                            lineHeight = 19.sp,
+                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                                        ),
+                                        label = { Text("HTML / CSS / JavaScript", color = Color(0xFF9CA3AF)) },
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = Color(0xFFE5E7EB),
+                                            unfocusedTextColor = Color(0xFFE5E7EB),
+                                            focusedBorderColor = Color(0xFF647CEB),
+                                            unfocusedBorderColor = Color(0xFF374151),
+                                            cursorColor = Color(0xFF93C5FD),
+                                            focusedContainerColor = Color.Transparent,
+                                            unfocusedContainerColor = Color.Transparent,
+                                            focusedLabelColor = Color(0xFF93C5FD),
+                                            unfocusedLabelColor = Color(0xFF9CA3AF)
+                                        )
+                                    )
+                                }
+                                Button(
+                                    onClick = { showPreview = true },
+                                    modifier = Modifier.fillMaxWidth().height(49.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF315FEA))
+                                ) {
+                                    Icon(Icons.Default.Visibility, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("مشاهده پیش‌نمایش")
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { htmlImportPicker.launch(arrayOf("text/html", "text/plain", "application/xhtml+xml")) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                                        Icon(Icons.Default.FileOpen, null, modifier = Modifier.size(17.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("ورود فایل", fontSize = 12.sp)
+                                    }
+                                    OutlinedButton(onClick = { htmlExportPicker.launch("index.html") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                                        Icon(Icons.Default.Download, null, modifier = Modifier.size(17.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("خروجی HTML", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF))
+                        ) {
+                            Row(Modifier.padding(15.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                                Icon(Icons.Default.Android, null, tint = Color(0xFF315FEA))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("بسته اندروید", color = Color(0xFF2446B8), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    Text("پروژه کامل Android Studio را به‌صورت ZIP دریافت کنید؛ ساخت APK نهایی در Android Studio انجام می‌شود.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 18.sp)
+                                    TextButton(
+                                        onClick = {
+                                            exportAppLabel = activeProject?.name ?: "برنامه من"
+                                            exportPackageId = "com.appstudio.generated"
+                                            exportVersionName = "1.0.0"
+                                            exportVersionCode = "1"
+                                            exportLauncherIcon = null
+                                            showExportDialog = true
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("تنظیم و دریافت پروژه Android (ZIP)")
+                                        Icon(Icons.Default.ArrowBack, null, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
