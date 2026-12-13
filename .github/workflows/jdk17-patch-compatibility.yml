@@ -42,13 +42,20 @@ jobs:
           test "${#PATCHES[@]}" -eq 26
           printf 'Patch order:\n'
           printf '  %s\n' "${PATCHES[@]}"
+          failed=0
           for patch in "${PATCHES[@]}"; do
             echo "Applying $patch"
-            git -C openjdk apply --reject --whitespace=fix "$PATCH_DIR/$patch"
+            if ! git -C openjdk apply --reject --whitespace=fix "$PATCH_DIR/$patch"; then
+              echo "::warning::Some hunks in $patch did not apply; continuing to inventory the remaining series."
+              failed=1
+            fi
           done
-          if find openjdk -type f -name '*.rej' -print -quit | grep -q .; then
-            echo "Rejected patch hunks were found."
+          echo "Rejected hunks:"
+          find openjdk -type f -name '*.rej' -print
+          echo "Applied diff summary:"
+          git -C openjdk diff --stat
+          if [ "$failed" -ne 0 ] || find openjdk -type f -name '*.rej' -print -quit | grep -q .; then
+            echo "Patch series is not cleanly applicable to the pinned source."
             exit 1
           fi
           echo "All 26 Android patches applied cleanly."
-          git -C openjdk diff --stat
