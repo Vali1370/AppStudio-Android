@@ -121,24 +121,43 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppStudioApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val preferences = remember(context) {
-        context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
-    }
     var selectedTab by remember { mutableStateOf("ساخت") }
     var selectedFileType by remember { mutableStateOf("عکس") }
     var files by remember { mutableStateOf(loadManagedFiles(context)) }
     var projects by remember {
-        mutableStateOf(preferences.getStringSet("projects", emptySet()).orEmpty().toList())
+        mutableStateOf(ProjectRepository.load(context).ifEmpty {
+            listOf(ProjectRepository.create(context, "پروژه من"))
+        })
     }
+    var activeProjectId by remember { mutableStateOf(projects.firstOrNull()?.id) }
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
-    var canvasBlocks by remember { mutableStateOf(loadCanvas(context)) }
-    var selectedBlock by remember { mutableIntStateOf(-1) }
-    var html by remember {
-        mutableStateOf("<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><body><h1>برنامه من</h1><p>اولین صفحه من در AppStudio</p></body></html>")
+    val activeProject = projects.firstOrNull { it.id == activeProjectId }
+    var canvasBlocks by remember {
+        mutableStateOf(activeProject?.blocks?.map { CanvasBlock(it.type, it.text) } ?: loadCanvas(context))
     }
+    var selectedBlock by remember { mutableIntStateOf(-1) }
+    var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
     var notice by remember { mutableStateOf<String?>(null) }
+
+    fun persistWorkspace(updatedHtml: String = html, updatedBlocks: List<CanvasBlock> = canvasBlocks) {
+        val current = projects.firstOrNull { it.id == activeProjectId } ?: return
+        val storedBlocks = updatedBlocks.mapIndexed { index, block ->
+            val oldId = current.blocks.getOrNull(index)?.id
+            StudioBlock(oldId ?: "block-$index-" + System.currentTimeMillis(), block.kind, block.text)
+        }
+        ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks))
+        projects = ProjectRepository.load(context)
+    }
+
+    fun openProject(project: StudioProject) {
+        activeProjectId = project.id
+        html = project.html
+        canvasBlocks = project.blocks.map { CanvasBlock(it.type, it.text) }
+        selectedBlock = -1
+        selectedTab = "ساخت"
+    }
 
     val fileTypes = mapOf(
         "عکس" to "image/*",
@@ -296,13 +315,23 @@ private fun AppStudioApp() {
                     }
                 } else {
                     LazyColumn {
-                        items(projects) { name ->
+                        items(projects, key = { it.id }) { project ->
                             Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                                 ListItem(
-                                    headlineContent = { Text(name) },
+                                    modifier = Modifier.clickable { openProject(project) },
+                                    headlineContent = { Text(project.name) },
+                                    supportingContent = {
+                                        Text(if (project.id == activeProjectId) "پروژه فعال" else "آخرین ویرایش: " + android.text.format.DateFormat.format("yyyy/MM/dd", project.updatedAt))
+                                    },
                                     leadingContent = { Icon(Icons.Default.Android, null, tint = BrandBlue) },
                                     trailingContent = {
-                                        IconButton(onClick = { projects = projects - name }) {
+                                        IconButton(onClick = {
+                                            ProjectRepository.delete(context, project.id)
+                                            projects = ProjectRepository.load(context)
+                                            if (activeProjectId == project.id) {
+                                                projects.firstOrNull()?.let { openProject(it) }
+                                            }
+                                        }) {
                                             Icon(Icons.Default.Delete, contentDescription = "حذف")
                                         }
                                     }
@@ -318,18 +347,24 @@ private fun AppStudioApp() {
                 selectedIndex = selectedBlock,
                 onSelect = { selectedBlock = it },
                 onAdd = { kind, text ->
-                    canvasBlocks = canvasBlocks + CanvasBlock(kind, text)
-                    selectedBlock = canvasBlocks.lastIndex
-                    saveCanvas(context, canvasBlocks)
+                    val next = canvasBlocks + CanvasBlock(kind, text)
+                    canvasBlocks = next
+                    selectedBlock = next.lastIndex
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
                 },
                 onEdit = { index, text ->
-                    canvasBlocks = canvasBlocks.toMutableList().also { it[index] = it[index].copy(text = text) }
-                    saveCanvas(context, canvasBlocks)
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(text = text) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
                 },
                 onDelete = { index ->
-                    canvasBlocks = canvasBlocks.filterIndexed { i, _ -> i != index }
+                    val next = canvasBlocks.filterIndexed { i, _ -> i != index }
+                    canvasBlocks = next
                     selectedBlock = -1
-                    saveCanvas(context, canvasBlocks)
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
                 },
                 modifier = Modifier.fillMaxSize().padding(padding)
             )
@@ -343,7 +378,10 @@ private fun AppStudioApp() {
                         Text("ویرایشگر HTML", fontSize = 20.sp)
                         OutlinedTextField(
                             value = html,
-                            onValueChange = { html = it },
+                            onValueChange = {
+                                html = it
+                                persistWorkspace(updatedHtml = it)
+                            },
                             modifier = Modifier.fillMaxWidth().height(220.dp),
                             label = { Text("کد HTML") }
                         )
@@ -417,8 +455,9 @@ private fun AppStudioApp() {
             confirmButton = {
                 TextButton(onClick = {
                     if (projectName.isNotBlank()) {
-                        projects = projects + projectName.trim()
-                        preferences.edit().putStringSet("projects", projects.toSet()).apply()
+                        val created = ProjectRepository.create(context, projectName.trim())
+                        projects = ProjectRepository.load(context)
+                        openProject(created)
                         projectName = ""
                         showProjectDialog = false
                     }
