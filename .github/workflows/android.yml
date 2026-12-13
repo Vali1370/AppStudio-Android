@@ -85,7 +85,7 @@ jobs:
           echo "Generated sample APK:"
           ls -lh "$APK_PATH"
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK_PATH"
-          "$BUILD_TOOLS/aapt" dump badging "$APK_PATH" | grep -F "package: name='com.appstudio.ci.exporttest'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK_PATH" | grep -F "package: name='com.appstudio.ci.exporttest.debug'"
           unzip -l "$APK_PATH" | grep -Eq '[[:space:]]classes[0-9]*\.dex$'
           unzip -l "$APK_PATH" | grep -F 'assets/index.html'
 
