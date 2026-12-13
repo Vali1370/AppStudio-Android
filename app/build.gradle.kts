@@ -15,7 +15,7 @@ val buildNativeProbe by tasks.registering(Exec::class) {
     val ndkPath = providers.environmentVariable("ANDROID_NDK_HOME")
         .orElse(providers.environmentVariable("ANDROID_SDK_ROOT").orElse(providers.environmentVariable("ANDROID_HOME")).map { "$it/ndk/$ndkVersion" })
     val cmakeBuildDir = nativeProbeBuildDir.map { it.dir("cmake") }
-    inputs.files(fileTree("native-probe"))
+    inputs.files(fileTree("../native-probe"))
     outputs.file(nativeProbeExecutable)
 
     doFirst {
@@ -29,7 +29,7 @@ val buildNativeProbe by tasks.registering(Exec::class) {
         outputDir.mkdirs()
         commandLine(
             "cmake",
-            "-S", file("native-probe").absolutePath,
+            "-S", file("../native-probe").absolutePath,
             "-B", cmakeBuildDir.get().asFile.absolutePath,
             "-DCMAKE_TOOLCHAIN_FILE=${toolchain.absolutePath}",
             "-DANDROID_ABI=arm64-v8a",
