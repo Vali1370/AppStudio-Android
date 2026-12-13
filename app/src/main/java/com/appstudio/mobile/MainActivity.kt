@@ -764,7 +764,7 @@ private fun VisualEditorScreen(
                                 "دکمه" -> Button(onClick = { onSelect(index) }) { Text(block.text) }
                                 "تصویر" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(Icons.Default.Image, null, tint = BrandBlue, modifier = Modifier.size(38.dp))
-                                    Text(block.text)
+                                    Text(if (block.text.startsWith("data:image/")) "تصویر انتخاب‌شده" else block.text)
                                 }
                                 else -> Text(block.text, fontSize = 20.sp, color = DeepNavy)
                             }
@@ -780,16 +780,21 @@ private fun VisualEditorScreen(
             Card {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("تنظیم جزء انتخاب‌شده: ${blocks[selectedIndex].kind}")
-                    OutlinedTextField(
-                        value = editedText,
-                        onValueChange = {
-                            editedText = it
-                            onEdit(selectedIndex, it)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("متن یا عنوان") },
-                        singleLine = true
-                    )
+                    if (blocks[selectedIndex].kind == "تصویر" && blocks[selectedIndex].text.startsWith("data:image/")) {
+                        Text("تصویر داخل پروژه ذخیره شده است.", color = Color.Gray, fontSize = 13.sp)
+                        OutlinedButton(onClick = onPickImage) { Text("جایگزینی تصویر") }
+                    } else {
+                        OutlinedTextField(
+                            value = editedText,
+                            onValueChange = {
+                                editedText = it
+                                onEdit(selectedIndex, it)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("متن یا عنوان") },
+                            singleLine = true
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
