@@ -33,6 +33,22 @@ jobs:
           grep -Fq 'gradle-wrapper/gradle-wrapper.jar' app/src/main/java/com/appstudio/mobile/ProjectPackageExporter.kt
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Generate sample Android project ZIP
+        run: gradle testDebugUnitTest
+      - name: Build generated Android project APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p generated-project
+          unzip app/build/outputs/generated-project.zip -d generated-project
+          chmod +x generated-project/gradlew
+          cd generated-project
+          ./gradlew assembleDebug --no-daemon
+      - name: Upload generated project APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-project-debug-apk
+          path: generated-project/app/build/outputs/apk/debug/*.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
