@@ -34,6 +34,72 @@ class ProjectPackageExporterTest {
     }
 
     @Test
+    fun exportedProjectContainsEscapedLabelAndMatchingVersionMetadata() {
+        val context = RuntimeEnvironment.getApplication()
+        val project = StudioProject(
+            id = "ci-export-metadata",
+            name = "Metadata Test",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = "<html><body>Metadata</body></html>",
+            blocks = emptyList()
+        )
+        val archive = ProjectPackageExporter.createZip(
+            context = context,
+            project = project,
+            appLabelInput = """CI & "Export" <Test>""",
+            packageIdInput = "com.appstudio.metadata",
+            versionNameInput = "2.4.1-beta",
+            versionCodeInput = 24
+        )
+
+        val entries = mutableMapOf<String, String>()
+        java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(archive)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+                zip.closeEntry()
+            }
+        }
+
+        val manifest = entries.getValue("app/src/main/AndroidManifest.xml")
+        assertTrue(manifest.contains("android:label=\"CI &amp; &quot;Export&quot; &lt;Test&gt;\""))
+        val projectManifest = entries.getValue("project.json")
+        assertTrue(projectManifest.contains("\"applicationId\": \"com.appstudio.metadata\""))
+        assertTrue(projectManifest.contains("\"versionName\": \"2.4.1-beta\""))
+        assertTrue(projectManifest.contains("\"versionCode\": 24"))
+        val appGradle = entries.getValue("app/build.gradle")
+        assertTrue(appGradle.contains("versionName '2.4.1-beta'"))
+        assertTrue(appGradle.contains("versionCode 24"))
+    }
+
+    @Test
+    fun exporterRejectsNonPositiveVersionCode() {
+        val context = RuntimeEnvironment.getApplication()
+        val project = StudioProject(
+            id = "ci-invalid-version-code",
+            name = "Invalid Version Code",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = "<html></html>",
+            blocks = emptyList()
+        )
+
+        var rejected = false
+        try {
+            ProjectPackageExporter.createZip(
+                context = context,
+                project = project,
+                packageIdInput = "com.appstudio.invalid",
+                versionCodeInput = 0
+            )
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue("A zero version code must be rejected", rejected)
+    }
+
+    @Test
     fun exportedProjectZipIsWrittenForGeneratedBuild() {
         val context = RuntimeEnvironment.getApplication()
         val project = StudioProject(
