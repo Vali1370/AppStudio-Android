@@ -224,9 +224,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppStudioApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val exportPreferences = remember {
-        context.getSharedPreferences("appstudio_data", android.content.Context.MODE_PRIVATE)
-    }
+    val exportSettingsStore = remember(context) { ExportSettingsStore(context) }
+    val initialExportSettings = remember(exportSettingsStore) { exportSettingsStore.load() }
     var selectedTab by remember { mutableStateOf("ساخت") }
     var selectedFileType by remember { mutableStateOf("عکس") }
     var files by remember { mutableStateOf(loadManagedFiles(context)) }
@@ -239,10 +238,10 @@ private fun AppStudioApp() {
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
-    var exportAppLabel by remember { mutableStateOf(exportPreferences.getString("export_app_label", "") ?: "") }
-    var exportPackageId by remember { mutableStateOf(exportPreferences.getString("export_package_id", "com.appstudio.generated") ?: "com.appstudio.generated") }
-    var exportVersionName by remember { mutableStateOf(exportPreferences.getString("export_version_name", "1.0.0") ?: "1.0.0") }
-    var exportVersionCode by remember { mutableStateOf(exportPreferences.getString("export_version_code", "1") ?: "1") }
+    var exportAppLabel by remember { mutableStateOf(initialExportSettings.appLabel) }
+    var exportPackageId by remember { mutableStateOf(initialExportSettings.packageId) }
+    var exportVersionName by remember { mutableStateOf(initialExportSettings.versionName) }
+    var exportVersionCode by remember { mutableStateOf(initialExportSettings.versionCode) }
     var exportLauncherIcon by remember { mutableStateOf<ByteArray?>(null) }
     var renameProjectId by remember { mutableStateOf<String?>(null) }
     var renameValue by remember { mutableStateOf("") }
@@ -961,7 +960,7 @@ private fun AppStudioApp() {
                                     TextButton(
                                         onClick = {
                                             exportAppLabel = (activeProject?.name ?: "برنامه من").take(40)
-                                            exportPreferences.edit().putString("export_app_label", exportAppLabel).apply()
+                                            exportSettingsStore.saveAppLabel(exportAppLabel)
                                             exportLauncherIcon = null
                                             showExportDialog = true
                                         },
@@ -1067,7 +1066,7 @@ private fun AppStudioApp() {
                         HorizontalDivider(color = Color(0xFFF0F2F7))
                         ListItem(headlineContent = { Text("خروجی پروژه اندروید") }, supportingContent = { Text("ساخت بسته ZIP برای Android Studio") }, leadingContent = { Icon(Icons.Default.Archive, null, tint = Color(0xFF13A89E)) }, modifier = Modifier.clickable {
                             exportAppLabel = (activeProject?.name ?: "برنامه من").take(40)
-                            exportPreferences.edit().putString("export_app_label", exportAppLabel).apply()
+                            exportSettingsStore.saveAppLabel(exportAppLabel)
                             showExportDialog = true
                         })
                     }
@@ -1136,7 +1135,7 @@ private fun AppStudioApp() {
                         value = exportAppLabel,
                         onValueChange = {
                             exportAppLabel = it.take(40)
-                            exportPreferences.edit().putString("export_app_label", exportAppLabel).apply()
+                            exportSettingsStore.saveAppLabel(exportAppLabel)
                         },
                         label = { Text("نام نمایشی برنامه") },
                         supportingText = { Text("${exportAppLabel.length}/۴۰ نویسه") },
@@ -1147,7 +1146,7 @@ private fun AppStudioApp() {
                         value = exportPackageId,
                         onValueChange = {
                             exportPackageId = it
-                            exportPreferences.edit().putString("export_package_id", exportPackageId).apply()
+                            exportSettingsStore.savePackageId(exportPackageId)
                         },
                         label = { Text("شناسه بسته (Package ID)") },
                         supportingText = { Text("مانند com.example.myapp؛ فقط حروف لاتین، عدد و زیرخط") },
@@ -1158,7 +1157,7 @@ private fun AppStudioApp() {
                         value = exportVersionName,
                         onValueChange = {
                             exportVersionName = it
-                            exportPreferences.edit().putString("export_version_name", exportVersionName).apply()
+                            exportSettingsStore.saveVersionName(exportVersionName)
                         },
                         label = { Text("نام نسخه (Version Name)") },
                         supportingText = { Text("مثلاً 1.0.0 یا 2.1-beta") },
@@ -1169,7 +1168,7 @@ private fun AppStudioApp() {
                         value = exportVersionCode,
                         onValueChange = {
                             exportVersionCode = it.filter(Char::isDigit).take(9)
-                            exportPreferences.edit().putString("export_version_code", exportVersionCode).apply()
+                            exportSettingsStore.saveVersionCode(exportVersionCode)
                         },
                         label = { Text("کد نسخه (Version Code)") },
                         supportingText = { Text("عدد مثبت؛ در هر انتشار جدید افزایش یابد.") },
