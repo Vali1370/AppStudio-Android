@@ -62,15 +62,32 @@ object BuildEnvironmentInspector {
             executable = file.canExecute()
         )
 
+    private fun moduleRequirement(label: String, releaseFile: File, moduleName: String): BuildRequirement {
+        val modules = if (releaseFile.isFile) {
+            val match = Regex("""(?m)^MODULES="([^"]*)"$""").find(releaseFile.readText())
+            match?.groupValues?.getOrNull(1)?.split(Regex("\\s+"))?.toSet().orEmpty()
+        } else {
+            emptySet()
+        }
+        return BuildRequirement(
+            label = label,
+            path = releaseFile.absolutePath,
+            present = moduleName in modules
+        )
+    }
+
     fun inspect(filesDir: File, nativeLibraryDir: File, availableBytes: Long): BuildEnvironmentReport {
         val root = File(filesDir, "toolchain")
         val sdk = File(root, "android-sdk")
         val gradleHome = File(root, "gradle-user-home")
         val buildTools = File(sdk, "build-tools/35.0.0")
         val javaRuntime = File(nativeLibraryDir, "libappstudio_java.so")
+        val jdk = File(root, "jdk")
         val gradle = File(root, "gradle/gradle-8.9/bin/gradle")
         val checks = listOf(
             requirement("محیط اجرای Java مخصوص Android/ARM64", javaRuntime, requiresExecutable = true),
+            requirement("فایل ماژول‌های Java محلی", File(jdk, "lib/modules")),
+            moduleRequirement("ماژول کامپایلر Java (jdk.compiler)", File(jdk, "release"), "jdk.compiler"),
             requirement("Gradle 8.9 محلی", gradle, requiresExecutable = true),
             requirement("Android SDK Platform 35", File(sdk, "platforms/android-35/android.jar")),
             requirement("ابزار AAPT2", File(buildTools, "aapt2"), requiresExecutable = true),
