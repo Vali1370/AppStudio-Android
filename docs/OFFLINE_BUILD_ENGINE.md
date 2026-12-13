@@ -111,3 +111,12 @@ The candidate repository currently exposes public GitHub Actions artifacts for J
 The Android JDK build scripts also confirm that the full JDK is built with `--enable-headless-only=yes`, and the Android patch set includes multiple compatibility shims (including iconv, resolver configuration, process spawning, and Java-home discovery). These are reasons to test the complete image as a unit rather than extracting only `bin/java`. The build script's JDK archive is not stripped in the same explicit way as the JRE archive, so its real APK and installed footprint must be measured from a concrete JDK 17 build.
 
 Decision: do not package the available JDK 25 artifact, do not switch the project from Java 17, and do not add a placeholder JVM test. Continue with a reproducible JDK 17 ARM64 artifact and licensing audit; until then the implemented state remains native-probe + toolchain preflight only.
+
+
+### JDK 17 security baseline and immutable source pin (2026-12-13)
+
+A newer upstream baseline is now identified: OpenJDK 17.0.21.1 (GA tag `jdk-17.0.21.1-ga`), whose source commit is `8ea73158afc9f2c62f72df68beb8723032bf695e`. This is preferable as the source baseline to an unpinned clone of the moving `openjdk/jdk17u` master branch. The tag includes the 17.0.21.1 patch-level update; its commit message records the Base64 optimization backport. The current MDTCopper `5_clonejdk.sh` still shallow-clones the unpinned default branch for JDK 17, so it is not reproducible and could silently change between builds.
+
+Do not change the candidate build script to this tag yet: the Android JDK 17 patch series has not been tested for clean application against this exact 17.0.21.1 source tree. Before producing any binary, make a disposable source checkout at the exact SHA, apply every `patches/jre_17/android/*.diff` in the same sorted order used by `6_buildjdk.sh`, require zero rejects, then build/test with the declared NDK. The existing fork notes JDK 17 was last verified with NDK r27b while the current shared toolchain script now selects NDK r29; that combination also needs a fresh compile check. This pin is a proposed reproducibility baseline, not a claim that the Android port already builds on it.
+
+The official JDK 17 release notes identify 17.0.21.1 as the November 17, 2026 GA update. AppStudio must continue to track security updates; do not freeze an older JDK 17 source solely because its Android patch set is easier to apply.
