@@ -3,6 +3,11 @@
         <activity
             android:name=".NativeProbeActivity"
             android:exported="true"
-            android:label="Native executable probe" />
+            android:label="آزمون اجرای Native">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
