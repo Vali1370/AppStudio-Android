@@ -3,34 +3,49 @@ package com.appstudio.mobile
 import java.io.File
 
 /**
- * Reports whether the locally provisioned Android build toolchain is present.
- * Presence does not prove that host tools are executable on Android/ARM64.
+ * Reports local toolchain file availability and Unix executable permission.
+ * This is a filesystem preflight only; it does not prove Android/ARM64 ABI compatibility.
  */
 data class BuildRequirement(
     val label: String,
     val path: String,
     val present: Boolean,
-    val executable: Boolean = false
-)
+    val requiresExecutable: Boolean = false,
+    val executable: Boolean = true
+) {
+    val satisfied: Boolean
+        get() = present && (!requiresExecutable || executable)
+}
 
 data class BuildEnvironmentReport(
     val requirements: List<BuildRequirement>,
     val availableBytes: Long
 ) {
     val readyByPresence: Boolean
-        get() = requirements.all { it.present }
+        get() = requirements.all { it.satisfied } &&
+            availableBytes >= BuildEnvironmentInspector.MIN_FREE_BYTES
 
     val missing: List<BuildRequirement>
-        get() = requirements.filterNot { it.present }
+        get() = requirements.filterNot { it.satisfied }
+
+    val hasEnoughSpace: Boolean
+        get() = availableBytes >= BuildEnvironmentInspector.MIN_FREE_BYTES
 
     fun toPersianSummary(): String = buildString {
-        appendLine("بررسی ابزارهای ساخت محلی")
-        requirements.forEach { appendLine("${if (it.present) "✓" else "✗"} ${it.label}") }
+        appendLine("بررسی فایل‌های ابزار ساخت آفلاین")
+        requirements.forEach { requirement ->
+            appendLine("${if (requirement.satisfied) "✓" else "✗"} ${requirement.label}")
+            if (requirement.present && requirement.requiresExecutable && !requirement.executable) {
+                appendLine("  مجوز اجرا وجود ندارد: ${requirement.path}")
+            }
+        }
         appendLine("فضای آزاد: ${availableBytes / (1024L * 1024L)} مگابایت")
-        if (missing.isEmpty()) {
-            append("فایل‌های لازم پیدا شدند؛ سازگاری اجرایی ابزارها هنوز باید جداگانه آزمایش شود.")
+        if (!hasEnoughSpace) {
+            append("فضای آزاد کافی نیست؛ حداقل ۳ گیگابایت لازم است.")
+        } else if (missing.isEmpty()) {
+            append("فایل‌ها و مجوزهای پایه پیدا شدند؛ سازگاری ABI و اجرای واقعی ابزارها هنوز باید آزمایش شود.")
         } else {
-            append("موتور ساخت آفلاین هنوز آماده نیست؛ ابزارهای بالا باید به‌صورت محلی نصب و همراه نسخهٔ برنامه فراهم شوند.")
+            append("موتور ساخت آفلاین هنوز آماده نیست؛ اجزای علامت‌خورده باید در حافظه محلی فراهم شوند.")
         }
     }
 }
@@ -38,20 +53,31 @@ data class BuildEnvironmentReport(
 object BuildEnvironmentInspector {
     const val MIN_FREE_BYTES = 3L * 1024L * 1024L * 1024L
 
+    private fun requirement(label: String, file: File, requiresExecutable: Boolean = false) =
+        BuildRequirement(
+            label = label,
+            path = file.absolutePath,
+            present = file.isFile || file.isDirectory,
+            requiresExecutable = requiresExecutable,
+            executable = file.canExecute()
+        )
+
     fun inspect(filesDir: File, nativeLibraryDir: File, availableBytes: Long): BuildEnvironmentReport {
         val root = File(filesDir, "toolchain")
         val sdk = File(root, "android-sdk")
         val gradleHome = File(root, "gradle-user-home")
         val buildTools = File(sdk, "build-tools/35.0.0")
+        val javaRuntime = File(nativeLibraryDir, "libappstudio_java.so")
+        val gradle = File(root, "gradle/gradle-8.9/bin/gradle")
         val checks = listOf(
-            BuildRequirement("محیط اجرای Java مخصوص Android/ARM64", File(nativeLibraryDir, "libappstudio_java.so").absolutePath, File(nativeLibraryDir, "libappstudio_java.so").isFile, true),
-            BuildRequirement("Gradle 8.9 محلی", File(root, "gradle/gradle-8.9/bin/gradle").absolutePath, File(root, "gradle/gradle-8.9/bin/gradle").isFile, true),
-            BuildRequirement("Android SDK Platform 35", File(sdk, "platforms/android-35/android.jar").absolutePath, File(sdk, "platforms/android-35/android.jar").isFile),
-            BuildRequirement("ابزار AAPT2", File(buildTools, "aapt2").absolutePath, File(buildTools, "aapt2").isFile, true),
-            BuildRequirement("ابزار D8", File(buildTools, "d8").absolutePath, File(buildTools, "d8").isFile),
-            BuildRequirement("ابزار امضای APK", File(buildTools, "apksigner").absolutePath, File(buildTools, "apksigner").isFile, true),
-            BuildRequirement("ابزار ZIP alignment", File(buildTools, "zipalign").absolutePath, File(buildTools, "zipalign").isFile, true),
-            BuildRequirement("Android Gradle Plugin 8.7.3 cache", File(gradleHome, "caches/modules-2/files-2.1/com.android.tools.build/gradle/8.7.3").absolutePath, File(gradleHome, "caches/modules-2/files-2.1/com.android.tools.build/gradle/8.7.3").isDirectory)
+            requirement("محیط اجرای Java مخصوص Android/ARM64", javaRuntime, requiresExecutable = true),
+            requirement("Gradle 8.9 محلی", gradle, requiresExecutable = true),
+            requirement("Android SDK Platform 35", File(sdk, "platforms/android-35/android.jar")),
+            requirement("ابزار AAPT2", File(buildTools, "aapt2"), requiresExecutable = true),
+            requirement("ابزار D8", File(buildTools, "d8"), requiresExecutable = true),
+            requirement("ابزار امضای APK", File(buildTools, "apksigner"), requiresExecutable = true),
+            requirement("ابزار ZIP alignment", File(buildTools, "zipalign"), requiresExecutable = true),
+            requirement("Android Gradle Plugin 8.7.3 cache", File(gradleHome, "caches/modules-2/files-2.1/com.android.tools.build/gradle/8.7.3"))
         )
         return BuildEnvironmentReport(checks, availableBytes)
     }
