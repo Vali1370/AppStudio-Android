@@ -171,6 +171,7 @@ private fun AppStudioApp() {
     var renameProjectId by remember { mutableStateOf<String?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
+    var previewDevice by remember { mutableStateOf("موبایل") }
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map { CanvasBlock(it.type, it.text) } ?: loadCanvas(context))
@@ -517,14 +518,39 @@ private fun AppStudioApp() {
                             IconButton(onClick = { showPreview = false }) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت به ویرایشگر")
                             }
-                            Text("پیش‌نمایش کامل صفحه", modifier = Modifier.weight(1f), fontSize = 16.sp)
+                            Text("پیش‌نمایش", modifier = Modifier.weight(1f), fontSize = 16.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                listOf("موبایل", "تبلت", "دسکتاپ").forEach { device ->
+                                    TextButton(
+                                        onClick = { previewDevice = device },
+                                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            device,
+                                            color = if (previewDevice == device) BrandBlue else Color.Gray,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                            }
                             IconButton(onClick = { showPreview = false }) {
                                 Icon(Icons.Default.Code, contentDescription = "ویرایش HTML")
                             }
                         }
-                        key(activeProjectId) {
-                            AndroidView(
-                                modifier = Modifier.fillMaxSize(),
+                        BoxWithConstraints(
+                            modifier = Modifier.fillMaxSize().background(Color(0xFFE5E9F0)),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            val targetWidth = when (previewDevice) {
+                                "تبلت" -> 768.dp
+                                "دسکتاپ" -> 1024.dp
+                                else -> 390.dp
+                            }
+                            key(activeProjectId, previewDevice) {
+                                AndroidView(
+                                    modifier = Modifier
+                                        .width(minOf(targetWidth, maxWidth))
+                                        .fillMaxHeight(),
                                 factory = { viewContext ->
                                     WebView(viewContext).apply {
                                         webViewClient = WebViewClient()
@@ -553,7 +579,8 @@ private fun AppStudioApp() {
                                         )
                                     }
                                 }
-                            )
+                                )
+                            }
                         }
                     }
                 } else {
