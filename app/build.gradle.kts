@@ -49,7 +49,7 @@ val buildNativeProbe by tasks.registering(Exec::class) {
 android.sourceSets.getByName("debug").jniLibs.srcDir(nativeProbeJniLibsDir)
 
 tasks.configureEach {
-    if (name == "mergeDebugNativeLibs") {
+    if (name == "mergeDebugJniLibFolders" || name == "mergeDebugNativeLibs") {
         dependsOn(buildNativeProbe)
     }
 }
