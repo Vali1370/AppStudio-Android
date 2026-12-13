@@ -50,11 +50,12 @@ object ProjectPackageExporter {
             4. در Windows دستور gradlew.bat assembleDebug را اجرا کنید.
             5. فایل APK در app/build/outputs/apk/debug/ ساخته می‌شود.
             6. یا پوشه را در Android Studio باز کنید؛ Gradle Wrapper به‌صورت خودکار استفاده می‌شود.
+            7. برای ساخت نسخه انتشار، از Build > Generate Signed Bundle / APK استفاده کنید.
+            8. بین Android App Bundle (AAB) و APK انتخاب کنید و کلید امضای خود را در Android Studio بسازید یا انتخاب کنید.
+            9. فایل کلید و رمز آن را در محل امن و خارج از مخزن نگهداری و پشتیبان‌گیری کنید.
+            10. برای انتشار به‌روزرسانی همان برنامه، از همان کلید قبلی استفاده و versionCode را افزایش دهید.
+
             نکته: دریافت اولیه Gradle 8.9 و وابستگی‌های Android Gradle Plugin به اینترنت نیاز دارد. پس از cache شدن، ساخت‌های بعدی می‌توانند آفلاین انجام شوند (با --offline).
-            5. برای ساخت نسخه انتشار، از Build > Generate Signed Bundle / APK استفاده کنید.
-            6. بین Android App Bundle (AAB) و APK انتخاب کنید و کلید امضای خود را در Android Studio بسازید یا انتخاب کنید.
-            7. فایل کلید و رمز آن را در محل امن و خارج از مخزن نگهداری و پشتیبان‌گیری کنید.
-            8. برای انتشار به‌روزرسانی همان برنامه، از همان کلید قبلی استفاده و versionCode را افزایش دهید.
 
             نام نسخه: ${versionName}
             کد نسخه: ${versionCodeInput}
