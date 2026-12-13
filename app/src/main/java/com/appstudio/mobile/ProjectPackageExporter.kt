@@ -287,6 +287,46 @@ object ProjectPackageExporter {
         require(entries.getValue("app/src/main/assets/index.html").isNotEmpty()) {
             "فایل HTML برنامه در بسته خروجی خالی است."
         }
+
+        val rootHtml = entries.getValue("index.html")
+        val appHtml = entries.getValue("app/src/main/assets/index.html")
+        require(rootHtml.contentEquals(appHtml)) {
+            "فایل HTML اصلی و نسخه داخل assets با هم مطابقت ندارند."
+        }
+
+        val mainActivity = entries.getValue(
+            "app/src/main/java/${packageId.replace('.', '/')}/MainActivity.java"
+        ).toString(Charsets.UTF_8)
+        require(mainActivity.startsWith("package $packageId;")) {
+            "package در MainActivity با شناسه بسته مطابقت ندارد."
+        }
+        require(mainActivity.contains("file:///android_asset/index.html")) {
+            "مسیر بارگذاری HTML در MainActivity معتبر نیست."
+        }
+
+        val androidManifest = entries.getValue("app/src/main/AndroidManifest.xml")
+            .toString(Charsets.UTF_8)
+        require(androidManifest.contains("android:label=\"$appLabel\"")) {
+            "نام برنامه در AndroidManifest ثبت نشده است."
+        }
+        require(androidManifest.contains("android:name=\".MainActivity\"") &&
+            androidManifest.contains("android.intent.action.MAIN") &&
+            androidManifest.contains("android.intent.category.LAUNCHER")
+        ) { "تنظیمات Activity اصلی در AndroidManifest ناقص است." }
+
+        val hasCustomIcon = entries.containsKey("app/src/main/res/drawable-nodpi/ic_launcher.png")
+        val hasDefaultIcon = entries.containsKey("app/src/main/res/drawable/ic_launcher.xml")
+        require(hasCustomIcon.xor(hasDefaultIcon)) {
+            "بسته خروجی باید دقیقاً یک آیکون پیش‌فرض یا سفارشی داشته باشد."
+        }
+        require(androidManifest.contains("android:icon=\"@drawable/ic_launcher\"")) {
+            "مسیر آیکون در AndroidManifest معتبر نیست."
+        }
+
+        require(appGradle.contains("compileSdk 35") &&
+            appGradle.contains("minSdk 24") &&
+            appGradle.contains("targetSdk 35")
+        ) { "تنظیمات SDK در فایل Gradle خروجی معتبر نیست." }
     }
 
     fun isValidVersionName(value: String): Boolean =
