@@ -143,3 +143,52 @@ The pinned OpenJDK 17.0.21.1 source commit `8ea73158afc9f2c62f72df68beb8723032bf
 
 This is a **patch-application and configuration smoke check only**. It does not configure or compile OpenJDK, prove the Android JDK runtime works, or build an AppStudio user's project. The Android JDK candidate remains unadopted pending a real NDK build, artifact inspection, licensing review, and on-device execution tests.
 
+## Product direction: native-shell APK packaging (primary MVP)
+
+The product requirement is a **prebuilt native shell plus project-content packaging**. The first production path must not compile Java/Kotlin or invoke Gradle for every user project. The Android app itself may be built conventionally by maintainers, but pressing “Build APK” inside AppStudio must package the selected project locally on the Android device.
+
+### Runtime model
+
+- Ship a maintained Base APK whose native Android activity owns the application chrome: splash screen, toolbar/title, navigation drawer or menu, permissions, file intents, and lifecycle.
+- The shell contains a WebView for project pages. It loads a local entry point from the packaged app assets and renders the project's HTML/CSS/JavaScript.
+- Project media (images, fonts, audio, video, PDF and other explicitly supported files) are copied into a controlled project asset tree and referenced with relative paths. The generated app must not depend on the creator's original content URI or on network access for bundled content.
+- Native UI configuration (app label, theme, splash, navigation items and page titles) is represented as validated project metadata, not arbitrary source-code injection.
+- WebView security defaults must be restrictive: JavaScript is enabled only for projects that need it; file access and file-URL cross-origin access stay disabled; local content is served through a controlled origin such as WebViewAssetLoader where feasible. Native bridges expose only narrowly scoped, explicitly approved capabilities.
+
+### On-device packaging model
+
+The local packager takes a versioned Base APK and a project package, stages a private working copy, injects the content and configuration, rebuilds any Android package structures that must change, signs the resulting APK with a user-controlled signing key, and verifies the output before presenting it.
+
+**Important:** an APK is not a normal ZIP that can be safely edited and renamed. Its binary AndroidManifest.xml, compiled resources/resource table, DEX references, ZIP alignment and signature must remain mutually consistent. Replacing assets inside the ZIP and resigning is not sufficient when the package ID, manifest attributes, resource references or compiled resources change. The implementation must use a tested Android-compatible APK repackaging pipeline or constrain the shell contract so that only safe, well-defined fields and assets are replaced. No APK is reported as successful until Package Manager accepts it on a device.
+
+The packager must:
+1. Validate project metadata, asset paths, MIME types, file sizes and duplicate names; reject path traversal and unsupported content.
+2. Copy project content into an isolated staging directory without modifying the source project.
+3. Apply only supported shell configuration fields and inject the offline asset tree.
+4. Rebuild the package structures required by the chosen shell format; preserve ABI and SDK constraints.
+5. Align and sign the APK locally. Debug signing may use an AppStudio-managed development key; release signing must use a key/password explicitly supplied and retained by the user. Never embed signing secrets in the Base APK, generated APK, project archive, CI logs or repository.
+6. Verify ZIP/APK integrity, manifest package ID and label, required assets, DEX presence, alignment and signature. Where possible, perform a Package Manager installability check on-device.
+7. Save the finished APK to a user-selected destination and report its exact path, size, package ID and signing mode.
+
+### Package identity and shell contract
+
+The Base APK must be designed for repackaging from the beginning. Before implementation chooses the binary transformation mechanism, decide and test how package identity, app label, version metadata, launcher icon, resource IDs, manifest components and signing identity are changed. A fixed package ID is not an acceptable substitute if the product exposes a per-project package ID field. If changing package identity requires rebuilding DEX or compiled resources, the shell format or packaging tool must be redesigned rather than silently claiming that a simple asset injection supports it.
+
+### Firebase extension
+
+Firebase is an optional shell capability, not a way to compile new SDKs on the phone. The maintained Base APK must include only the Firebase SDKs and native integrations that AppStudio intends to support. The Firebase screen may import and validate google-services.json, extract the supported project identifiers/options, and inject generated configuration/resources into the package. It cannot add an absent Firebase SDK, enable an unsupported service, or make cloud services work offline. Services such as Authentication, Firestore, Realtime Database and push messaging require their corresponding prebuilt SDK/integration, correct Firebase project registration and network access. The app must clearly show which services are supported by the selected shell version.
+
+### Scope boundary and acceptance criteria
+
+The native-shell path supersedes the full on-device JDK/Gradle toolchain as the **primary MVP**. Keep the JDK/Gradle investigation isolated as a future advanced build path; do not make its success a prerequisite for the shell packager.
+
+| Milestone | Acceptance criteria | Status |
+| --- | --- | --- |
+| Native shell contract | Versioned shell, local WebView entry point, native chrome and configuration schema | Planned |
+| Project asset bundle | HTML/CSS/JS and media copied into a deterministic offline asset tree | Partially present; current exporter handles project HTML and managed assets |
+| APK repackaging proof | A real Base APK is transformed on an Android device, signed and accepted by Package Manager | Not implemented |
+| Metadata and identity | App label, launcher icon, version and unique package ID are correct in installed output | Not implemented |
+| Firebase config injection | Supported services work in a generated APK using prebuilt shell SDKs | Not implemented |
+| Offline acceptance | Install and launch a generated app in airplane mode; all bundled pages and media work | Not implemented |
+
+CI may validate deterministic packaging fixtures and inspect generated APKs, but a desktop CI success is not proof of on-device APK creation or installation. A physical-device end-to-end test is required for the final acceptance milestone.
