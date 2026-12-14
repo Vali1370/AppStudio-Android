@@ -18,9 +18,6 @@ jobs:
     name: Sign, verify and install APK using apksig on Android 14
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    # Hosted runners without KVM need the emulator's explicit TCG fallback.
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -174,7 +171,8 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # Explicitly disable KVM; QEMU TCG is slower but works on hosted runners without /dev/kvm.
+          emulator-options: -accel off -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             set -eu
             echo "Waiting for Android emulator..."
