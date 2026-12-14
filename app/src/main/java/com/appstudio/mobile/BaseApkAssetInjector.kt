@@ -6,6 +6,7 @@ import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import org.json.JSONObject
 
 /**
  * Creates an unsigned asset-overlay APK archive from the maintained Base Shell.
@@ -16,7 +17,6 @@ import java.util.zip.ZipOutputStream
  */
 object BaseApkAssetInjector {
     private const val CONFIG_PATH = "assets/appstudio-project.json"
-    private const val ENTRY_PATH = "assets/index.html"
     private const val MAX_FILE_BYTES = 50L * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 200L * 1024 * 1024
 
@@ -54,15 +54,17 @@ object BaseApkAssetInjector {
             "Entry HTML must contain 1 byte to 50 MiB."
         }
 
+        val shellConfig = validateShellConfig(configJson)
+        val entryAssetPath = "assets/${shellConfig.getString("entryPoint")}"
         val overlay = linkedMapOf<String, ByteArray>()
         overlay[CONFIG_PATH] = configJson
-        overlay[ENTRY_PATH] = entryHtml
+        overlay[entryAssetPath] = entryHtml
         var totalBytes = configJson.size.toLong() + entryHtml.size.toLong()
 
         projectAssets.toSortedMap().forEach { (relativePath, bytes) ->
             validateRelativeAssetPath(relativePath)
             val apkPath = "assets/$relativePath"
-            require(apkPath != CONFIG_PATH && apkPath != ENTRY_PATH) {
+            require(apkPath != CONFIG_PATH && apkPath != entryAssetPath) {
                 "Project assets cannot replace reserved shell files."
             }
             require(bytes.isNotEmpty() && bytes.size.toLong() <= MAX_FILE_BYTES) {
@@ -148,6 +150,49 @@ object BaseApkAssetInjector {
             temp.delete()
             throw error
         }
+    }
+
+    /**
+     * Validate the same versioned contract consumed by BaseShellConfig before writing
+     * an archive. This prevents malformed metadata from silently falling back to defaults
+     * and stores the supplied entry HTML at its configured asset path.
+     */
+    private fun validateShellConfig(bytes: ByteArray): JSONObject {
+        val json = try {
+            JSONObject(String(bytes, Charsets.UTF_8))
+        } catch (error: Exception) {
+            throw IllegalArgumentException("Invalid Base Shell configuration JSON.", error)
+        }
+        require(json.optString("format") == "appstudio-base-shell-config") {
+            "Unsupported Base Shell configuration format."
+        }
+        require(json.optInt("formatVersion", -1) == 1) {
+            "Unsupported Base Shell configuration version."
+        }
+        val label = json.optString("appLabel").trim()
+        require(label.isNotEmpty() && label.length <= 50) {
+            "App label must contain 1 to 50 characters."
+        }
+        val applicationId = json.optString("applicationId").trim()
+        require(Regex("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+").matches(applicationId)) {
+            "Invalid Android application ID."
+        }
+        require(json.optInt("versionCode", -1) > 0) {
+            "Version code must be a positive integer."
+        }
+        val versionName = json.optString("versionName").trim()
+        require(versionName.isNotEmpty() && versionName.length <= 32) {
+            "Version name must contain 1 to 32 characters."
+        }
+        val entryPoint = json.optString("entryPoint").trim()
+        require(
+            entryPoint.length <= 240 &&
+                Regex("[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*[.]html").matches(entryPoint) &&
+                !entryPoint.contains("..")
+        ) {
+            "Entry point must be a safe relative HTML asset path."
+        }
+        return json
     }
 
     private fun validateRelativeAssetPath(path: String) {
