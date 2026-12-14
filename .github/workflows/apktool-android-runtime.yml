@@ -1,12 +1,9 @@
 name: Pinned Apktool Android runtime bundle
 
 on:
+  # Expensive dependency build is pinned and reproducible; rerun manually
+  # when the upstream pin or integration harness changes.
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/apktool-android-runtime.yml"
-      - "docs/APKTOOL_ANDROID_EVALUATION.md"
 
 permissions:
   contents: read
