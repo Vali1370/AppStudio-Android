@@ -120,6 +120,19 @@ Interpretation:
 
 Workflow added in commit `328edf4b74da9eb5a0221bb589fe66961821c2ee`. No execution result is claimed yet.
 
+### Native ARM64 AAPT2 host smoke result — PASS (2026-12-14)
+
+Workflow run [49263655737](https://github.com/Vali1370/AppStudio-Android/actions/runs/49263655737) completed successfully on the native `ubuntu-24.04-arm` runner.
+
+Observed evidence:
+- Runner reports `aarch64`.
+- Extracted executable is ELF64 AArch64, type EXEC, statically linked.
+- The exact ARM64 binary from the pinned Apktool AAR started successfully.
+- `aapt2 version` printed `Android Asset Packaging Tool (aapt) 2.19-` and exited successfully.
+- Evidence artifact: `apktool-aapt2-arm64-host-smoke-evidence`, artifact ID `16738862008`.
+
+This is a real pass for ARM64 Linux host execution. It does NOT prove Android/Bionic execution, Java Apktool integration, resource decode/rebuild, APK signing, or installation. Android 14 emulator run `49260109631` was still in progress at the time of this update; no Android runtime pass is claimed.
+
 ### Upstream Android support caveat
 
 The official Apktool FAQ explicitly states that running Apktool on Android is not officially supported and identifies incompatibilities around the `aapt` binary and, on older Android versions, `java.nio`; it notes that unofficial packages have relied on cross-compiled binaries ([official FAQ](https://apktool.org/docs/faq/)). Therefore, even a successful AAPT2 process smoke test is only one prerequisite. The complete Apktool Java decode/build path must be exercised separately on API 34/Android 14, including filesystem and framework-resource behavior, before choosing it as the production on-device engine. A green host-side Gradle compile is not sufficient evidence.
