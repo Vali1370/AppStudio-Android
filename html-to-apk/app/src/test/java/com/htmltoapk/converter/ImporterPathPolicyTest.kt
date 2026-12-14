@@ -10,7 +10,7 @@ class ImporterPathPolicyTest {
  }
 
  @Test fun normalizesWindowsSeparators() {
-  assertEquals("images/logo.png", ProjectImporter.normalizeAndValidatePath("images\\logo.png"))
+  assertEquals("images/logo.png", ProjectImporter.normalizeAndValidatePath(listOf("images", "logo.png").joinToString(92.toChar().toString())))
  }
 
  @Test fun rejectsParentTraversal() {
