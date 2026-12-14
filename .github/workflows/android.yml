@@ -66,6 +66,7 @@ jobs:
           test -s "$APK"
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.appstudio.baseshell'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "launchable-activity: name='com.appstudio.baseshell.MainActivity'"
           unzip -l "$APK" | grep -F 'assets/appstudio-project.json'
           unzip -l "$APK" | grep -F 'assets/index.html'
           unzip -l "$APK" | grep -Eq '[[:space:]]classes[0-9]*\.dex$'
