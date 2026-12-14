@@ -16,7 +16,7 @@ object ProjectImporter {
      while (true) {
       val e = zip.nextEntry ?: break
       if (e.isDirectory) continue
-      val path = e.name.replace('\\\\', '/')
+      val path = e.name.replace(92.toChar(), '/')
       require(!path.startsWith("/") && path.split('/').none { it == ".." || it.isBlank() }) { "مسیر ZIP نامعتبر است" }
       require(seen.add(path)) { "فایل تکراری: $path" }
       val out = File(target, path)
