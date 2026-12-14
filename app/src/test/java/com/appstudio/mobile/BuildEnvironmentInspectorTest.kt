@@ -71,7 +71,7 @@ class BuildEnvironmentInspectorTest {
                 5L * 1024L * 1024L * 1024L
             )
             assertFalse(report.readyByPresence)
-            assertEquals(11, report.missing.size)
+            assertEquals(10, report.missing.size)
             assertTrue(report.toPersianSummary().contains("آفلاین"))
         } finally {
             root.deleteRecursively()
@@ -150,6 +150,29 @@ class BuildEnvironmentInspectorTest {
             val report = BuildEnvironmentInspector.inspect(files, libs, BuildEnvironmentInspector.MIN_FREE_BYTES)
             assertFalse(report.readyByPresence)
             assertEquals(listOf("ابزار بومی AAPT2 در مسیر nativeLibraryDir"), report.missing.map { it.label })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun treatsHostOrientedApkSignerJarAsNonBlockingUntilDeviceSupportIsProven() {
+        val root = createTempDir(prefix = "appstudio-toolchain-no-apksigner-")
+        try {
+            val files = File(root, "files")
+            val libs = File(root, "lib")
+            createCompleteToolchain(files, libs)
+            File(files, "toolchain/android-sdk/build-tools/35.0.0/lib/apksigner.jar").delete()
+
+            val report = BuildEnvironmentInspector.inspect(
+                files,
+                libs,
+                BuildEnvironmentInspector.MIN_FREE_BYTES
+            )
+
+            assertTrue(report.readyByPresence)
+            assertTrue(report.missing.isEmpty())
+            assertTrue(report.toPersianSummary().contains("اجرای آن روی Android هنوز تأیید نشده"))
         } finally {
             root.deleteRecursively()
         }
