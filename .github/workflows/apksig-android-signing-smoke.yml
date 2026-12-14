@@ -18,8 +18,6 @@ jobs:
     name: Sign, verify and install APK using apksig on Android 14
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -178,12 +176,11 @@ jobs:
             set -eu
             echo "Waiting for Android emulator..."
             timeout 3m adb wait-for-device
-            for attempt in $(seq 1 90); do
-              BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-              [ "$BOOTED" = "1" ] && break
-              sleep 2
-            done
-            [ "${BOOTED:-}" = "1" ] || { echo "Emulator did not finish booting"; adb devices -l; exit 1; }
+            # The emulator action executes script lines through /bin/sh separately.
+            # Keep the boot wait as one POSIX-shell command on the device.
+            timeout 3m adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+            BOOTED="$(adb shell getprop sys.boot_completed | tr -d '\r')"
+            test "$BOOTED" = "1"
             echo "Running Android instrumentation signing test..."
             timeout 20m gradle connectedDebugAndroidTest --stacktrace
             echo "Exporting APK from app sandbox..."
