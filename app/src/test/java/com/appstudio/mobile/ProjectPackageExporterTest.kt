@@ -135,6 +135,42 @@ class ProjectPackageExporterTest {
     }
 
     @Test
+    fun projectBinaryAssetsAreIncludedInOfflineAndroidAssetsDirectory() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = "ci-binary-assets"
+        val assetsDir = File(File(File(context.filesDir, "projects"), projectId), "assets")
+        assetsDir.mkdirs()
+        val audio = byteArrayOf(1, 2, 3, 4, 5)
+        File(assetsDir, "sample-audio.mp3").writeBytes(audio)
+        try {
+            val project = StudioProject(
+                id = projectId,
+                name = "Binary Assets",
+                createdAt = 1L,
+                updatedAt = 1L,
+                html = "<html><body>Offline assets</body></html>",
+                blocks = emptyList()
+            )
+            val archive = ProjectPackageExporter.createZip(
+                context = context,
+                project = project,
+                packageIdInput = "com.appstudio.assets"
+            )
+            val entries = mutableMapOf<String, ByteArray>()
+            java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(archive)).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    entries[entry.name] = zip.readBytes()
+                    zip.closeEntry()
+                }
+            }
+            assertTrue(entries.getValue("app/src/main/assets/assets/sample-audio.mp3").contentEquals(audio))
+        } finally {
+            assetsDir.parentFile?.deleteRecursively()
+        }
+    }
+
+    @Test
     fun exportedProjectZipIsWrittenForGeneratedBuild() {
         val context = RuntimeEnvironment.getApplication()
         val project = StudioProject(
