@@ -10,6 +10,18 @@ import java.util.zip.ZipOutputStream
 import java.util.zip.ZipEntry
 
 class BaseApkAssetInjectorTest {
+    private fun validConfig(entryPoint: String = "index.html") = """
+        {
+          "format": "appstudio-base-shell-config",
+          "formatVersion": 1,
+          "appLabel": "نمونه برنامه",
+          "applicationId": "com.example.project",
+          "versionCode": 1,
+          "versionName": "1.0.0",
+          "entryPoint": "$entryPoint"
+        }
+    """.trimIndent()
+
     @Test
     fun replacesAssetsPreservesDexAndRemovesOldSignatures() {
         val dir = createTempDir(prefix = "appstudio-overlay-")
@@ -23,7 +35,7 @@ class BaseApkAssetInjectorTest {
                 zip.putNextEntry(ZipEntry("META-INF/MANIFEST.MF")); zip.write("old signature".toByteArray()); zip.closeEntry()
             }
             val output = File(dir, "unsigned.apk")
-            val config = """{"format":"appstudio-base-shell-config","formatVersion":1}""".toByteArray()
+            val config = validConfig().toByteArray()
             val html = "<html>new page</html>".toByteArray()
             val css = "body{margin:0}".toByteArray()
 
@@ -59,7 +71,7 @@ class BaseApkAssetInjectorTest {
 
             val rejected = runCatching {
                 BaseApkAssetInjector.createUnsignedOverlay(
-                    base, output, byteArrayOf(1), byteArrayOf(2), emptyMap()
+                    base, output, validConfig().toByteArray(), byteArrayOf(2), emptyMap()
                 )
             }.isFailure
 
@@ -102,7 +114,7 @@ class BaseApkAssetInjectorTest {
             ZipOutputStream(base.outputStream()).use { zip ->
                 zip.putNextEntry(ZipEntry("classes.dex")); zip.write(byteArrayOf(1)); zip.closeEntry()
             }
-            val config = byteArrayOf(1)
+            val config = validConfig().toByteArray()
             val html = byteArrayOf(2)
             val output = File(dir, "out.apk")
 
@@ -120,6 +132,49 @@ class BaseApkAssetInjectorTest {
             dir.deleteRecursively()
         }
     }
+    @Test
+    fun storesEntryHtmlAtConfiguredNestedPath() {
+        val dir = createTempDir(prefix = "appstudio-overlay-entry-")
+        try {
+            val base = File(dir, "base.apk")
+            ZipOutputStream(base.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("classes.dex")); zip.write(byteArrayOf(1)); zip.closeEntry()
+            }
+            val output = File(dir, "nested.apk")
+            val html = "<html>nested</html>".toByteArray()
+            BaseApkAssetInjector.createUnsignedOverlay(
+                base, output, validConfig("pages/home.html").toByteArray(), html, emptyMap()
+            )
+            ZipFile(output).use { zip ->
+                assertArrayEquals(html, zip.getInputStream(zip.getEntry("assets/pages/home.html")).readBytes())
+                assertTrue(zip.getEntry("assets/index.html") == null)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsMalformedShellConfiguration() {
+        val dir = createTempDir(prefix = "appstudio-overlay-config-")
+        try {
+            val base = File(dir, "base.apk")
+            ZipOutputStream(base.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("classes.dex")); zip.write(byteArrayOf(1)); zip.closeEntry()
+            }
+            val output = File(dir, "invalid.apk")
+            val rejected = runCatching {
+                BaseApkAssetInjector.createUnsignedOverlay(
+                    base, output, """{"format":"wrong"}""".toByteArray(), byteArrayOf(1), emptyMap()
+                )
+            }.isFailure
+            assertTrue(rejected)
+            assertFalse(output.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun rejectsBaseArchiveWithTooManyEntries() {
         val dir = createTempDir(prefix = "appstudio-overlay-entry-limit-")
