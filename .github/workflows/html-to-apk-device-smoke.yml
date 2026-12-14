@@ -51,7 +51,9 @@ jobs:
           printf "no\\n" | "$AVDMANAGER" create avd --name html-to-apk-smoke --package "system-images;android-34;google_apis;x86_64" --device "pixel_2" --force
           test -f "$ANDROID_AVD_HOME/html-to-apk-smoke.ini"
           "$SDK_ROOT/emulator/emulator" -list-avds
-          "$SDK_ROOT/emulator/emulator" -avd html-to-apk-smoke -port 5554 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+          test -r /dev/kvm -a -w /dev/kvm
+          "$SDK_ROOT/emulator/emulator" -accel on -avd html-to-apk-smoke -port 5554 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/emulator.pid"
           timeout 5m adb wait-for-device
           for attempt in $(seq 1 180); do
