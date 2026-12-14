@@ -23,6 +23,19 @@ Pinned candidate:
 5. **Signing remains separate:** Apktool rebuild output is unsigned. The integration is not complete until an Android-compatible align/sign/verify pipeline is selected and proven. Do not reuse the original APK signature after changing its contents.
 6. **Compatibility:** the upstream project is a separate Android port; generic desktop Apktool's official FAQ still warns that desktop execution on Android is unsupported. Validate this pinned Android wrapper rather than assuming generic Apktool support.
 
+## Signing candidate discovered
+
+A separate Android-targeted port of AOSP apksig is available at https://github.com/MuntashirAkon/apksig-android. Its README advertises an Android port and the `ApkSigner`, `ApkVerifier`, and `ApkSignerEngine` APIs, with a JitPack coordinate currently shown as `com.github.MuntashirAkon:apksig-android:4.4.0`.
+
+Treat this as a **signing candidate only**, not a verified solution. The AOSP apksig project itself explicitly says it is intended to run outside Android devices, so this fork's Android port must be independently tested on-device. Before adoption:
+- pin an exact source commit/release and vendor the built artifact locally (do not require JitPack/network at app build time);
+- inspect the fork's Android-specific changes, dependencies and license;
+- test signing and verification of a rebuilt shell APK using a generated test keystore;
+- verify the resulting APK with an independent Android SDK `apksigner verify` in CI;
+- install it with Package Manager on Android 14 and test API compatibility separately.
+
+A successful library call alone is insufficient; the final signature must be accepted by Android's package installer. The project still needs a compatible zipalign strategy before signing, in the correct order.
+
 ## Required proof before integration
 
 | Gate | Required evidence | Status |
