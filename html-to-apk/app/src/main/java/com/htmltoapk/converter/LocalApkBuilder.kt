@@ -82,7 +82,7 @@ class LocalApkBuilder(private val context: Context) {
                         continue
                     }
 
-                    validateArchivePath(entry.name)
+                    validateArchivePath(entry.name, entry.isDirectory)
                     require(names.add(entry.name)) { "ورودی تکراری در Base APK: ${entry.name}" }
                     zip.putNextEntry(ZipEntry(entry.name).apply { time = 0L })
                     var entryBytes = 0L
@@ -135,10 +135,15 @@ class LocalApkBuilder(private val context: Context) {
         }
     }
 
-    private fun validateArchivePath(path: String) {
+    private fun validateArchivePath(path: String, isDirectory: Boolean = false) {
         require(path.isNotBlank() && path.length <= MAX_PATH_LENGTH) { "مسیر فایل نامعتبر یا بیش از حد طولانی است" }
         require(!path.startsWith("/") && !path.contains(92.toChar())) { "مسیر مطلق یا دارای جداکننده نامعتبر است" }
-        val segments = path.split('/')
+        // ZIP directory entries conventionally end in '/'. Ignore only that
+        // final separator while validating; interior or repeated separators
+        // remain rejected.
+        val checkedPath = if (isDirectory && path.endsWith("/")) path.dropLast(1) else path
+        require(checkedPath.isNotBlank()) { "مسیر پوشه نامعتبر است" }
+        val segments = checkedPath.split('/')
         require(segments.all { it.isNotBlank() && it != "." && it != ".." && it.length <= 128 }) {
             "مسیر فایل شامل بخش نامعتبر است"
         }
