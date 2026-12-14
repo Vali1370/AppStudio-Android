@@ -37,6 +37,60 @@ object ProjectAssets {
         return PREFIX + name
     }
 
+
+    fun storeFile(context: Context, projectId: String, displayName: String, mimeType: String?, input: java.io.InputStream): String {
+        val extension = displayName.substringAfterLast('.', "").lowercase()
+        val allowed = setOf("jpg", "jpeg", "png", "webp", "gif", "mp3", "m4a", "wav", "ogg", "mp4", "webm", "pdf", "ttf", "otf", "woff", "woff2", "txt", "css", "js")
+        val normalized = when (extension) { "jpeg" -> "jpg"; else -> extension }
+        require(normalized in allowed) { "پسوند این فایل پشتیبانی نمی‌شود." }
+        val mime = mimeType?.lowercase().orEmpty()
+        if (mime.isNotBlank() && mime != "application/octet-stream") {
+            val compatible = when (normalized) {
+                "jpg" -> mime in setOf("image/jpeg", "image/jpg")
+                "png" -> mime == "image/png"
+                "webp" -> mime == "image/webp"
+                "gif" -> mime == "image/gif"
+                "mp3" -> mime in setOf("audio/mpeg", "audio/mp3")
+                "m4a" -> mime in setOf("audio/mp4", "audio/x-m4a")
+                "wav" -> mime in setOf("audio/wav", "audio/x-wav")
+                "ogg" -> mime in setOf("audio/ogg", "application/ogg")
+                "mp4" -> mime == "video/mp4"
+                "webm" -> mime in setOf("video/webm", "audio/webm")
+                "pdf" -> mime == "application/pdf"
+                "ttf" -> mime in setOf("font/ttf", "application/x-font-ttf", "application/octet-stream")
+                "otf" -> mime in setOf("font/otf", "application/x-font-opentype", "application/octet-stream")
+                "woff" -> mime in setOf("font/woff", "application/font-woff", "application/octet-stream")
+                "woff2" -> mime in setOf("font/woff2", "application/font-woff2", "application/octet-stream")
+                "txt" -> mime.startsWith("text/") || mime == "application/octet-stream"
+                "css" -> mime in setOf("text/css", "application/octet-stream")
+                "js" -> mime in setOf("text/javascript", "application/javascript", "application/x-javascript", "text/plain", "application/octet-stream")
+                else -> false
+            }
+            require(compatible) { "نوع فایل با پسوند آن سازگار نیست." }
+        }
+        val name = "${UUID.randomUUID()}.$normalized"
+        val directory = File(projectDir(context, projectId), "assets").apply { mkdirs() }
+        val target = File(directory, name)
+        var total = 0L
+        try {
+            input.use { source -> target.outputStream().buffered().use { output ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = source.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 50L * 1024 * 1024) { "حجم فایل باید حداکثر ۵۰ مگابایت باشد." }
+                    output.write(buffer, 0, count)
+                }
+            } }
+            require(total > 0) { "فایل انتخاب‌شده خالی است." }
+            return PREFIX + name
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+    }
+
     fun isStoredAsset(value: String): Boolean = value.startsWith(PREFIX)
 
     fun relativePath(value: String): String {
