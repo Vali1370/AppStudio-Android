@@ -125,6 +125,29 @@ assert source.count(old) == 1, "Expected exactly one JDK 17 ALSA platform check"
 p.write_text(source.replace(old, new, 1))
 PY
 
+
+# Android's Bionic libc already exports dlvsym (API 24+). The OpenJDK
+# MUSL_LIBC fallback must therefore be limited to actual musl targets.
+python3 - <<'PY'
+from pathlib import Path
+p = Path("openjdk-17/src/hotspot/os/linux/os_linux.cpp")
+source = p.read_text()
+old = '''#ifdef MUSL_LIBC
+// dlvsym is not a part of POSIX
+// and musl libc doesn't implement it.
+static void *dlvsym(void *handle,
+                    const char *symbol,
+                    const char *version) {
+   // load the latest version of symbol
+   return dlsym(handle, symbol);
+}
+#endif
+'''
+new = old.replace('#ifdef MUSL_LIBC', '#if defined(MUSL_LIBC) && !defined(__BIONIC__)', 1)
+assert source.count(old) == 1, "Expected exactly one musl dlvsym fallback block"
+p.write_text(source.replace(old, new, 1))
+PY
+
 # Prevent the upstream helper from resetting the now-patched source or
 # applying the same patches a second time; leave its configure/build logic intact.
 python3 - <<'PY'
