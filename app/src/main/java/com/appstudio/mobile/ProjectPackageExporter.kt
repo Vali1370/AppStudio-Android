@@ -147,6 +147,9 @@ object ProjectPackageExporter {
                             }
                         }
                     }
+                    dependencies {
+                        implementation 'androidx.webkit:webkit:1.12.1'
+                    }
                 """.trimIndent())
                 addText(zip, "app/src/main/AndroidManifest.xml", """
                     <?xml version="1.0" encoding="utf-8"?>
@@ -170,9 +173,11 @@ object ProjectPackageExporter {
                     package $packageId;
                     import android.app.Activity;
                     import android.os.Bundle;
+                    import android.webkit.WebResourceRequest;
                     import android.webkit.WebSettings;
                     import android.webkit.WebView;
                     import android.webkit.WebViewClient;
+                    import androidx.webkit.WebViewAssetLoader;
 
                     public class MainActivity extends Activity {
                         @Override
@@ -182,13 +187,28 @@ object ProjectPackageExporter {
                             WebSettings settings = webView.getSettings();
                             settings.setJavaScriptEnabled(true);
                             settings.setDomStorageEnabled(true);
-                            settings.setAllowFileAccess(true);
+                            settings.setAllowFileAccess(false);
                             settings.setAllowContentAccess(false);
                             settings.setAllowFileAccessFromFileURLs(false);
                             settings.setAllowUniversalAccessFromFileURLs(false);
-                            webView.setWebViewClient(new WebViewClient());
+
+                            WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                                .build();
+                            webView.setWebViewClient(new WebViewClient() {
+                                @Override
+                                public android.webkit.WebResourceResponse shouldInterceptRequest(
+                                        WebView view, WebResourceRequest request) {
+                                    return assetLoader.shouldInterceptRequest(request.getUrl());
+                                }
+
+                                @Override
+                                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                                    return !"appassets.androidplatform.net".equals(request.getUrl().getHost());
+                                }
+                            });
                             setContentView(webView);
-                            webView.loadUrl("file:///android_asset/index.html");
+                            webView.loadUrl("https://appassets.androidplatform.net/index.html");
                         }
                     }
                 """.trimIndent())
