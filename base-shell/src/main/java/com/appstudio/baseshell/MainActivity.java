@@ -13,25 +13,23 @@ import android.widget.TextView;
 
 import androidx.webkit.WebViewAssetLoader;
 
-import org.json.JSONObject;
-
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
     private WebView webView;
+    private BaseShellConfig shellConfig;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
 
-        String appLabel = readAppLabel();
+        shellConfig = readShellConfig();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE);
 
         TextView toolbar = new TextView(this);
-        toolbar.setText(appLabel);
+        toolbar.setText(shellConfig.appLabel);
         toolbar.setTextColor(Color.WHITE);
         toolbar.setTextSize(18);
         toolbar.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -70,21 +68,14 @@ public final class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ));
         setContentView(root);
-        webView.loadUrl("https://appassets.androidplatform.net/index.html");
+        webView.loadUrl("https://appassets.androidplatform.net/assets/" + shellConfig.entryPoint);
     }
 
-    private String readAppLabel() {
+    private BaseShellConfig readShellConfig() {
         try (InputStream input = getAssets().open("appstudio-project.json")) {
-            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
-            byte[] chunk = new byte[4096];
-            int count;
-            while ((count = input.read(chunk)) != -1) {
-                buffer.write(chunk, 0, count);
-            }
-            JSONObject config = new JSONObject(new String(buffer.toByteArray(), StandardCharsets.UTF_8));
-            return config.optString("appLabel", "AppStudio Base");
+            return BaseShellConfig.read(input);
         } catch (Exception ignored) {
-            return "AppStudio Base";
+            return BaseShellConfig.defaults();
         }
     }
 
