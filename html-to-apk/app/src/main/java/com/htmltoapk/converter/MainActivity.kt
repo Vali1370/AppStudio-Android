@@ -23,7 +23,7 @@ class MainActivity:Activity(){
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   previewLoader=WebViewAssetLoader.Builder()
-   .addPathHandler("/project/",WebViewAssetLoader.InternalStoragePathHandler(this,"html-project"))
+   .addPathHandler("/project/",WebViewAssetLoader.InternalStoragePathHandler(this,File(filesDir,"html-project")))
    .build()
   val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,20,20,16);setBackgroundColor(0xFFF3F5F9.toInt())}
   root.addView(TextView(this).apply{text="HTML به APK";textSize=26f;gravity=Gravity.CENTER;setTextColor(0xFF18263D.toInt())},ViewGroup.LayoutParams(-1,60))
