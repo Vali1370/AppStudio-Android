@@ -48,7 +48,7 @@ class ProjectRepositoryTest {
             input = java.io.ByteArrayInputStream(payload)
         )
         val fontPayload = "offline-font-export".toByteArray(Charsets.UTF_8)
-        ProjectAssets.storeFile(
+        val fontReference = ProjectAssets.storeFile(
             context = context,
             projectId = projectId,
             displayName = "sample.woff2",
@@ -57,7 +57,8 @@ class ProjectRepositoryTest {
         )
         try {
             val relativePath = ProjectAssets.relativePath(reference)
-            val html = """<html><head><style>@font-face{font-family:Sample;src:url('assets/sample.woff2')}</style></head><body><audio controls src="$relativePath"></audio><img src="assets/missing.png"></body></html>"""
+            val fontRelativePath = ProjectAssets.relativePath(fontReference)
+            val html = """<html><head><style>@font-face{font-family:Sample;src:url('$fontRelativePath')}</style></head><body><audio controls src="$relativePath"></audio><img src="assets/missing.png"></body></html>"""
             val exported = ProjectAssets.exportHtml(context, projectId, html)
             val expected = android.util.Base64.encodeToString(payload, android.util.Base64.NO_WRAP)
             val expectedFont = android.util.Base64.encodeToString(fontPayload, android.util.Base64.NO_WRAP)
