@@ -69,7 +69,7 @@ The app's targetSdk must remain 35 during this work. Do not lower it as a shortc
 | Milestone | Acceptance test | Status |
 | --- | --- | --- |
 | Native executable packaging | Launch packaged ARM64 PIE from nativeLibraryDir on Android 14 | Verified on POCO F4 |
-| Reusable Base APK shell source | Build generic WebView shell with packaged project config and local assets | Implemented as `:base-shell`; CI build/artifact verification added, latest run pending |
+| Reusable Base APK shell source | Build generic WebView shell with packaged project config and local assets | Implemented as `:base-shell`; CI build, artifact verification, and unit tests passed on commit `209b416` (run `49234608941`) |
 | Local toolchain preflight | Detect required files, executable permissions, and minimum free storage | Implemented; CI unit tests passed on commit `819adaf` |
 | JVM runtime | Run `java -version` from the packaged Android/ARM64 runtime on Android 14 | Candidate JDK 17 runtime identified; not integrated or device-tested |
 | Gradle runtime | Run Gradle 8.9 with the local JVM and no network access | Not implemented |
