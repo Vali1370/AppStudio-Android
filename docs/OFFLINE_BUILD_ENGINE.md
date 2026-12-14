@@ -20,6 +20,12 @@ The Android Studio ZIP exporter now generates a Java WebView shell that serves p
 
 This improves the exported Android Studio project's offline WebView shell. It is **not** yet the precompiled Base APK / on-device APK repackaging engine: AppStudio still exports a Gradle project ZIP, and it does not yet rebuild or sign a user APK locally. External network resources are not part of the offline asset guarantee.
 
+## Reusable Base APK shell module
+
+The repository now contains a separate `:base-shell` Android application module. It builds a generic Android/ARM64-compatible WebView shell with a native title bar, a project configuration file at `assets/appstudio-project.json`, and the project entry point at `assets/index.html`. The shell uses AndroidX WebKit `WebViewAssetLoader`, maps packaged assets under the local HTTPS origin, disables file/content access and mixed content, blocks top-level navigation to non-local hosts, and handles Android back navigation within the WebView.
+
+The module is intended to become the precompiled shell input for a later local APK repackaging pipeline. CI builds and verifies its APK as a separate artifact. The current module is still a generic installable shell: its application ID and launcher label are compiled as `com.appstudio.baseshell` / `AppStudio Base`. No APK manifest/resource rewriting, package-ID substitution, APK alignment, or release re-signing tool has been implemented yet. Do not treat this artifact as a customized project APK or as proof of on-device packaging.
+
 ## Proposed local build layout
 
 All versioned build inputs are provisioned with the AppStudio installation or stored in app-private storage after installation. No project files are uploaded.
