@@ -55,7 +55,7 @@ class BuildEnvironmentInspectorTest {
                 5L * 1024L * 1024L * 1024L
             )
             assertFalse(report.readyByPresence)
-            assertEquals(10, report.missing.size)
+            assertEquals(11, report.missing.size)
             assertTrue(report.toPersianSummary().contains("آفلاین"))
         } finally {
             root.deleteRecursively()
