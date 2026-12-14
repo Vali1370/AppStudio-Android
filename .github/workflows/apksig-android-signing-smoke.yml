@@ -18,6 +18,9 @@ jobs:
     name: Sign, verify and install APK using apksig on Android 14
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Hosted runners without KVM need the emulator's explicit TCG fallback.
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
