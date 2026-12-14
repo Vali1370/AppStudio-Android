@@ -34,12 +34,37 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Build upstream unit tests, AAR and complete runtime JAR bundle
+      - name: Prepare source-only build harness
         working-directory: third_party/apktool-android
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "f0ed422f89f37276a55e464d208b0eeb91d1ca0b"
+          # The Maven-publish plugin is used only for publishing artifacts.
+          # This job only runs unit tests and assembles a local AAR/runtime bundle.
+          # Remove the unused plugin declaration and publication-script hook in
+          # this ephemeral checkout; do not modify the pinned upstream source.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("build.gradle.kts")
+          source = p.read_text()
+          plugin = "        alias(libs.plugins.vanniktech.maven.publish) apply false\n"
+          assert source.count(plugin) == 1, "Expected one unused Maven-publish plugin declaration"
+          source = source.replace(plugin, "", 1)
+          hook = '''    if (project.name in mavenProjects && JavaVersion.current().isJava11Compatible) {
+                apply(from = "${rootProject.projectDir}/gradle/scripts/publishing.gradle")
+            }
+          '''
+          assert source.count(hook) == 1, "Expected one Maven publication hook"
+          source = source.replace(hook, "    // Publication hook intentionally omitted in the local CI bundle build.\n", 1)
+          p.write_text(source)
+          PY
+
+      - name: Build upstream unit tests, AAR and complete runtime JAR bundle
+        working-directory: third_party/apktool-android
+        shell: bash
+        run: |
+          set -euo pipefail
           ./gradlew :brut.apktool:apktool-lib:test \
             :brut.apktool:apktool-android:collectRuntimeJars \
             --no-daemon --stacktrace
@@ -79,6 +104,7 @@ jobs:
             echo "runtime_jar_count=${#RUNTIME_JARS[@]}"
             echo "aar_sha256=$(sha256sum "$OUT/apktool-android-release.aar" | cut -d ' ' -f 1)"
             echo "runtime_bundle_sha256=$(find "$OUT/runtime" -type f -name '*.jar' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d ' ' -f 1)"
+            echo "build_harness_patch=Skipped unused Maven publishing plugin; no publishing tasks are run."
             echo "NOTE=Build output only; not yet integrated or proven on a physical Android device."
           } > "$OUT/PROVENANCE.txt"
           cat "$OUT/PROVENANCE.txt"
