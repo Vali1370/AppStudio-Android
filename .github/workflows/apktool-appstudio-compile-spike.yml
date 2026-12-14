@@ -98,7 +98,7 @@ jobs:
           # duplicates that class when the pinned Apktool runtime is added.
           dependency_exclusion = (
               'configurations.configureEach { exclude(group = "com.google.guava", '
-              'module = "listenablefuture") }\\n'
+              'module = "listenablefuture") }\n'
           )
           assert "configurations.configureEach" not in source
           source = source.replace(android_anchor, dependency_exclusion + android_anchor, 1)
