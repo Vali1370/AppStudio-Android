@@ -1,7 +1,7 @@
 package com.htmltoapk.converter
 import android.content.Context
-import android.security.KeyGenParameterSpec
-import android.security.KeyProperties
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import com.android.apksig.ApkSigner
 import java.io.File
 import java.io.FileOutputStream
