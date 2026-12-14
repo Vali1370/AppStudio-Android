@@ -94,11 +94,17 @@ The compile-spike artifact was also downloaded and its ZIP SHA-256 independently
 
 The extracted ARM64 `libaapt2.so` was independently inspected: it is an ELF64 **ET_EXEC** AArch64 executable (not an ELF shared object despite the `.so` filename), statically linked, and built for Android API 30. Its size is 4,696,624 bytes. This means it must be launched as a process from the app's extracted native-library directory; loading it with `System.loadLibrary` would be the wrong execution model.
 
-Added `.github/workflows/apktool-aapt2-runtime-smoke.yml`. It downloads the pinned AAR/runtime artifact into a temporary checkout, injects it only for the test build, and runs an Android instrumentation test on an API 35 x86_64 emulator. The test checks that `libaapt2.so` is extracted to `ApplicationInfo.nativeLibraryDir`, is executable, and that invoking it with `version` exits successfully and returns version output. It does not modify the product dependencies or commit third-party binaries.
+Added `.github/workflows/apktool-aapt2-runtime-smoke.yml`. It downloads the pinned AAR/runtime artifact into a temporary checkout, injects it only for the test build, and runs an Android instrumentation test on an API 34 x86_64 emulator. The test checks that `libaapt2.so` is extracted to `ApplicationInfo.nativeLibraryDir`, is executable, and that invoking it with `version` exits successfully and returns version output. It does not modify the product dependencies or commit third-party binaries. The workflow enables QEMU TCG software emulation for runners without KVM.
 
-**Status: test workflow authored, execution not yet observed.** The GitHub connection did not return a workflow run for the commits created through the repository contents API, so no emulator result is claimed. The workflow supports both branch pushes and manual dispatch from the GitHub Actions page. A successful emulator test will still need a separate ARM64 physical-device confirmation on the Poco F4 (Android 14 / API 34), because the emulator check uses x86_64 and API 35.
+**Current execution status (2026-12-14):** first attempt [49254319766](https://github.com/Vali1370/AppStudio-Android/actions/runs/49254319766) failed before the instrumentation test because KVM was unavailable and TCG was not enabled. The retry [49257750550](https://github.com/Vali1370/AppStudio-Android/actions/runs/49257750550) reached the emulator execution step but remained in progress at the last check. A further run on head `b88b4a56ddee22d339bf70a475e2bd27234ceab6`, [49260109631](https://github.com/Vali1370/AppStudio-Android/actions/runs/49260109631), also reached the emulator execution step and remained in progress at the last check. No AAPT2 runtime pass/fail result is claimed. A successful emulator test will still need a separate ARM64 physical-device confirmation on the Poco F4 (Android 14 / API 34).
 
 
+
+### Base APK input archive bounds (2026-12-14)
+
+The asset-overlay staging helper now applies defensive limits while streaming the Base APK ZIP, including entries that are discarded because the project's replacement `assets/` tree supersedes them. It rejects more than 20,000 entries, any expanded entry larger than 100 MiB, and total expanded input larger than 300 MiB. This closes the earlier gap where project overlay payloads were bounded but a malformed or decompression-heavy Base APK could expand without an explicit input limit. These limits are implementation safeguards, not proof that the intermediate archive is installable; the helper still emits an unsigned archive and the downstream rebuild/signing pipeline remains unimplemented.
+
+Latest hardening commit: `b88b4a56ddee22d339bf70a475e2bd27234ceab6`. Android CI [49260116509](https://github.com/Vali1370/AppStudio-Android/actions/runs/49260116509) was still running at the last status check.
 
 ### Upstream Android support caveat
 
