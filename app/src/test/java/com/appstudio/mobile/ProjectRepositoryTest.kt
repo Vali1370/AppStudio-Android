@@ -25,6 +25,7 @@ class ProjectRepositoryTest {
         )
         try {
             assertTrue(ProjectAssets.isStoredAsset(reference))
+            assertTrue(ProjectAssets.relativePath(reference).startsWith("assets/"))
             val exported = ProjectAssets.exportEntries(context, projectId)
             assertEquals(1, exported.size)
             assertTrue(exported.single().first.endsWith(".mp3"))
