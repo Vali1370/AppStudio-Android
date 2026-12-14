@@ -1,0 +1,74 @@
+package com.appstudio.mobile
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
+
+class BaseApkAssetInjectorTest {
+    @Test
+    fun replacesAssetsPreservesDexAndRemovesOldSignatures() {
+        val dir = createTempDir(prefix = "appstudio-overlay-")
+        try {
+            val base = File(dir, "base.apk")
+            ZipOutputStream(base.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("classes.dex")); zip.write(byteArrayOf(1, 2, 3)); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("assets/index.html")); zip.write("old".toByteArray()); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("assets/old.png")); zip.write(byteArrayOf(9)); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("META-INF/CERT.RSA")); zip.write(byteArrayOf(8)); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("META-INF/MANIFEST.MF")); zip.write("old signature".toByteArray()); zip.closeEntry()
+            }
+            val output = File(dir, "unsigned.apk")
+            val config = """{"format":"appstudio-base-shell-config","formatVersion":1}""".toByteArray()
+            val html = "<html>new page</html>".toByteArray()
+            val css = "body{margin:0}".toByteArray()
+
+            BaseApkAssetInjector.createUnsignedOverlay(
+                base, output, config, html, mapOf("css/site.css" to css)
+            )
+
+            ZipFile(output).use { zip ->
+                assertArrayEquals(byteArrayOf(1, 2, 3), zip.getInputStream(zip.getEntry("classes.dex")).readBytes())
+                assertArrayEquals(html, zip.getInputStream(zip.getEntry("assets/index.html")).readBytes())
+                assertArrayEquals(config, zip.getInputStream(zip.getEntry("assets/appstudio-project.json")).readBytes())
+                assertArrayEquals(css, zip.getInputStream(zip.getEntry("assets/css/site.css")).readBytes())
+                assertTrue(zip.getEntry("assets/old.png") == null)
+                assertTrue(zip.getEntry("META-INF/CERT.RSA") == null)
+                assertTrue(zip.getEntry("META-INF/MANIFEST.MF") == null)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsTraversalAndReservedAssetOverrides() {
+        val dir = createTempDir(prefix = "appstudio-overlay-invalid-")
+        try {
+            val base = File(dir, "base.apk")
+            ZipOutputStream(base.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("classes.dex")); zip.write(byteArrayOf(1)); zip.closeEntry()
+            }
+            val config = byteArrayOf(1)
+            val html = byteArrayOf(2)
+            val output = File(dir, "out.apk")
+
+            val traversalRejected = runCatching {
+                BaseApkAssetInjector.createUnsignedOverlay(base, output, config, html, mapOf("../escape" to byteArrayOf(3)))
+            }.isFailure
+            assertTrue(traversalRejected)
+
+            val reservedRejected = runCatching {
+                BaseApkAssetInjector.createUnsignedOverlay(base, output, config, html, mapOf("index.html" to byteArrayOf(3)))
+            }.isFailure
+            assertTrue(reservedRejected)
+            assertFalse(output.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}
