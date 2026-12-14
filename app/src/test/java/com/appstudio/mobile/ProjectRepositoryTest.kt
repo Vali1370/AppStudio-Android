@@ -36,6 +36,31 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun standaloneHtmlExportEmbedsReferencedAudioAndLeavesMissingAssetsUntouched() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val payload = "offline-audio-export".toByteArray(Charsets.UTF_8)
+        val reference = ProjectAssets.storeFile(
+            context = context,
+            projectId = projectId,
+            displayName = "voice.mp3",
+            mimeType = "audio/mpeg",
+            input = java.io.ByteArrayInputStream(payload)
+        )
+        try {
+            val relativePath = ProjectAssets.relativePath(reference)
+            val html = """<html><body><audio controls src="$relativePath"></audio><img src="assets/missing.png"></body></html>"""
+            val exported = ProjectAssets.exportHtml(context, projectId, html)
+            val expected = android.util.Base64.encodeToString(payload, android.util.Base64.NO_WRAP)
+            assertTrue(exported.contains("src=\\"data:audio/mpeg;base64,$expected\\""))
+            assertTrue(exported.contains("""src="assets/missing.png""""))
+            assertTrue(!exported.contains(relativePath))
+        } finally {
+            ProjectAssets.deleteProject(context, projectId)
+        }
+    }
+
+    @Test
     fun projectBlockIdsSurviveLocalSaveAndReload() {
         val context = RuntimeEnvironment.getApplication()
         val projectId = java.util.UUID.randomUUID().toString()
