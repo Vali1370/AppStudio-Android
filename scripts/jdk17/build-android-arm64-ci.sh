@@ -173,7 +173,7 @@ if [[ ! -d "$JDK_IMAGE" ]]; then
   exit 1
 fi
 ls -la "$JDK_IMAGE"
-for required in bin/java bin/javac lib/modules lib/jmods/jdk.compiler.jmod; do
+for required in bin/java bin/javac lib/modules jmods/jdk.compiler.jmod; do
   if [[ ! -s "$JDK_IMAGE/$required" ]]; then
     echo "::error::Missing or empty JDK image entry: $JDK_IMAGE/$required"
     find "$JDK_IMAGE" -maxdepth 3 -type f -print | sort | head -200 || true
