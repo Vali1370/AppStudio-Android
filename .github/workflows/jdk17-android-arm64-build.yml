@@ -1,13 +1,9 @@
 name: JDK 17 Android ARM64 full build experiment
 
 on:
+  # This is a long-running, pinned toolchain experiment. Run manually when
+  # its source/patch set changes; do not rebuild it for every unrelated PR sync.
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/jdk17-android-arm64-build.yml"
-      - "scripts/jdk17/build-android-arm64-ci.sh"
-      - "docs/OFFLINE_BUILD_ENGINE.md"
 
 permissions:
   contents: read
