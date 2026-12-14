@@ -45,7 +45,8 @@ private data class CanvasBlock(
     val text: String,
     val textColor: String = "#172033",
     val backgroundColor: String = "#FFFFFF",
-    val fontSize: Int = 18
+    val fontSize: Int = 18,
+    val id: String = java.util.UUID.randomUUID().toString()
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -99,7 +100,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optString("kind"), item.optString("text"),
                 item.optString("textColor", "#172033"),
                 item.optString("backgroundColor", "#FFFFFF"),
-                item.optInt("fontSize", 18).coerceIn(10, 48)
+                item.optInt("fontSize", 18).coerceIn(10, 48),
+                item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -111,7 +113,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
         array.put(JSONObject().put("kind", block.kind).put("text", block.text)
                 .put("textColor", block.textColor)
                 .put("backgroundColor", block.backgroundColor)
-                .put("fontSize", block.fontSize))
+                .put("fontSize", block.fontSize)
+                .put("id", block.id))
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .edit().putString("visual_canvas", array.toString()).apply()
@@ -253,7 +256,7 @@ private fun AppStudioApp() {
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -262,10 +265,9 @@ private fun AppStudioApp() {
 
     fun persistWorkspace(updatedHtml: String = html, updatedBlocks: List<CanvasBlock> = canvasBlocks) {
         val current = projects.firstOrNull { it.id == activeProjectId } ?: return
-        val storedBlocks = updatedBlocks.mapIndexed { index, block ->
-            val oldId = current.blocks.getOrNull(index)?.id
+        val storedBlocks = updatedBlocks.map { block ->
             StudioBlock(
-                oldId ?: "block-$index-" + System.currentTimeMillis(),
+                block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize
             )
         }
