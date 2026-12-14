@@ -142,7 +142,64 @@ class ProjectPackageExporterTest {
             name = "CI Export Validation",
             createdAt = 1L,
             updatedAt = 1L,
-            html = """<!doctype html><html lang="fa"><head><meta charset="utf-8"></head><body><h1>CI export test</h1></body></html>""",
+            html = """<!doctype html>
+<html lang="fa" dir="rtl" data-appstudio-ci-fixture="interactive-v1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>نمونه تعاملی AppStudio</title>
+  <style>
+    :root { color-scheme: light; font-family: Tahoma, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f2f5fb; color: #172033; }
+    main { max-width: 720px; margin: auto; padding: 24px; border-radius: 18px; background: white; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { padding: 10px 16px; border: 0; border-radius: 9px; background: #258DDF; color: white; }
+    [hidden] { display: none !important; }
+    .counter { font-size: 2rem; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>پروژه آزمایشی AppStudio</h1>
+    <p>این نمونه برای بررسی حفظ HTML، استایل و تعامل JavaScript در APK خروجی است.</p>
+    <nav aria-label="ناوبری نمونه">
+      <button type="button" data-page="home">خانه</button>
+      <button type="button" data-page="tools">ابزارها</button>
+    </nav>
+    <section id="home">
+      <h2>صفحه اصلی</h2>
+      <p>محتوای واکنش‌گرا باید در فایل APK باقی بماند.</p>
+      <label for="visitor">نام شما</label>
+      <input id="visitor" autocomplete="name" placeholder="نام را وارد کنید">
+      <p id="greeting" aria-live="polite">خوش آمدید</p>
+    </section>
+    <section id="tools" hidden>
+      <h2>شمارنده تعاملی</h2>
+      <p class="counter" id="count">0</p>
+      <button type="button" id="increment">افزایش</button>
+    </section>
+  </main>
+  <script>
+    (() => {
+      let count = 0;
+      document.querySelectorAll('[data-page]').forEach(button => {
+        button.addEventListener('click', () => {
+          document.querySelectorAll('main > section').forEach(section => {
+            section.hidden = section.id !== button.dataset.page;
+          });
+        });
+      });
+      document.getElementById('increment').addEventListener('click', () => {
+        document.getElementById('count').textContent = String(++count);
+      });
+      document.getElementById('visitor').addEventListener('input', event => {
+        document.getElementById('greeting').textContent =
+          event.target.value ? 'سلام، ' + event.target.value : 'خوش آمدید';
+      });
+    })();
+  </script>
+</body>
+</html>""",
             blocks = emptyList()
         )
 
