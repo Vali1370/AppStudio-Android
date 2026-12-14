@@ -47,7 +47,7 @@ jobs:
           export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
           AVDMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name avdmanager -print -quit)"
           mkdir -p "$HOME/.android/avd"
-          echo "no" | "$AVDMANAGER" create avd -n html-to-apk-smoke -k "system-images;android-34;google_apis;x86_64" --force
+          printf "no\\n" | "$AVDMANAGER" create avd --name html-to-apk-smoke --package "system-images;android-34;google_apis;x86_64" --device "pixel_2" --force
           "$SDK_ROOT/emulator/emulator" -avd html-to-apk-smoke -port 5554 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/emulator.pid"
           timeout 5m adb wait-for-device
