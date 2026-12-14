@@ -944,6 +944,47 @@ private fun AppStudioApp() {
                                         )
                                     )
                                 }
+                                val projectAssets = files.filter { it.projectId == activeProjectId }
+                                if (projectAssets.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Text("درج منبع در HTML", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                        Text("با انتخاب فایل، کد مناسب آن در انتهای بدنه صفحه قرار می‌گیرد.", color = Color(0xFF8792A8), fontSize = 11.sp)
+                                        Row(
+                                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            projectAssets.forEach { asset ->
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val relativePath = ProjectAssets.relativePath(asset.uri)
+                                                        val safeName = asset.displayName.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+                                                        val snippet = when (asset.displayName.substringAfterLast('.', "").lowercase()) {
+                                                            "jpg", "jpeg", "png", "webp", "gif" -> "<img src=\"$relativePath\" alt=\"$safeName\" style=\"max-width:100%;height:auto\">"
+                                                            "mp3", "m4a", "wav", "ogg" -> "<audio controls src=\"$relativePath\"></audio>"
+                                                            "mp4", "webm" -> "<video controls playsinline src=\"$relativePath\" style=\"max-width:100%\"></video>"
+                                                            "pdf" -> "<iframe src=\"$relativePath\" title=\"$safeName\" style=\"width:100%;height:70vh\"></iframe>"
+                                                            "css" -> "<link rel=\"stylesheet\" href=\"$relativePath\">"
+                                                            "js" -> "<script src=\"$relativePath\"></script>"
+                                                            "ttf", "otf", "woff", "woff2" -> "<style>@font-face{font-family:'ProjectFont';src:url('$relativePath')} body{font-family:'ProjectFont',sans-serif}</style>"
+                                                            else -> "<a href=\"$relativePath\">$safeName</a>"
+                                                        }
+                                                        val bodyEnd = html.indexOf("</body>", ignoreCase = true)
+                                                        val updatedHtml = if (bodyEnd >= 0) html.substring(0, bodyEnd) + "\n$snippet\n" + html.substring(bodyEnd) else html + "\n$snippet\n"
+                                                        html = updatedHtml
+                                                        persistWorkspace(updatedHtml = updatedHtml)
+                                                        notice = "کد ${asset.displayName} به HTML اضافه شد."
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                                                ) {
+                                                    Icon(Icons.Default.AddLink, null, modifier = Modifier.size(15.dp))
+                                                    Spacer(Modifier.width(5.dp))
+                                                    Text(asset.displayName, fontSize = 11.sp, maxLines = 1)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 Button(
                                     onClick = { showPreview = true },
                                     modifier = Modifier.fillMaxWidth().height(49.dp),
