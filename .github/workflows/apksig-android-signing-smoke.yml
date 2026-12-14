@@ -43,7 +43,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/src/androidTest/assets app/src/androidTest/java/com/appstudio/mobile
-          cp base-shell/build/outputs/apk/debug/base-shell-debug.apk app/src/androidTest/assets/unsigned-input.apk
+          BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -f 4 \
+            base-shell/build/outputs/apk/debug/base-shell-debug.apk \
+            app/src/androidTest/assets/unsigned-input.apk
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zip" -q -d \
+            app/src/androidTest/assets/unsigned-input.apk \
+            'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/*.SF' 'META-INF/*.MF' || true
+          if "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify \
+              app/src/androidTest/assets/unsigned-input.apk >/dev/null 2>&1; then
+            echo "Test fixture must be unsigned before Android-side signing"
+            exit 1
+          fi
           keytool -genkeypair -noprompt \
             -storetype PKCS12 \
             -keystore app/src/androidTest/assets/test-signing.p12 \
@@ -149,7 +160,9 @@ jobs:
             set -euo pipefail
             gradle connectedDebugAndroidTest --stacktrace
             adb pull /sdcard/Android/data/com.appstudio.mobile/files/appstudio-apksig-smoke.apk "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -c -v 4 "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             adb uninstall com.appstudio.baseshell || true
             adb install "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             adb shell pm path com.appstudio.baseshell | tee "$RUNNER_TEMP/installed-package-path.txt"
