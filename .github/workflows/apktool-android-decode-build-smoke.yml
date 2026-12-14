@@ -92,7 +92,7 @@ jobs:
               dependency_anchor,
               dependency_anchor
               + '    implementation(files("libs/apktool/apktool-android-release.aar"))\n'
-              + '    implementation(fileTree("libs/apktool/runtime") { include("*.jar") })\n'
+              + '    implementation(fileTree("libs/apktool/runtime") {\n        include("*.jar")\n        exclude("listenablefuture-1.0.jar")\n    })\n'
               + '    androidTestImplementation("androidx.test:runner:1.6.2")\n'
               + '    androidTestImplementation("androidx.test.ext:junit:1.2.1")\n',
               1,
