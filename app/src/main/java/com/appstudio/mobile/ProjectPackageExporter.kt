@@ -323,8 +323,11 @@ object ProjectPackageExporter {
         require(mainActivity.startsWith("package $packageId;")) {
             "package در MainActivity با شناسه بسته مطابقت ندارد."
         }
-        require(mainActivity.contains("file:///android_asset/index.html")) {
-            "مسیر بارگذاری HTML در MainActivity معتبر نیست."
+        require(mainActivity.contains("https://appassets.androidplatform.net/index.html") &&
+            mainActivity.contains("WebViewAssetLoader") &&
+            mainActivity.contains("setAllowFileAccess(false)")
+        ) {
+            "پوسته WebView باید از WebViewAssetLoader و مبدأ محلی امن استفاده کند."
         }
 
         val androidManifest = entries.getValue("app/src/main/AndroidManifest.xml")
