@@ -1,12 +1,39 @@
 package com.appstudio.mobile
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class ProjectRepositoryTest {
+
+
+    @Test
+    fun projectBlockIdsSurviveLocalSaveAndReload() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val firstBlockId = java.util.UUID.randomUUID().toString()
+        val secondBlockId = java.util.UUID.randomUUID().toString()
+        val project = StudioProject(
+            id = projectId,
+            name = "شناسه‌های پایدار",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = ProjectRepository.defaultHtml(),
+            blocks = listOf(
+                StudioBlock(firstBlockId, "text", "اول"),
+                StudioBlock(secondBlockId, "button", "دوم")
+            )
+        )
+
+        ProjectRepository.save(context, listOf(project))
+
+        val restored = ProjectRepository.load(context).single { it.id == projectId }
+        assertEquals(listOf(firstBlockId, secondBlockId), restored.blocks.map { it.id })
+    }
 
     @Test
     fun defaultStarterPageIncludesResponsiveSectionsAndWorkingInteractionHooks() {
