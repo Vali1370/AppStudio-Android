@@ -3,6 +3,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.android.apksig.ApkSigner
+import com.android.apksig.ApkVerifier
 import java.io.File
 import java.io.FileOutputStream
 import java.security.KeyPairGenerator
@@ -19,7 +20,17 @@ class LocalApkBuilder(private val context:Context){
   val base=File(context.cacheDir,"base-shell.apk")
   context.assets.open("base-shell.apk").use{i->base.outputStream().use{i.copyTo(it)}}
   val unsigned=File(context.cacheDir,"unsigned-html-app.apk")
-  inject(base,project,unsigned);sign(unsigned,output);unsigned.delete();base.delete()
+  val staged=File(output.parentFile ?: context.cacheDir, output.name+".partial")
+  try {
+   output.parentFile?.mkdirs()
+   unsigned.delete();staged.delete()
+   inject(base,project,unsigned)
+   sign(unsigned,staged)
+   val verification=ApkVerifier.Builder(staged).build().verify()
+   require(verification.isVerified){"امضای APK معتبر نیست: ${verification.errors.joinToString()}"}
+   if(output.exists()) require(output.delete()){"فایل خروجی قبلی قابل جایگزینی نیست"}
+   require(staged.renameTo(output)){"انتقال APK نهایی ناموفق بود"}
+  } finally { unsigned.delete();staged.delete();base.delete() }
  }
  private fun inject(base:File,project:File,out:File){
   ZipInputStream(base.inputStream()).use{input->ZipOutputStream(FileOutputStream(out)).use{zip->
