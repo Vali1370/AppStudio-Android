@@ -161,9 +161,14 @@ jobs:
             gradle connectedDebugAndroidTest --stacktrace
             adb exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
-            "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -c -v 4 "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?ANDROID_HOME is not set}}"
+            sdkmanager --sdk_root="$SDK_ROOT" --install "build-tools;35.0.0" >/dev/null
+            APKSIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
+            ZIPALIGN="$SDK_ROOT/build-tools/35.0.0/zipalign"
+            test -x "$APKSIGNER"
+            test -x "$ZIPALIGN"
+            "$APKSIGNER" verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            "$ZIPALIGN" -c -v 4 "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             adb uninstall com.appstudio.baseshell || true
             adb install "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             adb shell pm path com.appstudio.baseshell | tee "$RUNNER_TEMP/installed-package-path.txt"
