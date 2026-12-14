@@ -71,6 +71,14 @@ class ProjectPackageExporterTest {
         val appGradle = entries.getValue("app/build.gradle")
         assertTrue(appGradle.contains("versionName '2.4.1-beta'"))
         assertTrue(appGradle.contains("versionCode 24"))
+        assertTrue(appGradle.contains("androidx.webkit:webkit:1.12.1"))
+        val mainActivity = entries.getValue(
+            "app/src/main/java/com/appstudio/metadata/MainActivity.java"
+        )
+        assertTrue(mainActivity.contains("WebViewAssetLoader"))
+        assertTrue(mainActivity.contains("https://appassets.androidplatform.net/index.html"))
+        assertTrue(mainActivity.contains("setAllowFileAccess(false)"))
+        assertTrue(mainActivity.contains("shouldOverrideUrlLoading"))
     }
 
     @Test
