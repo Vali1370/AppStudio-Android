@@ -1,0 +1,93 @@
+name: Pinned Apktool Android runtime bundle
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/apktool-android-runtime.yml"
+      - "docs/APKTOOL_ANDROID_EVALUATION.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build-pinned-runtime:
+    name: Build pinned Apktool Android AAR and runtime JARs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout AppStudio
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Apktool Android source
+        uses: actions/checkout@v4
+        with:
+          repository: anirudhmalik/apktool-android
+          ref: f0ed422f89f37276a55e464d208b0eeb91d1ca0b
+          path: third_party/apktool-android
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build upstream unit tests, AAR and complete runtime JAR bundle
+        working-directory: third_party/apktool-android
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "f0ed422f89f37276a55e464d208b0eeb91d1ca0b"
+          ./gradlew :brut.apktool:apktool-lib:test \
+            :brut.apktool:apktool-android:collectRuntimeJars \
+            --no-daemon --stacktrace
+
+      - name: Verify and assemble pinned integration bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="third_party/apktool-android"
+          AAR="$SOURCE/brut.apktool/apktool-android/build/outputs/aar/apktool-android-release.aar"
+          JARS="$SOURCE/brut.apktool/apktool-android/build/libs-bundle"
+          OUT="$RUNNER_TEMP/apktool-android-pinned-bundle"
+          test -s "$AAR"
+          test -d "$JARS"
+          mapfile -t RUNTIME_JARS < <(find "$JARS" -maxdepth 1 -type f -name '*.jar' -printf '%f\n' | sort)
+          test "${#RUNTIME_JARS[@]}" -gt 0
+          if find "$JARS" -maxdepth 1 -type f -iname 'xmlpull-*.jar' | grep -q .; then
+            echo "::error::xmlpull must not be bundled; Android provides these classes."
+            exit 1
+          fi
+          mkdir -p "$OUT/runtime"
+          cp "$AAR" "$OUT/apktool-android-release.aar"
+          cp "$JARS"/*.jar "$OUT/runtime/"
+          cp "$SOURCE/USAGE.md" "$OUT/UPSTREAM-USAGE.md"
+          cp "$SOURCE/README.md" "$OUT/UPSTREAM-README.md"
+          if compgen -G "$SOURCE/LICENSE*" > /dev/null; then cp "$SOURCE"/LICENSE* "$OUT/"; fi
+          if compgen -G "$SOURCE/NOTICE*" > /dev/null; then cp "$SOURCE"/NOTICE* "$OUT/"; fi
+          unzip -l "$OUT/apktool-android-release.aar" | tee "$OUT/aar-contents.txt"
+          grep -q 'jni/arm64-v8a/libaapt2.so' "$OUT/aar-contents.txt"
+          unzip -p "$OUT/apktool-android-release.aar" AndroidManifest.xml > "$OUT/aar-AndroidManifest.xml"
+          sha256sum "$OUT/apktool-android-release.aar" "$OUT"/runtime/*.jar > "$OUT/SHA256SUMS"
+          {
+            echo "upstream_repository=https://github.com/anirudhmalik/apktool-android"
+            echo "upstream_commit=f0ed422f89f37276a55e464d208b0eeb91d1ca0b"
+            echo "upstream_tag=v1.0.0"
+            echo "min_sdk=26"
+            echo "runtime_jar_count=${#RUNTIME_JARS[@]}"
+            echo "aar_sha256=$(sha256sum "$OUT/apktool-android-release.aar" | cut -d ' ' -f 1)"
+            echo "runtime_bundle_sha256=$(find "$OUT/runtime" -type f -name '*.jar' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d ' ' -f 1)"
+            echo "NOTE=Build output only; not yet integrated or proven on a physical Android device."
+          } > "$OUT/PROVENANCE.txt"
+          cat "$OUT/PROVENANCE.txt"
+          du -ah "$OUT" | sort -h | tail -20
+
+      - name: Upload pinned Apktool integration bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: apktool-android-pinned-runtime-bundle
+          path: ${{ runner.temp }}/apktool-android-pinned-bundle/**
+          if-no-files-found: error
+          retention-days: 14
