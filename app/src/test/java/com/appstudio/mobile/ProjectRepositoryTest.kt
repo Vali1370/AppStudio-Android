@@ -52,8 +52,8 @@ class ProjectRepositoryTest {
             val html = """<html><body><audio controls src="$relativePath"></audio><img src="assets/missing.png"></body></html>"""
             val exported = ProjectAssets.exportHtml(context, projectId, html)
             val expected = android.util.Base64.encodeToString(payload, android.util.Base64.NO_WRAP)
-            assertTrue(exported.contains("src=\\"data:audio/mpeg;base64,$expected\\""))
-            assertTrue(exported.contains("""src="assets/missing.png""""))
+            assertTrue(exported.contains("src=\"data:audio/mpeg;base64,$expected\""))
+            assertTrue(exported.contains("src=\"assets/missing.png\""))
             assertTrue(!exported.contains(relativePath))
         } finally {
             ProjectAssets.deleteProject(context, projectId)
