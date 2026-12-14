@@ -146,7 +146,7 @@ object ProjectAssets {
 
     fun exportHtml(context: Context, projectId: String, html: String): String {
         val root = projectDir(context, projectId)
-        val pattern = Regex("""(?:src|href)=['"]assets/([A-Za-z0-9-]+\\.(?:jpg|jpeg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2))['"]""", RegexOption.IGNORE_CASE)
+        val pattern = Regex("""(?:src|href)=['"]assets/([A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2))['"]""", RegexOption.IGNORE_CASE)
         return pattern.replace(html) { match ->
             val file = File(File(root, "assets"), match.groupValues[1])
             if (!file.isFile || file.length() !in 1..(50L * 1024 * 1024)) match.value else {
