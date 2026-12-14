@@ -279,7 +279,7 @@ private fun AppStudioApp() {
         activeProjectId = project.id
         html = project.html
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
