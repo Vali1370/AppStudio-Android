@@ -120,4 +120,31 @@ class BaseApkAssetInjectorTest {
             dir.deleteRecursively()
         }
     }
+    @Test
+    fun rejectsBaseArchiveWithTooManyEntries() {
+        val dir = createTempDir(prefix = "appstudio-overlay-entry-limit-")
+        try {
+            val base = File(dir, "base.apk")
+            ZipOutputStream(base.outputStream()).use { zip ->
+                repeat(20_001) { index ->
+                    zip.putNextEntry(ZipEntry("res/raw/entry_$index.bin"))
+                    zip.closeEntry()
+                }
+            }
+
+            val output = File(dir, "out.apk")
+            val result = runCatching {
+                BaseApkAssetInjector.createUnsignedOverlay(
+                    base, output, byteArrayOf(1), byteArrayOf(2), emptyMap()
+                )
+            }
+
+            assertTrue("Base ZIP entry-count limit should reject the archive", result.isFailure)
+            assertFalse(output.exists())
+            assertTrue(dir.listFiles().orEmpty().none { it.name.startsWith("out.apk.") && it.name.endsWith(".tmp") })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }
