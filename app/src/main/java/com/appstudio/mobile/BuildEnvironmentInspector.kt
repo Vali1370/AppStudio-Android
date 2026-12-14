@@ -11,7 +11,8 @@ data class BuildRequirement(
     val path: String,
     val present: Boolean,
     val requiresExecutable: Boolean = false,
-    val executable: Boolean = true
+    val executable: Boolean = true,
+    val blocking: Boolean = true
 ) {
     val satisfied: Boolean
         get() = present && (!requiresExecutable || executable)
@@ -22,11 +23,11 @@ data class BuildEnvironmentReport(
     val availableBytes: Long
 ) {
     val readyByPresence: Boolean
-        get() = requirements.all { it.satisfied } &&
+        get() = requirements.filter { it.blocking }.all { it.satisfied } &&
             availableBytes >= BuildEnvironmentInspector.MIN_FREE_BYTES
 
     val missing: List<BuildRequirement>
-        get() = requirements.filterNot { it.satisfied }
+        get() = requirements.filter { it.blocking && !it.satisfied }
 
     val hasEnoughSpace: Boolean
         get() = availableBytes >= BuildEnvironmentInspector.MIN_FREE_BYTES
@@ -34,7 +35,10 @@ data class BuildEnvironmentReport(
     fun toPersianSummary(): String = buildString {
         appendLine("بررسی فایل‌های ابزار ساخت آفلاین")
         requirements.forEach { requirement ->
-            appendLine("${if (requirement.satisfied) "✓" else "✗"} ${requirement.label}")
+            appendLine("${if (requirement.satisfied) "✓" else if (!requirement.blocking) "?" else "✗"} ${requirement.label}")
+            if (!requirement.blocking && !requirement.present) {
+                appendLine("  نامزد اختیاری است؛ اجرای آن روی Android هنوز تأیید نشده.")
+            }
             if (requirement.present && requirement.requiresExecutable && !requirement.executable) {
                 appendLine("  مجوز اجرا وجود ندارد: ${requirement.path}")
             }
@@ -59,7 +63,8 @@ object BuildEnvironmentInspector {
             path = file.absolutePath,
             present = file.isFile || file.isDirectory,
             requiresExecutable = requiresExecutable,
-            executable = file.canExecute()
+            executable = file.canExecute(),
+            blocking = true
         )
 
     private fun moduleRequirement(label: String, releaseFile: File, moduleName: String): BuildRequirement {
@@ -99,7 +104,7 @@ object BuildEnvironmentInspector {
             requirement("Android SDK Platform 35", File(sdk, "platforms/android-35/android.jar")),
             requirement("ابزار بومی AAPT2 در مسیر nativeLibraryDir", aapt2, requiresExecutable = true),
             requirement("کتابخانه D8 برای اجرای JVM", d8),
-            requirement("کتابخانه امضای APK برای اجرای JVM", apksigner),
+            requirement("کتابخانه apksigner (نامزد؛ اجرای روی Android تأیید نشده)", apksigner).copy(blocking = false),
             requirement("ابزار بومی ZIP alignment در مسیر nativeLibraryDir", zipalign, requiresExecutable = true),
             requirement("Android Gradle Plugin 8.7.3 cache", File(gradleHome, "caches/modules-2/files-2.1/com.android.tools.build/gradle/8.7.3"))
         )
