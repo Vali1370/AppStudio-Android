@@ -137,7 +137,7 @@ class LocalApkBuilder(private val context: Context) {
 
     private fun validateArchivePath(path: String) {
         require(path.isNotBlank() && path.length <= MAX_PATH_LENGTH) { "مسیر فایل نامعتبر یا بیش از حد طولانی است" }
-        require(!path.startsWith("/") && !path.contains('\\\\')) { "مسیر مطلق یا دارای جداکننده نامعتبر است" }
+        require(!path.startsWith("/") && !path.contains(92.toChar())) { "مسیر مطلق یا دارای جداکننده نامعتبر است" }
         val segments = path.split('/')
         require(segments.all { it.isNotBlank() && it != "." && it != ".." && it.length <= 128 }) {
             "مسیر فایل شامل بخش نامعتبر است"
