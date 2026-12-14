@@ -1,7 +1,9 @@
 name: Apktool AAPT2 Android runtime smoke test
 
 on:
-  pull_request:
+  push:
+    branches:
+      - work/jdk17-ndk29-toolchain-audit
     paths:
       - ".github/workflows/apktool-aapt2-runtime-smoke.yml"
       - "app/**"
