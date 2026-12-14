@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 
 private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
@@ -1331,6 +1334,7 @@ private fun VisualEditorScreen(
     onDelete: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
     Column(
         modifier.background(Color(0xFFF4F6FC)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1395,8 +1399,28 @@ private fun VisualEditorScreen(
                 }
                 blocks.forEachIndexed { index, block ->
                     val selected = selectedIndex == index
+                    var dragOffset by remember(index) { mutableFloatStateOf(0f) }
                     Card(
-                        modifier = Modifier.fillMaxWidth().clickable { onSelect(index) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(index, blocks.size) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragEnd = { dragOffset = 0f },
+                                    onDragCancel = { dragOffset = 0f }
+                                ) { change, dragAmount ->
+                                    change.consume()
+                                    dragOffset += dragAmount.y
+                                    val threshold = with(density) { 52.dp.toPx() }
+                                    if (dragOffset >= threshold && index < blocks.lastIndex) {
+                                        onMove(index, 1)
+                                        dragOffset = 0f
+                                    } else if (dragOffset <= -threshold && index > 0) {
+                                        onMove(index, -1)
+                                        dragOffset = 0f
+                                    }
+                                }
+                            }
+                            .clickable { onSelect(index) },
                         border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF315FEA)) else null,
                         colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFEAF0FF) else Color(0xFFF7F8FC)),
                         shape = RoundedCornerShape(15.dp)
@@ -1416,6 +1440,12 @@ private fun VisualEditorScreen(
                                     else -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                 }
                             }
+                            Icon(
+                                Icons.Default.DragHandle,
+                                contentDescription = "برای جابه‌جایی، لمس طولانی و بکشید",
+                                tint = Color(0xFF9AA8BD),
+                                modifier = Modifier.size(22.dp)
+                            )
                             if (selected) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF315FEA), modifier = Modifier.size(18.dp))
                         }
                     }
