@@ -123,7 +123,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
 private data class ManagedFile(
     val uri: String,
     val category: String,
-    val displayName: String
+    val displayName: String,
+    val projectId: String = ""
 )
 
 private fun loadManagedFiles(context: Context): List<ManagedFile> {
@@ -136,7 +137,8 @@ private fun loadManagedFiles(context: Context): List<ManagedFile> {
             ManagedFile(
                 item.getString("uri"),
                 item.optString("category", "سایر"),
-                item.optString("displayName", "فایل بدون نام")
+                item.optString("displayName", "فایل بدون نام"),
+                item.optString("projectId", "")
             )
         }
     } catch (_: Exception) {
@@ -233,13 +235,13 @@ private fun AppStudioApp() {
     val initialExportSettings = remember(exportSettingsStore) { exportSettingsStore.load() }
     var selectedTab by remember { mutableStateOf("ساخت") }
     var selectedFileType by remember { mutableStateOf("عکس") }
-    var files by remember { mutableStateOf(loadManagedFiles(context)) }
     var projects by remember {
         mutableStateOf(ProjectRepository.load(context).ifEmpty {
             listOf(ProjectRepository.create(context, "پروژه من"))
         })
     }
     var activeProjectId by remember { mutableStateOf(projects.firstOrNull()?.id) }
+    var files by remember { mutableStateOf(loadManagedFiles(context).filter { it.projectId == projects.firstOrNull()?.id }) }
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -277,6 +279,7 @@ private fun AppStudioApp() {
 
     fun openProject(project: StudioProject) {
         activeProjectId = project.id
+        files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
         canvasBlocks = project.blocks.map {
             CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
@@ -411,16 +414,20 @@ private fun AppStudioApp() {
             } catch (_: SecurityException) {
                 // Some document providers do not offer persistable grants.
             }
+            val projectId = activeProjectId ?: throw IllegalStateException("ابتدا یک پروژه انتخاب کنید.")
+            val displayName = queryDisplayName(context, selectedUri)
+            val assetRef = context.contentResolver.openInputStream(selectedUri)?.use { input ->
+                ProjectAssets.storeFile(context, projectId, displayName, context.contentResolver.getType(selectedUri), input)
+            } ?: throw IllegalStateException("خواندن فایل انتخاب‌شده ممکن نشد.")
             val newFile = ManagedFile(
-                uri = selectedUri.toString(),
+                uri = assetRef,
                 category = selectedFileType,
-                displayName = queryDisplayName(context, selectedUri)
+                displayName = displayName,
+                projectId = projectId
             )
-            if (files.none { it.uri == newFile.uri }) {
-                files = files + newFile
-                saveManagedFiles(context, files)
-            }
-            notice = "فایل به فهرست منابع اضافه شد."
+            files = files + newFile
+            saveManagedFiles(context, loadManagedFiles(context).filterNot { it.projectId == projectId } + files)
+            notice = "فایل در منابع داخلی همین پروژه ذخیره شد و برای بسته‌بندی آفلاین آماده است."
         }
     }
 
@@ -591,13 +598,8 @@ private fun AppStudioApp() {
                                         }
                                         IconButton(onClick = {
                                             files = files.filterNot { it.uri == file.uri }
-                                            saveManagedFiles(context, files)
-                                            try {
-                                                context.contentResolver.releasePersistableUriPermission(
-                                                    Uri.parse(file.uri),
-                                                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                                )
-                                            } catch (_: Exception) { }
+                                            saveManagedFiles(context, loadManagedFiles(context).filterNot { it.projectId == file.projectId } + files)
+                                            ProjectAssets.deleteAsset(context, file.projectId, file.uri)
                                         }) {
                                             Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل", tint = Color(0xFFDC6470))
                                         }
