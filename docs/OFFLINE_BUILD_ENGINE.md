@@ -253,7 +253,7 @@ The configured entry point is now loaded through `https://appassets.androidplatf
 The full OpenJDK 17 build experiment completed the `images` target, and its output contained `bin/java`, `bin/javac`, `lib/modules` and the compiler module archive. The CI job nevertheless failed its post-build check because the checker expected `lib/jmods/jdk.compiler.jmod`. The actual JDK image layout places this file at `jmods/jdk.compiler.jmod` (the `jmods/` directory is at the JDK root). The checker has been corrected to the standard path. This was a validation-path defect, not evidence of a compiler or linker failure; however, no JDK artifact was uploaded by that failed run, and the corrected script still needs a fresh CI run before the image can be called validated. AppStudio's device preflight also now checks for the physical `toolchain/jdk/jmods/jdk.compiler.jmod` archive in addition to the `jdk.compiler` module name in `release` metadata.
 
 
-## First-stage Base APK asset overlay implementation
+## Android Apktool integration candidate\n\nA pinned, gated evaluation for the Android-specific Apktool port is maintained in [APKTOOL_ANDROID_EVALUATION.md](APKTOOL_ANDROID_EVALUATION.md). It is not integrated yet: the AAR needs a matching runtime JAR bundle, upstream requires API 26 and legacy JNI packaging, and signing/device-install proof remains outstanding.\n\n## First-stage Base APK asset overlay implementation
 
 The app now contains `BaseApkAssetInjector`, a deliberately limited first-stage packager. It creates an **unsigned intermediate APK archive** from the maintained Base Shell and a project asset set:
 
