@@ -132,7 +132,7 @@ python3 - <<'PY'
 from pathlib import Path
 p = Path("openjdk-17/src/hotspot/os/linux/os_linux.cpp")
 source = p.read_text()
-old = '''#ifdef MUSL_LIBC
+old = '''#if defined(MUSL_LIBC) || defined(__ANDROID__)
 // dlvsym is not a part of POSIX
 // and musl libc doesn't implement it.
 static void *dlvsym(void *handle,
