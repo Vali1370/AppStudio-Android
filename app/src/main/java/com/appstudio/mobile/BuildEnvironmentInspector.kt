@@ -88,6 +88,7 @@ object BuildEnvironmentInspector {
             requirement("محیط اجرای Java مخصوص Android/ARM64", javaRuntime, requiresExecutable = true),
             requirement("فایل ماژول‌های Java محلی", File(jdk, "lib/modules")),
             moduleRequirement("ماژول کامپایلر Java (jdk.compiler)", File(jdk, "release"), "jdk.compiler"),
+            requirement("فایل ماژول کامپایلر Java", File(jdk, "jmods/jdk.compiler.jmod")),
             requirement("Gradle 8.9 محلی", gradle, requiresExecutable = true),
             requirement("Android SDK Platform 35", File(sdk, "platforms/android-35/android.jar")),
             requirement("ابزار AAPT2", File(buildTools, "aapt2"), requiresExecutable = true),
