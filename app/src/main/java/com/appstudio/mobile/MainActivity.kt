@@ -154,6 +154,7 @@ private fun saveManagedFiles(context: Context, files: List<ManagedFile>) {
                 .put("uri", file.uri)
                 .put("category", file.category)
                 .put("displayName", file.displayName)
+                .put("projectId", file.projectId)
         )
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
@@ -595,6 +596,20 @@ private fun AppStudioApp() {
                                         Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
                                             Text(file.displayName, fontSize = 12.sp, maxLines = 2, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                                             Text(file.category, fontSize = 10.sp, color = Color(0xFF8792A8))
+                                            Text(
+                                                ProjectAssets.relativePath(file.uri),
+                                                fontSize = 9.sp,
+                                                color = Color(0xFF64748B),
+                                                maxLines = 1
+                                            )
+                                        }
+                                        IconButton(onClick = {
+                                            val relativePath = ProjectAssets.relativePath(file.uri)
+                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("مسیر منبع پروژه", relativePath))
+                                            notice = "مسیر $relativePath کپی شد؛ آن را در src یا url فایل HTML/CSS قرار دهید."
+                                        }) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "کپی مسیر فایل", tint = Color(0xFF315FEA))
                                         }
                                         IconButton(onClick = {
                                             files = files.filterNot { it.uri == file.uri }
