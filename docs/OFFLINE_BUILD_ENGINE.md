@@ -38,10 +38,11 @@ APK native libraries (read-only, extracted by PackageManager)
   lib/arm64-v8a/<required-runtime-libs>.so
 
 App-private files
-  toolchain/gradle/gradle-8.9/             Gradle distribution and libraries
+  toolchain/gradle/gradle-8.9/lib/         Gradle launcher and runtime JARs
   toolchain/jdk/                          JDK data/modules and configuration
   toolchain/android-sdk/platforms/         android-35/android.jar
-  toolchain/android-sdk/build-tools/       D8, apksigner and support files
+  toolchain/android-sdk/build-tools/35.0.0/lib/
+                                          d8.jar, apksigner.jar and support files
   toolchain/gradle-user-home/              Pre-provisioned AGP and dependency cache
   projects/<project-id>/                   User project and build outputs
 ```
@@ -52,9 +53,9 @@ This is a target layout, not a claim that the files are currently bundled. The J
 
 1. Validate project metadata, source paths, available storage, and the local toolchain.
 2. Create a private working copy of the project and resolve all dependencies from the pre-provisioned local Gradle cache in offline mode.
-3. Launch Gradle 8.9 with a compatible Android/ARM64 JDK and Android Gradle Plugin 8.7.3.
-4. Configure the Android SDK Platform 35 and an Android/ARM64 AAPT2 executable. AGP's normal Maven AAPT2 binary is host-platform specific and must not be used unchanged.
-5. Let D8 run through the local JVM; use Android/ARM64 zipalign and local apksigner tooling for packaging.
+3. Launch Gradle 8.9 through its launcher JAR using a compatible Android/ARM64 JDK and the pre-cached Android Gradle Plugin 8.7.3; do not execute the Gradle shell script from app-private storage.
+4. Configure Android SDK Platform 35 and an Android/ARM64 AAPT2 executable packaged under nativeLibraryDir. AGP's normal Maven AAPT2 binary is host-platform specific and must not be used unchanged.
+5. Run D8 and apksigner from their JARs through the local JVM; run Android/ARM64 zipalign from nativeLibraryDir.
 6. Verify the APK structure, package ID, DEX files, alignment, and signature locally.
 7. Save the APK to a user-selected destination. Release signing uses a key supplied and retained by the user on-device; never put signing keys in the APK or repository.
 
@@ -62,7 +63,7 @@ This is a target layout, not a claim that the files are currently bundled. The J
 
 The successful native probe establishes one viable execution location: the PackageManager-extracted native library directory. The toolchain must be packaged as ABI-specific native executable libraries where direct execution is required. Writable project and cache directories remain data locations, not executable locations. The complete JDK layout is more complicated than one executable: the JVM launcher must find its modules, configuration, and shared libraries. That integration is a separate device-validation milestone and is not considered solved by the probe.
 
-The app's targetSdk must remain 35 during this work. Do not lower it as a shortcut. If a tool cannot run under this constraint, replace or adapt that tool for Android/ARM64 rather than silently weakening the app's target SDK.
+The app's targetSdk must remain 35 during this work. Do not lower it as a shortcut. If a tool cannot run under this constraint, replace or adapt that tool for Android/ARM64 rather than silently weakening the app's target SDK. The local preflight mirrors this split: native executables (Java launcher, AAPT2 and zipalign) are checked in nativeLibraryDir with executable permission; Gradle, D8 and apksigner are checked as data JARs under app-private storage and are intended to be launched by the JVM, not executed as shell scripts.
 
 ## Milestones and acceptance tests
 
