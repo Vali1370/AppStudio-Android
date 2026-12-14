@@ -170,7 +170,7 @@ object ProjectAssets {
                 }
                 val encoded = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
                 val attribute = match.value.substringBefore('=')
-                "$attribute=\\"data:$mime;base64,$encoded\\""
+                "$attribute=\"data:$mime;base64,$encoded\""
             }
         }
     }
