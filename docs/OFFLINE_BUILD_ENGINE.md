@@ -212,9 +212,9 @@ The packager must:
 
 The Base APK must be designed for repackaging from the beginning. Before implementation chooses the binary transformation mechanism, decide and test how package identity, app label, version metadata, launcher icon, resource IDs, manifest components and signing identity are changed. A fixed package ID is not an acceptable substitute if the product exposes a per-project package ID field. If changing package identity requires rebuilding DEX or compiled resources, the shell format or packaging tool must be redesigned rather than silently claiming that a simple asset injection supports it.
 
-### Firebase extension
+### Explicitly excluded cloud features
 
-Firebase is an optional shell capability, not a way to compile new SDKs on the phone. The maintained Base APK must include only the Firebase SDKs and native integrations that AppStudio intends to support. The Firebase screen may import and validate google-services.json, extract the supported project identifiers/options, and inject generated configuration/resources into the package. It cannot add an absent Firebase SDK, enable an unsupported service, or make cloud services work offline. Services such as Authentication, Firestore, Realtime Database and push messaging require their corresponding prebuilt SDK/integration, correct Firebase project registration and network access. The app must clearly show which services are supported by the selected shell version.
+Firebase, cloud synchronization, remote project storage, and cloud APK building are outside this product's requirements. Projects and build inputs remain local to the Android device. The native shell must load bundled pages and media offline; no cloud service is required for the core app-builder workflow.
 
 ### Scope boundary and acceptance criteria
 
