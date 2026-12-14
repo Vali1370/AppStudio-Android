@@ -88,6 +88,16 @@ The downloaded artifact was independently rechecked locally against its recorded
 
 The compile-spike artifact was also downloaded and its ZIP SHA-256 independently matched the GitHub artifact digest. It contains one `app-debug.apk` (41,516,260 bytes). This is an independently verified CI host APK only; it is not a user-generated project APK and has not been installed on the Poco F4.
 
+
+
+### AAPT2 Android runtime execution gate added (2026-12-14)
+
+The extracted ARM64 `libaapt2.so` was independently inspected: it is an ELF64 **ET_EXEC** AArch64 executable (not an ELF shared object despite the `.so` filename), statically linked, and built for Android API 30. Its size is 4,696,624 bytes. This means it must be launched as a process from the app's extracted native-library directory; loading it with `System.loadLibrary` would be the wrong execution model.
+
+Added `.github/workflows/apktool-aapt2-runtime-smoke.yml`. It downloads the pinned AAR/runtime artifact into a temporary checkout, injects it only for the test build, and runs an Android instrumentation test on an API 35 x86_64 emulator. The test checks that `libaapt2.so` is extracted to `ApplicationInfo.nativeLibraryDir`, is executable, and that invoking it with `version` exits successfully and returns version output. It does not modify the product dependencies or commit third-party binaries.
+
+**Status: test workflow authored, execution not yet observed.** The GitHub connection did not return a workflow run for the commits created through the repository contents API, so no emulator result is claimed. The workflow supports both branch pushes and manual dispatch from the GitHub Actions page. A successful emulator test will still need a separate ARM64 physical-device confirmation on the Poco F4 (Android 14 / API 34), because the emulator check uses x86_64 and API 35.
+
 ## Required proof before integration
 
 | Gate | Required evidence | Status |
