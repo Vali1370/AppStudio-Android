@@ -1,6 +1,7 @@
 package com.appstudio.mobile
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -19,6 +20,7 @@ object ProjectPackageExporter {
         versionNameInput: String = "1.0.0",
         versionCodeInput: Int = 1
     ): ByteArray {
+        launcherIconPng?.let(::validateLauncherIconPng)
         val packageId = packageIdInput.trim()
         require(isValidPackageId(packageId)) { "شناسه بسته معتبر نیست؛ نمونه: com.example.myapp" }
         val versionName = versionNameInput.trim()
@@ -353,6 +355,23 @@ object ProjectPackageExporter {
             appGradle.contains("minSdk 24") &&
             appGradle.contains("targetSdk 35")
         ) { "تنظیمات SDK در فایل Gradle خروجی معتبر نیست." }
+    }
+
+    /** Reject malformed, oversized, or implausibly small custom launcher icons before ZIP export. */
+    private fun validateLauncherIconPng(bytes: ByteArray) {
+        require(bytes.isNotEmpty() && bytes.size <= 4 * 1024 * 1024) {
+            "آیکون PNG باید حداکثر ۴ مگابایت باشد."
+        }
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        require(options.outMimeType == "image/png" &&
+            options.outWidth in 48..1024 && options.outHeight in 48..1024
+        ) {
+            "آیکون باید PNG سالم با عرض و ارتفاع ۴۸ تا ۱۰۲۴ پیکسل باشد."
+        }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        require(decoded != null) { "داده‌های تصویر PNG ناقص یا خراب هستند." }
+        decoded.recycle()
     }
 
     fun isValidVersionName(value: String): Boolean =
