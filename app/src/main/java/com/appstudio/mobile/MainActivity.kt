@@ -977,7 +977,7 @@ private fun AppStudioApp() {
                                                     shape = RoundedCornerShape(10.dp),
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
                                                 ) {
-                                                    Icon(Icons.Default.AddLink, null, modifier = Modifier.size(15.dp))
+                                                    Icon(Icons.Default.Add, null, modifier = Modifier.size(15.dp))
                                                     Spacer(Modifier.width(5.dp))
                                                     Text(asset.displayName, fontSize = 11.sp, maxLines = 1)
                                                 }
