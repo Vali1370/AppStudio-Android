@@ -22,7 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install Android SDK
+      - name: Install Android SDK and emulator image
         shell: bash
         run: |
           set -euo pipefail
@@ -31,35 +31,41 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "emulator" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "emulator" "platform-tools" "platforms;android-34" "platforms;android-35" "build-tools;35.0.0" "system-images;android-34;google_apis;x86_64"
           test -x "$SDK_ROOT/emulator/emulator"
+          test -x "$SDK_ROOT/cmdline-tools/latest/bin/avdmanager" || find "$SDK_ROOT/cmdline-tools" -type f -name avdmanager -print -quit | grep -q .
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
       - name: Build converter
         run: gradle -p html-to-apk :app:assembleDebug --stacktrace
-      - name: Convert HTML, verify signature and install generated APK
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -eu
-            timeout 3m adb wait-for-device
-            timeout 3m adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-            timeout 25m gradle -p html-to-apk :app:connectedDebugAndroidTest --stacktrace
-            adb exec-out run-as com.htmltoapk.converter cat files/html-to-apk-smoke.apk > "$RUNNER_TEMP/generated-html-app.apk"
-            test -s "$RUNNER_TEMP/generated-html-app.apk"
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/generated-html-app.apk"
-            "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$RUNNER_TEMP/generated-html-app.apk"
-            adb install "$RUNNER_TEMP/generated-html-app.apk"
-            adb shell pm path com.htmltoapk.generated | tee "$RUNNER_TEMP/generated-package-path.txt"
-            adb shell pm path com.htmltoapk.generated | grep -q base.apk
+      - name: Boot emulator, convert HTML, verify signature and install generated APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:?}"
+          AVDMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name avdmanager -print -quit)"
+          mkdir -p "$HOME/.android/avd"
+          echo "no" | "$AVDMANAGER" create avd -n html-to-apk-smoke -k "system-images;android-34;google_apis;x86_64" --force
+          "$SDK_ROOT/emulator/emulator" -avd html-to-apk-smoke -port 5554 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/emulator.pid"
+          timeout 5m adb wait-for-device
+          for attempt in $(seq 1 180); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          timeout 25m gradle -p html-to-apk :app:connectedDebugAndroidTest --stacktrace
+          adb exec-out run-as com.htmltoapk.converter cat files/html-to-apk-smoke.apk > "$RUNNER_TEMP/generated-html-app.apk"
+          test -s "$RUNNER_TEMP/generated-html-app.apk"
+          "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/generated-html-app.apk"
+          "$SDK_ROOT/build-tools/35.0.0/zipalign" -c -v 4 "$RUNNER_TEMP/generated-html-app.apk"
+          adb install "$RUNNER_TEMP/generated-html-app.apk"
+          adb shell pm path com.htmltoapk.generated | tee "$RUNNER_TEMP/generated-package-path.txt"
+          adb shell pm path com.htmltoapk.generated | grep -q base.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -67,6 +73,7 @@ jobs:
           path: |
             ${{ runner.temp }}/generated-html-app.apk
             ${{ runner.temp }}/generated-package-path.txt
+            ${{ runner.temp }}/emulator.log
             html-to-apk/app/build/reports/androidTests/**
             html-to-apk/app/build/outputs/androidTest-results/**
           if-no-files-found: warn
