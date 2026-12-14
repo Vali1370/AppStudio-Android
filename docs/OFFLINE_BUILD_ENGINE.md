@@ -11,7 +11,7 @@ The GitHub Actions workflow in this repository is only a maintainer CI check for
 - AppStudio targets Android 35 and has minSdk 24.
 - A native ARM64 PIE executable packaged in the APK under `lib/arm64-v8a/` was launched successfully from `ApplicationInfo.nativeLibraryDir` on a physical POCO F4 running Android 14.
 - The device test returned exit code 0 and `APPSTUDIO_NATIVE_PROBE_OK`.
-- This proves that this packaging/execution path works for the small probe. It does not prove that a JDK, Gradle, AAPT2, D8, apksigner, or zipalign runs on-device.
+- This proves that this packaging/execution path works for the small probe. It does not prove that a JDK, Gradle, AAPT2, D8, APK signer, or zipalign runs on-device.
 - The current export path creates an Android Studio project ZIP. It does not yet compile that project to an APK inside AppStudio.
 
 ## Current generated-project shell baseline
@@ -55,7 +55,7 @@ This is a target layout, not a claim that the files are currently bundled. The J
 2. Create a private working copy of the project and resolve all dependencies from the pre-provisioned local Gradle cache in offline mode.
 3. Launch Gradle 8.9 through its launcher JAR using a compatible Android/ARM64 JDK and the pre-cached Android Gradle Plugin 8.7.3; do not execute the Gradle shell script from app-private storage.
 4. Configure Android SDK Platform 35 and an Android/ARM64 AAPT2 executable packaged under nativeLibraryDir. AGP's normal Maven AAPT2 binary is host-platform specific and must not be used unchanged.
-5. Run D8 and apksigner from their JARs through the local JVM; run Android/ARM64 zipalign from nativeLibraryDir.
+5. Run D8 through the local JVM only after its Android runtime compatibility is verified. Do not assume the SDK's host-oriented apksigner JAR can run on Android; select and validate an Android-compatible signing implementation first. Any native zipalign candidate must likewise be built for Android/ARM64 and device-tested.
 6. Verify the APK structure, package ID, DEX files, alignment, and signature locally.
 7. Save the APK to a user-selected destination. Release signing uses a key supplied and retained by the user on-device; never put signing keys in the APK or repository.
 
@@ -63,7 +63,14 @@ This is a target layout, not a claim that the files are currently bundled. The J
 
 The successful native probe establishes one viable execution location: the PackageManager-extracted native library directory. The toolchain must be packaged as ABI-specific native executable libraries where direct execution is required. Writable project and cache directories remain data locations, not executable locations. The complete JDK layout is more complicated than one executable: the JVM launcher must find its modules, configuration, and shared libraries. That integration is a separate device-validation milestone and is not considered solved by the probe.
 
-The app's targetSdk must remain 35 during this work. Do not lower it as a shortcut. If a tool cannot run under this constraint, replace or adapt that tool for Android/ARM64 rather than silently weakening the app's target SDK. The local preflight mirrors this split: native executables (Java launcher, AAPT2 and zipalign) are checked in nativeLibraryDir with executable permission; Gradle, D8 and apksigner are checked as data JARs under app-private storage and are intended to be launched by the JVM, not executed as shell scripts.
+The app's targetSdk must remain 35 during this work. Do not lower it as a shortcut. If a tool cannot run under this constraint, replace or adapt that tool for Android/ARM64 rather than silently weakening the app's target SDK. The local preflight mirrors this split: native executables (Java launcher, AAPT2 and zipalign) are checked in nativeLibraryDir with executable permission; Gradle and D8 are checked as data JARs under app-private storage. The SDK apksigner JAR is listed only as a non-blocking research candidate until an Android-device execution test proves it usable.
+
+
+### APK signing tool compatibility finding
+
+The official AOSP `apksig` project describes its Java library and command-line tool as intended to run outside Android devices. Its public API provides `ApkSigner` and `ApkVerifier`, but that alone is not evidence that the SDK's `apksigner.jar` can execute inside AppStudio's Android process or its bundled JVM. See the [AOSP apksig project documentation](https://android.googlesource.com/platform/tools/apksig/).
+
+Accordingly, AppStudio does **not** treat the SDK `apksigner.jar` as a required on-device toolchain component. The preflight reports it as a non-blocking candidate and explicitly states that Android runtime support is unverified. Do not implement the final signer by simply invoking this host-oriented JAR. A signing implementation must be selected through a separate compatibility and license review, then exercised on the target Android device with signature verification and Package Manager installation. APK signing is still an open blocker for the native-shell MVP.
 
 ## Milestones and acceptance tests
 
