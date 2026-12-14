@@ -75,7 +75,8 @@ object BaseApkAssetInjector {
         }
         // Use a unique sibling temp file. Never delete a predictable path such as
         // "<output>.tmp", because that path may belong to the user.
-        val temp = File.createTempFile(outputApk.name + ".", ".tmp", outputDirectory)
+        val tempPrefix = (outputApk.name + ".").padEnd(3, '_')
+        val temp = File.createTempFile(tempPrefix, ".tmp", outputDirectory)
         try {
             val written = HashSet<String>()
             ZipOutputStream(FileOutputStream(temp)).use { output ->
