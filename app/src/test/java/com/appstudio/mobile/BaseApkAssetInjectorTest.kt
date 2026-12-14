@@ -71,6 +71,30 @@ class BaseApkAssetInjectorTest {
     }
 
     @Test
+    fun preservesExistingSiblingTempLikeUserFile() {
+        val dir = createTempDir(prefix = "appstudio-overlay-temp-")
+        try {
+            val base = File(dir, "base.apk")
+            ZipOutputStream(base.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("classes.dex")); zip.write(byteArrayOf(1)); zip.closeEntry()
+            }
+            val output = File(dir, "result.apk")
+            val sibling = File(dir, "result.apk.tmp")
+            val original = "user data that must not be deleted".toByteArray()
+            sibling.writeBytes(original)
+
+            BaseApkAssetInjector.createUnsignedOverlay(
+                base, output, byteArrayOf(1), byteArrayOf(2), emptyMap()
+            )
+
+            assertTrue(output.isFile)
+            assertArrayEquals(original, sibling.readBytes())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsTraversalAndReservedAssetOverrides() {
         val dir = createTempDir(prefix = "appstudio-overlay-invalid-")
         try {
