@@ -10,6 +10,7 @@ object ProjectImporter {
    ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "index.html"
   if (name.endsWith(".zip", true)) {
    var total = 0L
+   var fileCount = 0
    val seen = HashSet<String>()
    context.contentResolver.openInputStream(uri)?.use { raw ->
     ZipInputStream(raw).use { zip ->
@@ -17,7 +18,11 @@ object ProjectImporter {
       val e = zip.nextEntry ?: break
       if (e.isDirectory) continue
       val path = e.name.replace(92.toChar(), '/')
-      require(!path.startsWith("/") && path.split('/').none { it == ".." || it.isBlank() }) { "مسیر ZIP نامعتبر است" }
+      val segments = path.split('/')
+      require(path.length <= 512 && segments.all { it.length <= 128 }) { "نام یا مسیر فایل بیش از حد طولانی است" }
+      require(!path.startsWith("/") && segments.none { it == ".." || it.isBlank() }) { "مسیر ZIP نامعتبر است" }
+      fileCount++
+      require(fileCount <= 10000) { "تعداد فایل‌های ZIP بیش از حد مجاز است" }
       require(seen.add(path)) { "فایل تکراری: $path" }
       val out = File(target, path)
       require(out.canonicalPath.startsWith(target.canonicalPath + File.separator)) { "مسیر خارج از پروژه" }
