@@ -80,6 +80,14 @@ The compile-spike APK artifact is [appstudio-apktool-compile-spike](https://gith
 
 **What this does not prove:** AAPT2 has not been executed from `ApplicationInfo.nativeLibraryDir`; Apktool decode/build APIs have not been invoked; no Base Shell manifest/resource/package rewrite has been demonstrated; and no generated project APK has been aligned, signed, installed or launched on the Poco F4. The dependency set was injected into an ephemeral CI checkout only; it has not been committed into the app. The Guava `listenablefuture` exclusion was validated only in that isolated compile and should remain subject to the runtime/license gates before persistent integration.
 
+
+
+### First local license-metadata inspection of the runtime bundle
+
+The downloaded artifact was independently rechecked locally against its recorded SHA-256; it matches exactly and contains 29 runtime JARs. A first pass inspected each JAR for embedded `LICENSE`, `NOTICE`, or `COPYING` files and Maven `pom.xml` license metadata. This confirms the license inventory is genuinely incomplete rather than merely undocumented: several runtime artifacts do not embed a license file, and several do not include Maven POM license metadata either (including the Apktool/Brut runtime JARs and some parser/support artifacts). Some others expose only partial metadata. Do not infer a license from artifact names or assume the root Apktool Apache-2.0 license covers every transitive dependency. The next audit must trace each such artifact to its exact upstream source/release and preserve applicable license/notice texts in a consolidated third-party notices bundle before redistribution or persistent vendoring.
+
+The compile-spike artifact was also downloaded and its ZIP SHA-256 independently matched the GitHub artifact digest. It contains one `app-debug.apk` (41,516,260 bytes). This is an independently verified CI host APK only; it is not a user-generated project APK and has not been installed on the Poco F4.
+
 ## Required proof before integration
 
 | Gate | Required evidence | Status |
