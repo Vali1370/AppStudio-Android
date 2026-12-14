@@ -143,7 +143,7 @@ static void *dlvsym(void *handle,
 }
 #endif
 '''
-new = old.replace('#ifdef MUSL_LIBC', '#if defined(MUSL_LIBC) && !defined(__BIONIC__)', 1)
+new = old.replace('#if defined(MUSL_LIBC) || defined(__ANDROID__)', '#if defined(MUSL_LIBC) && !defined(__BIONIC__)', 1)
 assert source.count(old) == 1, "Expected exactly one musl dlvsym fallback block"
 p.write_text(source.replace(old, new, 1))
 PY
