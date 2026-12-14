@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "AppStudio"
-include(":app")
+include(":app", ":base-shell")
