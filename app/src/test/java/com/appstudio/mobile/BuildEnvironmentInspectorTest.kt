@@ -10,7 +10,8 @@ class BuildEnvironmentInspectorTest {
     private fun createCompleteToolchain(
         files: File,
         libs: File,
-        includeCompilerModule: Boolean = true
+        includeCompilerModule: Boolean = true,
+        includeCompilerJmod: Boolean = true
     ) {
         val sdk = File(files, "toolchain/android-sdk")
         val executablePaths = listOf(
@@ -43,6 +44,12 @@ class BuildEnvironmentInspectorTest {
             "java.base java.compiler"
         }
         File(jdk, "release").writeText("JAVA_VERSION=\"17\"\nMODULES=\"$modules\"\n")
+        if (includeCompilerJmod) {
+            File(jdk, "jmods/jdk.compiler.jmod").apply {
+                parentFile?.mkdirs()
+                writeText("test")
+            }
+        }
     }
 
     @Test
@@ -97,6 +104,26 @@ class BuildEnvironmentInspectorTest {
             )
             assertFalse(report.readyByPresence)
             assertEquals(listOf("ماژول کامپایلر Java (jdk.compiler)"), report.missing.map { it.label })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsRuntimeWhenCompilerModuleArchiveIsMissing() {
+        val root = createTempDir(prefix = "appstudio-toolchain-no-compiler-jmod")
+        try {
+            val files = File(root, "files")
+            val libs = File(root, "lib")
+            createCompleteToolchain(files, libs, includeCompilerJmod = false)
+
+            val report = BuildEnvironmentInspector.inspect(
+                files,
+                libs,
+                BuildEnvironmentInspector.MIN_FREE_BYTES
+            )
+            assertFalse(report.readyByPresence)
+            assertEquals(listOf("فایل ماژول کامپایلر Java"), report.missing.map { it.label })
         } finally {
             root.deleteRecursively()
         }
