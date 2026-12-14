@@ -120,7 +120,7 @@ jobs:
               public void signsVerifiesAndExportsApkFromAndroidProcess() throws Exception {
                   Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
                   File input = new File(target.getCacheDir(), "unsigned-input.apk");
-                  File output = new File(target.getExternalFilesDir(null), "appstudio-apksig-smoke.apk");
+                  File output = new File(target.getFilesDir(), "appstudio-apksig-smoke.apk");
                   copyAsset(target, "unsigned-input.apk", input);
 
                   KeyStore keyStore = KeyStore.getInstance("PKCS12");
@@ -159,7 +159,8 @@ jobs:
           script: |
             set -eu
             gradle connectedDebugAndroidTest --stacktrace
-            adb pull /sdcard/Android/data/com.appstudio.mobile/files/appstudio-apksig-smoke.apk "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            adb exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
             "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -c -v 4 "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
