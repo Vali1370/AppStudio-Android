@@ -148,23 +148,23 @@ object ProjectAssets {
         val assetsDir = File(projectDir(context, projectId), "assets")
         val allowedExtensions = "jpg|jpeg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2"
         val attributePattern = Regex(
-            """(?i)(src|href)\\s*=\\s*(['"])assets/([A-Za-z0-9-]+\\.(?:$allowedExtensions))\\2"""
+            """(?i)(src|href)\s*=\s*(['"])assets/([A-Za-z0-9-]+\.(?:$allowedExtensions))\2"""
         )
         val cssUrlPattern = Regex(
-            """(?i)url\\(\\s*(['"]?)assets/([A-Za-z0-9-]+\\.(?:$allowedExtensions))\\1\\s*\\)"""
+            """(?i)url\(\s*(['"]?)assets/([A-Za-z0-9-]+\.(?:$allowedExtensions))\1\s*\)"""
         )
         val inlined = attributePattern.replace(html) { match ->
             val dataUri = assetDataUri(assetsDir, match.groupValues[3])
-            if (dataUri == null) match.value else "${match.groupValues[1]}=\\"$dataUri\\""
+            if (dataUri == null) match.value else "${match.groupValues[1]}=\"$dataUri\""
         }
         return cssUrlPattern.replace(inlined) { match ->
             val dataUri = assetDataUri(assetsDir, match.groupValues[2])
-            if (dataUri == null) match.value else "url(\\"$dataUri\\")"
+            if (dataUri == null) match.value else "url(\"$dataUri\")"
         }
     }
 
     private fun assetDataUri(assetsDir: File, fileName: String): String? {
-        if (!fileName.matches(Regex("""[A-Za-z0-9-]+\\.(?:jpg|jpeg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2)""", RegexOption.IGNORE_CASE))) {
+        if (!fileName.matches(Regex("""[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2)""", RegexOption.IGNORE_CASE))) {
             return null
         }
         val file = File(assetsDir, fileName)
