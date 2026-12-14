@@ -133,6 +133,21 @@ Observed evidence:
 
 This is a real pass for ARM64 Linux host execution. It does NOT prove Android/Bionic execution, Java Apktool integration, resource decode/rebuild, APK signing, or installation. Android 14 emulator run `49260109631` was still in progress at the time of this update; no Android runtime pass is claimed.
 
+### APK signing candidate for on-device validation
+
+The current AppStudio Gradle Plugin is Android Gradle Plugin 8.7.3. The matching Google Maven artifact `com.android.tools.build:apksig:8.7.3` is a plausible first candidate for an on-device signing spike: it is Apache-2.0 and has no declared dependencies in the published artifact metadata. AOSP describes apksig as a pure-Java library providing `ApkSigner` and `ApkVerifier`, with v2 signature support from API 24.
+
+This is a candidate only, not an integration decision. Before shipping it in AppStudio:
+1. Add it temporarily to an isolated Android 14 instrumentation spike, not the production app.
+2. Generate a disposable test key/certificate and sign a small valid APK fixture on-device.
+3. Verify the signed APK with the host Android SDK `apksigner verify` and install it on the emulator.
+4. Repeat on a physical Android 14 ARM64 device.
+5. Audit the exact artifact checksum, license and runtime compatibility.
+
+The signing library does not solve the separate APK zip-alignment and package-identity/manifest/resource rewriting requirements. Do not treat signing alone as a complete project-specific APK pipeline.
+
+References: [AOSP apksig overview](https://android.googlesource.com/platform/tools/apksig/), [Google Maven apksig 8.7.3 metadata](https://mvnrepository.com/artifact/com.android.tools.build/apksig/8.7.3).
+
 ### Upstream Android support caveat
 
 The official Apktool FAQ explicitly states that running Apktool on Android is not officially supported and identifies incompatibilities around the `aapt` binary and, on older Android versions, `java.nio`; it notes that unofficial packages have relied on cross-compiled binaries ([official FAQ](https://apktool.org/docs/faq/)). Therefore, even a successful AAPT2 process smoke test is only one prerequisite. The complete Apktool Java decode/build path must be exercised separately on API 34/Android 14, including filesystem and framework-resource behavior, before choosing it as the production on-device engine. A green host-side Gradle compile is not sufficient evidence.
