@@ -1,12 +1,15 @@
 package com.htmltoapk.converter
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebSettings
 import android.widget.*
+import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -14,10 +17,14 @@ class MainActivity:Activity(){
  private val worker=Executors.newSingleThreadExecutor()
  private lateinit var status:TextView
  private lateinit var preview:WebView
+ private lateinit var previewLoader:WebViewAssetLoader
  private var project:File?=null
  private var pending:File?=null
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
+  previewLoader=WebViewAssetLoader.Builder()
+   .addPathHandler("/project/",WebViewAssetLoader.InternalStoragePathHandler(this,"html-project"))
+   .build()
   val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,20,20,16);setBackgroundColor(0xFFF3F5F9.toInt())}
   root.addView(TextView(this).apply{text="HTML به APK";textSize=26f;gravity=Gravity.CENTER;setTextColor(0xFF18263D.toInt())},ViewGroup.LayoutParams(-1,60))
   root.addView(button("انتخاب فایل HTML یا ZIP"){choose()})
@@ -25,7 +32,14 @@ class MainActivity:Activity(){
   root.addView(button("ساخت APK و ذخیره"){build()})
   status=TextView(this).apply{text="ابتدا فایل HTML یا ZIP را انتخاب کنید.";textSize=14f;setPadding(4,12,4,12)}
   root.addView(status,ViewGroup.LayoutParams(-1,60))
-  preview=WebView(this).apply{settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.allowFileAccess=true}
+  preview=WebView(this).apply{
+   settings.javaScriptEnabled=true;settings.domStorageEnabled=true
+   settings.allowFileAccess=false;settings.allowContentAccess=false
+   settings.mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
+   webViewClient=object:WebViewClient(){
+    override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest)=previewLoader.shouldInterceptRequest(request.url)
+   }
+  }
   root.addView(preview,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
  private fun button(label:String,action:()->Unit)=Button(this).apply{text=label;isAllCaps=false;setOnClickListener{action()}}
@@ -36,7 +50,7 @@ class MainActivity:Activity(){
   if(req==10&&result==RESULT_OK){
    val uri=data?.data?:return
    status.text="فایل در حال ورود است..."
-   worker.execute{try{val dir=File(cacheDir,"html-project").apply{deleteRecursively();mkdirs()};ProjectImporter.import(this,uri,dir);project=dir;runOnUiThread{status.text="پروژه وارد شد؛ تعداد فایل: ${dir.walkTopDown().count{it.isFile}}"}}
+   worker.execute{try{val dir=File(filesDir,"html-project").apply{deleteRecursively();mkdirs()};ProjectImporter.import(this,uri,dir);project=dir;runOnUiThread{status.text="پروژه وارد شد؛ تعداد فایل: ${dir.walkTopDown().count{it.isFile}}"}}
     catch(e:Exception){runOnUiThread{status.text="خطا: ${e.message}"}}}
   }else if(req==11&&result==RESULT_OK){
    val uri=data?.data?:return;val apk=pending?:return
@@ -44,7 +58,7 @@ class MainActivity:Activity(){
    catch(e:Exception){status.text="خطا در ذخیره: ${e.message}"}
   }
  }
- private fun showPreview(){val f=project?.let{File(it,"index.html")}?:return;preview.loadUrl(Uri.fromFile(f).toString())}
+ private fun showPreview(){if(project==null){status.text="ابتدا فایل را انتخاب کنید.";return};preview.loadUrl("https://appassets.androidplatform.net/project/index.html")}
  private fun build(){
   val dir=project?:run{status.text="ابتدا فایل را انتخاب کنید.";return}
   status.text="در حال بسته‌بندی و امضای محلی APK..."
