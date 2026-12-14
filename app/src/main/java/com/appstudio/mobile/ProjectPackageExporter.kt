@@ -26,6 +26,7 @@ object ProjectPackageExporter {
         require(versionCodeInput > 0) { "کد نسخه باید عدد صحیح مثبت باشد." }
         val safeLabel = appLabelInput.trim().ifBlank { project.name }.take(40)
         val html = ProjectAssets.exportHtml(context, project.id, project.html)
+        val assetEntries = ProjectAssets.exportEntries(context, project.id)
         val manifest = JSONObject()
             .put("format", "appstudio-android-project")
             .put("formatVersion", 1)
@@ -206,6 +207,7 @@ object ProjectPackageExporter {
                     """.trimIndent())
                 }
                 addText(zip, "app/src/main/assets/index.html", html)
+                assetEntries.forEach { (path, bytes) -> addBytes(zip, path, bytes) }
             }
             buffer.toByteArray().also { archive ->
                 validateArchive(archive, packageId, appLabel, versionName, versionCodeInput)
