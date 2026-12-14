@@ -14,9 +14,9 @@ public final class BaseShellConfig {
     public static final String DEFAULT_LABEL = "AppStudio Base";
     private static final int MAX_CONFIG_BYTES = 64 * 1024;
     private static final Pattern APPLICATION_ID =
-        Pattern.compile("[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+");
+        Pattern.compile("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+");
     private static final Pattern ENTRY_POINT =
-        Pattern.compile("[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\\\\.html");
+        Pattern.compile("[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*[.]html");
 
     public final String appLabel;
     public final String applicationId;
