@@ -1,6 +1,7 @@
 name: Apktool AAPT2 Android runtime smoke test
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - work/jdk17-ndk29-toolchain-audit
@@ -76,7 +77,8 @@ jobs:
               'dependencies {\n'
               + '    implementation(files("libs/apktool/apktool-android-release.aar"))\n'
               + '    implementation(fileTree("libs/apktool/runtime") { include("*.jar") })\n'
-              + '    androidTestImplementation("androidx.test:runner:1.6.2")\n',
+              + '    androidTestImplementation("androidx.test:runner:1.6.2")\n'
+              + '    androidTestImplementation("androidx.test.ext:junit:1.2.1")\n',
               1,
           )
           gradle.write_text(source)
@@ -127,6 +129,7 @@ jobs:
                   Process process = new ProcessBuilder(executable.getAbsolutePath(), "version")
                           .redirectErrorStream(true)
                           .start();
+                  assertTrue("AAPT2 process timed out", process.waitFor(20, TimeUnit.SECONDS));
                   StringBuilder output = new StringBuilder();
                   try (BufferedReader reader = new BufferedReader(
                           new InputStreamReader(process.getInputStream()))) {
@@ -135,7 +138,6 @@ jobs:
                           output.append(line).append('\n');
                       }
                   }
-                  assertTrue("AAPT2 process timed out", process.waitFor(20, TimeUnit.SECONDS));
                   assertEquals("AAPT2 output: " + output, 0, process.exitValue());
                   assertTrue("AAPT2 should report its version: " + output,
                           output.toString().toLowerCase().contains("version")
