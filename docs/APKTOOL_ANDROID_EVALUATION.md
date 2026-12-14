@@ -52,6 +52,10 @@ This workflow is a reproducibility and dependency-inventory step only. It does n
 
 **Android version decision remains open:** AppStudio and Base Shell currently support API 24+, while this Apktool port documents API 26 as its minimum. Do not silently change the product's minimum Android version. The current plan is to keep the existing app installable on API 24/25 and make the on-device packaging feature explicitly unavailable there, but the library's AAR manifest/metadata merge behavior must be tested before choosing an API-26 feature module, guarded integration with manifest override, or a product-wide minSdk increase. No override or minSdk change has been applied.
 
+### Base Shell class-name preservation
+
+The Base Shell implementation classes are compiled under the stable namespace `com.appstudio.baseshell`. Its launcher Activity was changed from the relative manifest name `.MainActivity` to the fully qualified `com.appstudio.baseshell.MainActivity`. This is necessary before changing the APK's manifest package/application ID: leaving a relative class name would make Android resolve `.MainActivity` against the user's new package and fail to launch, because the DEX class remains in the Base Shell namespace. Android CI now checks the actual built APK's launchable activity name as well as its package ID. A later package-rewrite test must preserve this class name while changing the application identity, label, icon and version metadata.
+
 ## Required proof before integration
 
 | Gate | Required evidence | Status |
