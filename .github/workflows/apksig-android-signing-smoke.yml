@@ -47,7 +47,7 @@ jobs:
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -f 4 \
             base-shell/build/outputs/apk/debug/base-shell-debug.apk \
             app/src/androidTest/assets/unsigned-input.apk
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zip" -q -d \
+          zip -q -d \
             app/src/androidTest/assets/unsigned-input.apk \
             'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/*.SF' 'META-INF/*.MF' || true
           if "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify \
