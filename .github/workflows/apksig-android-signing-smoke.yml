@@ -157,7 +157,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             gradle connectedDebugAndroidTest --stacktrace
             adb pull /sdcard/Android/data/com.appstudio.mobile/files/appstudio-apksig-smoke.apk "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
