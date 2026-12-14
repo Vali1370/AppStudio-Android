@@ -93,7 +93,25 @@ jobs:
               + '    implementation(fileTree("libs/apktool/runtime") { include("*.jar") })\n',
               1,
           )
+          # Guava 33.5.0-android contains ListenableFuture itself. The
+          # host app's AndroidX graph also brings listenablefuture:1.0, which
+          # duplicates that class when the pinned Apktool runtime is added.
+          source = source.replace(
+              "android {\\n",
+              "android {\\n",
+              1,
+          )
           gradle.write_text(source)
+
+          build_script = Path("app/build.gradle.kts")
+          source = build_script.read_text()
+          dependency_exclusion = (
+              'configurations.configureEach { exclude(group = "com.google.guava", '
+              'module = "listenablefuture") }\\n'
+          )
+          assert "configurations.configureEach" not in source
+          source = source.replace("android {\\n", dependency_exclusion + "android {\\n", 1)
+          build_script.write_text(source)
 
           manifest = Path("app/src/main/AndroidManifest.xml")
           source = manifest.read_text()
