@@ -146,19 +146,31 @@ object ProjectAssets {
 
     fun exportHtml(context: Context, projectId: String, html: String): String {
         val root = projectDir(context, projectId)
-        val pattern = Regex("""src=['"]assets/([A-Za-z0-9-]+\.(?:jpg|png|webp|gif))['"]""")
+        val pattern = Regex("""(?:src|href)=['"]assets/([A-Za-z0-9-]+\\.(?:jpg|jpeg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2))['"]""", RegexOption.IGNORE_CASE)
         return pattern.replace(html) { match ->
             val file = File(File(root, "assets"), match.groupValues[1])
-            if (!file.isFile) match.value else {
+            if (!file.isFile || file.length() !in 1..(50L * 1024 * 1024)) match.value else {
                 val ext = file.extension.lowercase()
                 val mime = when (ext) {
                     "png" -> "image/png"
                     "webp" -> "image/webp"
                     "gif" -> "image/gif"
+                    "mp3" -> "audio/mpeg"
+                    "m4a" -> "audio/mp4"
+                    "wav" -> "audio/wav"
+                    "ogg" -> "audio/ogg"
+                    "mp4" -> "video/mp4"
+                    "webm" -> "video/webm"
+                    "pdf" -> "application/pdf"
+                    "ttf" -> "font/ttf"
+                    "otf" -> "font/otf"
+                    "woff" -> "font/woff"
+                    "woff2" -> "font/woff2"
                     else -> "image/jpeg"
                 }
                 val encoded = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-                "src=\"data:$mime;base64,$encoded\""
+                val attribute = match.value.substringBefore('=')
+                "$attribute=\\"data:$mime;base64,$encoded\\""
             }
         }
     }
