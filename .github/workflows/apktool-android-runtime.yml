@@ -52,9 +52,9 @@ jobs:
           assert source.count(plugin) == 1, "Expected one unused Maven-publish plugin declaration"
           source = source.replace(plugin, "", 1)
           hook = (
-              "    if (project.name in mavenProjects && JavaVersion.current().isJava11Compatible) {\\n"
-              "        apply(from = \"${rootProject.projectDir}/gradle/scripts/publishing.gradle\")\\n"
-              "    }\\n"
+              "    if (project.name in mavenProjects && JavaVersion.current().isJava11Compatible) {\n"
+              "        apply(from = \"${rootProject.projectDir}/gradle/scripts/publishing.gradle\")\n"
+              "    }\n"
           )
           assert source.count(hook) == 1, "Expected one Maven publication hook"
           source = source.replace(hook, "    // Publication hook intentionally omitted in the local CI bundle build.\n", 1)
