@@ -4,11 +4,14 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import java.util.zip.ZipEntry
 
+@RunWith(RobolectricTestRunner::class)
 class BaseApkAssetInjectorTest {
     private fun validConfig(entryPoint: String = "index.html") = """
         {
