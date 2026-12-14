@@ -362,16 +362,22 @@ object ProjectPackageExporter {
         require(bytes.isNotEmpty() && bytes.size <= 4 * 1024 * 1024) {
             "آیکون PNG باید حداکثر ۴ مگابایت باشد."
         }
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-        require(options.outMimeType == "image/png" &&
-            options.outWidth in 48..1024 && options.outHeight in 48..1024
-        ) {
-            "آیکون باید PNG سالم با عرض و ارتفاع ۴۸ تا ۱۰۲۴ پیکسل باشد."
+        try {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            require(options.outMimeType == "image/png" &&
+                options.outWidth in 48..1024 && options.outHeight in 48..1024
+            ) {
+                "آیکون باید PNG سالم با عرض و ارتفاع ۴۸ تا ۱۰۲۴ پیکسل باشد."
+            }
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            require(decoded != null) { "داده‌های تصویر PNG ناقص یا خراب هستند." }
+            decoded.recycle()
+        } catch (error: IllegalArgumentException) {
+            throw error
+        } catch (error: Exception) {
+            throw IllegalArgumentException("داده‌های تصویر PNG ناقص یا خراب هستند.", error)
         }
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        require(decoded != null) { "داده‌های تصویر PNG ناقص یا خراب هستند." }
-        decoded.recycle()
     }
 
     fun isValidVersionName(value: String): Boolean =
