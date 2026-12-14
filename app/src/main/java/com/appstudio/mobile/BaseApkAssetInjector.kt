@@ -68,9 +68,14 @@ object BaseApkAssetInjector {
         }
         require(totalBytes <= MAX_TOTAL_BYTES) { "Project package exceeds the 200 MiB total limit." }
 
-        outputApk.parentFile?.mkdirs()
-        val temp = File(outputApk.parentFile ?: outputApk.absoluteFile.parentFile, outputApk.name + ".tmp")
-        if (temp.exists()) temp.delete()
+        val outputDirectory = outputApk.absoluteFile.parentFile
+            ?: throw IllegalArgumentException("Output directory is unavailable.")
+        require(outputDirectory.isDirectory || outputDirectory.mkdirs()) {
+            "Could not create the output directory."
+        }
+        // Use a unique sibling temp file. Never delete a predictable path such as
+        // "<output>.tmp", because that path may belong to the user.
+        val temp = File.createTempFile(outputApk.name + ".", ".tmp", outputDirectory)
         try {
             val written = HashSet<String>()
             ZipOutputStream(FileOutputStream(temp)).use { output ->
@@ -99,6 +104,9 @@ object BaseApkAssetInjector {
                     output.write(bytes)
                     output.closeEntry()
                 }
+            }
+            if (outputApk.exists()) {
+                throw IllegalStateException("Output archive appeared while packaging; refusing to overwrite it.")
             }
             if (!temp.renameTo(outputApk)) {
                 throw IllegalStateException("Could not finalize unsigned overlay archive.")
