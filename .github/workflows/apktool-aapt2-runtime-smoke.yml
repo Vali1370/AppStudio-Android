@@ -19,6 +19,9 @@ jobs:
     name: Execute bundled AAPT2 on Android emulator
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    env:
+      # GitHub Linux runners may lack KVM; explicitly allow QEMU TCG software emulation.
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout AppStudio
         uses: actions/checkout@v4
@@ -146,10 +149,10 @@ jobs:
           }
           JAVA
 
-      - name: Execute AAPT2 smoke test on Android 35 x86_64 emulator
+      - name: Execute AAPT2 smoke test on Android 14 (API 34) x86_64 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
