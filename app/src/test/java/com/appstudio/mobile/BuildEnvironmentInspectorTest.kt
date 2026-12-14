@@ -16,16 +16,25 @@ class BuildEnvironmentInspectorTest {
         val sdk = File(files, "toolchain/android-sdk")
         val executablePaths = listOf(
             File(libs, "libappstudio_java.so"),
-            File(files, "toolchain/gradle/gradle-8.9/bin/gradle"),
-            File(sdk, "build-tools/35.0.0/aapt2"),
-            File(sdk, "build-tools/35.0.0/d8"),
-            File(sdk, "build-tools/35.0.0/apksigner"),
-            File(sdk, "build-tools/35.0.0/zipalign")
+            File(libs, "libappstudio_aapt2.so"),
+            File(libs, "libappstudio_zipalign.so")
         )
         executablePaths.forEach { file ->
             file.parentFile?.mkdirs()
             file.writeText("test")
             file.setExecutable(true)
+        }
+        File(files, "toolchain/gradle/gradle-8.9/lib/gradle-launcher-8.9.jar").apply {
+            parentFile?.mkdirs()
+            writeText("test")
+        }
+        File(sdk, "build-tools/35.0.0/lib/d8.jar").apply {
+            parentFile?.mkdirs()
+            writeText("test")
+        }
+        File(sdk, "build-tools/35.0.0/lib/apksigner.jar").apply {
+            parentFile?.mkdirs()
+            writeText("test")
         }
         File(sdk, "platforms/android-35/android.jar").apply {
             parentFile?.mkdirs()
@@ -136,11 +145,11 @@ class BuildEnvironmentInspectorTest {
             val files = File(root, "files")
             val libs = File(root, "lib")
             createCompleteToolchain(files, libs)
-            File(libs, "libappstudio_java.so").setExecutable(false)
+            File(libs, "libappstudio_aapt2.so").setExecutable(false)
 
             val report = BuildEnvironmentInspector.inspect(files, libs, BuildEnvironmentInspector.MIN_FREE_BYTES)
             assertFalse(report.readyByPresence)
-            assertEquals(1, report.missing.size)
+            assertEquals(listOf("ابزار بومی AAPT2 در مسیر nativeLibraryDir"), report.missing.map { it.label })
         } finally {
             root.deleteRecursively()
         }
