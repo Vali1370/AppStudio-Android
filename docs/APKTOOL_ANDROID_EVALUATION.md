@@ -98,6 +98,12 @@ Added `.github/workflows/apktool-aapt2-runtime-smoke.yml`. It downloads the pinn
 
 **Status: test workflow authored, execution not yet observed.** The GitHub connection did not return a workflow run for the commits created through the repository contents API, so no emulator result is claimed. The workflow supports both branch pushes and manual dispatch from the GitHub Actions page. A successful emulator test will still need a separate ARM64 physical-device confirmation on the Poco F4 (Android 14 / API 34), because the emulator check uses x86_64 and API 35.
 
+
+
+### Upstream Android support caveat
+
+The official Apktool FAQ explicitly states that running Apktool on Android is not officially supported and identifies incompatibilities around the `aapt` binary and, on older Android versions, `java.nio`; it notes that unofficial packages have relied on cross-compiled binaries ([official FAQ](https://apktool.org/docs/faq/)). Therefore, even a successful AAPT2 process smoke test is only one prerequisite. The complete Apktool Java decode/build path must be exercised separately on API 34/Android 14, including filesystem and framework-resource behavior, before choosing it as the production on-device engine. A green host-side Gradle compile is not sufficient evidence.
+
 ## Required proof before integration
 
 | Gate | Required evidence | Status |
