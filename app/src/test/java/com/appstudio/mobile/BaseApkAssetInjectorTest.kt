@@ -46,6 +46,31 @@ class BaseApkAssetInjectorTest {
     }
 
     @Test
+    fun refusesToOverwriteExistingOutput() {
+        val dir = createTempDir(prefix = "appstudio-overlay-existing-")
+        try {
+            val base = File(dir, "base.apk")
+            ZipOutputStream(base.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("classes.dex")); zip.write(byteArrayOf(1)); zip.closeEntry()
+            }
+            val output = File(dir, "existing.apk")
+            val original = "keep this file".toByteArray()
+            output.writeBytes(original)
+
+            val rejected = runCatching {
+                BaseApkAssetInjector.createUnsignedOverlay(
+                    base, output, byteArrayOf(1), byteArrayOf(2), emptyMap()
+                )
+            }.isFailure
+
+            assertTrue(rejected)
+            assertArrayEquals(original, output.readBytes())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsTraversalAndReservedAssetOverrides() {
         val dir = createTempDir(prefix = "appstudio-overlay-invalid-")
         try {
