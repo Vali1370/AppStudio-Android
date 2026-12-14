@@ -1,0 +1,52 @@
+# Apktool-Android integration evaluation
+
+Date: 2026-12-14
+
+Status: candidate selected for a controlled integration spike; **not integrated and not yet proven on the AppStudio device**.
+
+## Why this candidate
+
+The project `anirudhmalik/apktool-android` provides an Android-oriented wrapper around Apktool's decode → edit → rebuild pipeline. Its intended in-process API is `ApktoolAndroid.configure(context)`, `ApkDecoder`, and `ApkBuilder`. This is a closer fit for the Native Shell packaging path than trying to run the desktop Apktool CLI unchanged.
+
+Pinned candidate:
+- Release: `v1.0.0`
+- Source commit: `f0ed422f89f37276a55e464d208b0eeb91d1ca0b`
+- Release AAR SHA-256: `2efdad9e46570c12db0228949f6ebb42ca25d546c0f2ffbdaa62ebf863e1d4be`
+- Upstream project: https://github.com/anirudhmalik/apktool-android
+
+## Integration constraints
+
+1. **Minimum Android version:** upstream documents `minSdk 26`. AppStudio currently has a lower minimum in its Base Shell module. Do not silently raise the product-wide minimum; first decide whether the packager feature can be isolated behind an API-26 capability gate or whether the app's supported Android range should change.
+2. **AAR is not self-contained:** the release AAR contains a thin wrapper and ABI-specific `libaapt2.so`, not the complete Apktool runtime. The matching runtime JAR bundle must be generated from the exact same tag using `./gradlew :brut.apktool:apktool-android:collectRuntimeJars`. Do not mix runtime jars from another source revision.
+3. **Native library packaging:** upstream requires `jniLibs.useLegacyPackaging = true` so the executable `libaapt2.so` can be launched from `nativeLibraryDir`.
+4. **Resource limits:** decode/rebuild must run off the UI thread, use bounded storage, report progress/cancellation, and handle memory pressure. The Poco F4 test device has Android 14 and 6 GB RAM, but this does not replace tests on lower-memory/API-26 devices.
+5. **Signing remains separate:** Apktool rebuild output is unsigned. The integration is not complete until an Android-compatible align/sign/verify pipeline is selected and proven. Do not reuse the original APK signature after changing its contents.
+6. **Compatibility:** the upstream project is a separate Android port; generic desktop Apktool's official FAQ still warns that desktop execution on Android is unsupported. Validate this pinned Android wrapper rather than assuming generic Apktool support.
+
+## Required proof before integration
+
+| Gate | Required evidence | Status |
+| --- | --- | --- |
+| Source integrity | Verify release AAR checksum and pin source tag/commit | Pending |
+| Runtime classpath | Build runtime JAR bundle from the exact pinned source and record hashes | Pending |
+| Dependency/license audit | Inventory runtime dependencies and preserve Apache-2.0 and third-party notices | Pending |
+| Build compatibility | Reproduce upstream JVM and API 30/API 34 instrumented tests from the pinned source | Pending |
+| AppStudio compile spike | Add the AAR/runtime bundle in an isolated branch and compile without changing product behavior | Pending |
+| Decode/rebuild proof | Decode the actual Base Shell, edit label/version/package metadata and rebuild | Pending |
+| Signature proof | Align, sign, verify and install the rebuilt APK on a physical Android device | Pending |
+| Offline acceptance | Install and launch the generated project in airplane mode; verify bundled HTML/media | Pending |
+
+## Planned controlled experiment
+
+1. Fetch and verify the pinned AAR against the SHA-256 above.
+2. Build `libs-bundle/` from the exact `v1.0.0` source tag; record every JAR hash and license.
+3. Create an isolated integration branch. Do not add a floating Maven dependency or unpinned binary download to the normal build.
+4. Decode the AppStudio Base Shell into an app-private work directory.
+5. Change only a test app label, version and package ID in the decoded project; rebuild to a separate unsigned APK.
+6. Inspect the rebuilt binary manifest/resources and verify that the intended identity actually changed.
+7. Select and test a signer/aligner that works inside Android app process; verify the signature and install using Package Manager.
+8. Only after all gates pass, wire this engine into the Build APK UI. Keep the existing asset-overlay helper as a staging primitive, not as the final packager.
+
+## Explicit non-goals
+
+This evaluation does not introduce Firebase, cloud sync, remote build services, or server-side project storage. All project files, decode workspace, intermediate APKs, signing operations, and final output remain on-device.
