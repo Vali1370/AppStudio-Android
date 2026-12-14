@@ -44,6 +44,14 @@ Source review notes for the pinned signer candidate:
 - The pinned source's root `build.gradle` actually declares Android Gradle Plugin `7.4.0-beta02`, `compileSdkVersion 32`, `minSdkVersion 21`, and Java 8 source/target compatibility. This differs from the previously recorded `7.4.2`; the earlier version note was incorrect and is corrected here. The project is old enough that reproducible rebuilding against the current AppStudio toolchain must be tested rather than assumed. Its declared test-only dependencies include JUnit 4.13.2, Bouncy Castle `bcprov-jdk15on:1.70`, and Conscrypt `2.5.2`; these are not runtime dependencies in this build file, but the complete source dependency graph still needs auditing before vendoring.
 - The candidate source commit is unsigned according to GitHub's commit verification metadata. Pin by SHA and independently verify the fetched source/archive hashes.
 
+## Reproducible CI bundle build
+
+AppStudio now has a dedicated workflow at `.github/workflows/apktool-android-runtime.yml`. It checks out the exact upstream source commit `f0ed422f89f37276a55e464d208b0eeb91d1ca0b`, runs the upstream `apktool-lib` unit tests, builds the Android AAR and executes `collectRuntimeJars` from that same source revision. It verifies the ARM64 `libaapt2.so` entry, excludes duplicate `xmlpull`, and uploads the AAR, every runtime JAR, upstream usage/readme material, provenance and SHA-256 checksums as a short-lived CI artifact.
+
+This workflow is a reproducibility and dependency-inventory step only. It does not add Apktool to the AppStudio app, does not download the runtime onto a user's device, and does not create an installable project APK. Its first run must be reviewed for actual success and resulting dependency/license inventory before any vendoring decision.
+
+**Android version decision remains open:** AppStudio and Base Shell currently support API 24+, while this Apktool port documents API 26 as its minimum. Do not silently change the product's minimum Android version. The current plan is to keep the existing app installable on API 24/25 and make the on-device packaging feature explicitly unavailable there, but the library's AAR manifest/metadata merge behavior must be tested before choosing an API-26 feature module, guarded integration with manifest override, or a product-wide minSdk increase. No override or minSdk change has been applied.
+
 ## Required proof before integration
 
 | Gate | Required evidence | Status |
