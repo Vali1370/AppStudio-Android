@@ -66,6 +66,23 @@ The successful native probe establishes one viable execution location: the Packa
 The app's targetSdk must remain 35 during this work. Do not lower it as a shortcut. If a tool cannot run under this constraint, replace or adapt that tool for Android/ARM64 rather than silently weakening the app's target SDK. The local preflight mirrors this split: native executables (Java launcher, AAPT2 and zipalign) are checked in nativeLibraryDir with executable permission; Gradle and D8 are checked as data JARs under app-private storage. The SDK apksigner JAR is listed only as a non-blocking research candidate until an Android-device execution test proves it usable.
 
 
+
+### Android-native APK resource rebuild candidate (reviewed 2026-12-14)
+
+A more directly relevant candidate than desktop Apktool has been identified: [anirudhmalik/apktool-android](https://github.com/anirudhmalik/apktool-android), release tag `v1.0.0`, source commit `f0ed422f89f37276a55e464d208b0eeb91d1ca0b`. It wraps Apktool's decode/edit/rebuild pipeline for Android and supplies a statically linked, ABI-specific `libaapt2.so`. Its documented API is `ApktoolAndroid.configure(context)`, followed by `ApkDecoder.decode(...)` and `ApkBuilder.build(...)`; it places AAPT2 in `nativeLibraryDir` and framework/temp data in app-private storage.
+
+Evidence and constraints recorded from the upstream release:
+
+- The published AAR is 5,809,230 bytes; the GitHub release API reports SHA-256 `2efdad9e46570c12db0228949f6ebb42ca25d546c0f2ffbdaa62ebf863e1d4be`.
+- Its explicit minimum is API 26, so adopting it would require raising AppStudio's current minSdk 24 to 26 (the user's Android 14 device is above that floor).
+- The host app must use `jniLibs.useLegacyPackaging = true` so the executable AAPT2 library remains launchable from `nativeLibraryDir`.
+- The AAR is **not self-contained**: its `classes.jar` is only a small Android wrapper. The complete Apktool runtime JAR bundle must be generated from the same source tag using `collectRuntimeJars`; the release does not publish that bundle.
+- The upstream Android workflow for commit `f0ed422` passed both instrumented test jobs on API 30 and API 34, as well as AAR assembly (run `25088841417`, 2026-04-29). This is useful upstream evidence, not an AppStudio integration test.
+- The project identifies the library as Apache-2.0. Its own documentation distinguishes the GPL-3.0 source build recipe from the shipped AAPT2 binaries and describes their separate license inputs; AppStudio must retain notices and audit every bundled runtime dependency before redistribution.
+- Upstream Apktool's own FAQ still says Android-device execution is not officially supported by the main desktop project. The Android wrapper is a separate port intended to address that gap; it must be evaluated as its own pinned component rather than assuming generic Apktool is Android-compatible.
+
+**Decision:** treat `apktool-android v1.0.0` as the leading candidate for manifest/resource-table/DEX-aware decode and rebuild, but do not add it to the production app yet. First reproduce its API 30/34 instrumented tests from the pinned source, obtain and hash the full runtime JAR bundle, verify the release AAR checksum, review transitive notices, and run a minimal Base Shell decode → change manifest label/package/version → rebuild experiment. Its output is unsigned, so this does not solve the separate APK signing requirement. A generated APK must still be signed with a proven Android-compatible signer and installed by Package Manager on a physical device before this candidate is accepted.
+
 ### APK signing tool compatibility finding
 
 The official AOSP `apksig` project describes its Java library and command-line tool as intended to run outside Android devices. Its public API provides `ApkSigner` and `ApkVerifier`, but that alone is not evidence that the SDK's `apksigner.jar` can execute inside AppStudio's Android process or its bundled JVM. See the [AOSP apksig project documentation](https://android.googlesource.com/platform/tools/apksig/).
