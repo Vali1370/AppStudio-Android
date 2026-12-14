@@ -5,6 +5,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 object ProjectImporter {
+ internal fun normalizeAndValidatePath(raw: String): String {
+  val path = raw.replace(92.toChar(), '/')
+  val segments = path.split('/')
+  require(path.length <= 512 && segments.all { it.length <= 128 }) { "نام یا مسیر فایل بیش از حد طولانی است" }
+  require(!path.startsWith("/") && segments.none { it == ".." || it.isBlank() }) { "مسیر ZIP نامعتبر است" }
+  return path
+ }
+
  fun import(context: Context, uri: Uri, target: File) {
   val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
    ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "index.html"
@@ -17,10 +25,7 @@ object ProjectImporter {
      while (true) {
       val e = zip.nextEntry ?: break
       if (e.isDirectory) continue
-      val path = e.name.replace(92.toChar(), '/')
-      val segments = path.split('/')
-      require(path.length <= 512 && segments.all { it.length <= 128 }) { "نام یا مسیر فایل بیش از حد طولانی است" }
-      require(!path.startsWith("/") && segments.none { it == ".." || it.isBlank() }) { "مسیر ZIP نامعتبر است" }
+      val path = normalizeAndValidatePath(e.name)
       fileCount++
       require(fileCount <= 10000) { "تعداد فایل‌های ZIP بیش از حد مجاز است" }
       require(seen.add(path)) { "فایل تکراری: $path" }
