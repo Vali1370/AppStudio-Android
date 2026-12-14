@@ -14,6 +14,12 @@ The GitHub Actions workflow in this repository is only a maintainer CI check for
 - This proves that this packaging/execution path works for the small probe. It does not prove that a JDK, Gradle, AAPT2, D8, apksigner, or zipalign runs on-device.
 - The current export path creates an Android Studio project ZIP. It does not yet compile that project to an APK inside AppStudio.
 
+## Current generated-project shell baseline
+
+The Android Studio ZIP exporter now generates a Java WebView shell that serves project files through AndroidX WebKit `WebViewAssetLoader` at the local HTTPS origin `https://appassets.androidplatform.net/`. The generated app maps `/assets/` to packaged Android assets, so HTML references such as `assets/photo.png`, CSS, JavaScript, audio, video, and PDF resolve from the APK's `app/src/main/assets/assets/` directory without `file://` access. File access and content access are disabled in WebView, file-URL cross-origin access remains disabled, and top-level navigation to hosts other than the local asset origin is blocked. The generated project includes AndroidX WebKit 1.12.1.
+
+This improves the exported Android Studio project's offline WebView shell. It is **not** yet the precompiled Base APK / on-device APK repackaging engine: AppStudio still exports a Gradle project ZIP, and it does not yet rebuild or sign a user APK locally. External network resources are not part of the offline asset guarantee.
+
 ## Proposed local build layout
 
 All versioned build inputs are provisioned with the AppStudio installation or stored in app-private storage after installation. No project files are uploaded.
