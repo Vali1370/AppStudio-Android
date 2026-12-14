@@ -20,6 +20,12 @@ object BaseApkAssetInjector {
     private const val MAX_FILE_BYTES = 50L * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 200L * 1024 * 1024
 
+    // Bound decompression of the input APK too. ZIP entry sizes are attacker-controlled and may
+    // be unknown (-1), so enforce limits while streaming, including entries that will be skipped.
+    private const val MAX_BASE_ENTRY_BYTES = 100L * 1024 * 1024
+    private const val MAX_BASE_TOTAL_BYTES = 300L * 1024 * 1024
+    private const val MAX_BASE_ENTRIES = 20_000
+
     /**
      * Replaces the Base Shell's complete assets/ tree with [projectAssets], plus the versioned
      * shell config and entry HTML. All non-assets APK entries are copied unchanged at content
@@ -79,23 +85,49 @@ object BaseApkAssetInjector {
         val temp = File.createTempFile(tempPrefix, ".tmp", outputDirectory)
         try {
             val written = HashSet<String>()
+            val seenBaseEntries = HashSet<String>()
+            var baseEntryCount = 0
+            var baseUncompressedBytes = 0L
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+
             ZipOutputStream(FileOutputStream(temp)).use { output ->
                 ZipInputStream(FileInputStream(baseApk)).use { input ->
                     while (true) {
                         val entry = input.nextEntry ?: break
                         val name = entry.name
-                        if (isSignatureEntry(name) || name == "META-INF/") {
-                            input.closeEntry()
-                            continue
+                        baseEntryCount++
+                        require(baseEntryCount <= MAX_BASE_ENTRIES) {
+                            "Base APK contains too many ZIP entries."
                         }
-                        if (name.startsWith("assets/")) {
-                            input.closeEntry()
-                            continue
+                        require(seenBaseEntries.add(name)) {
+                            "Base APK contains duplicate ZIP entry: $name"
                         }
-                        require(written.add(name)) { "Base APK contains duplicate ZIP entry: $name" }
-                        output.putNextEntry(ZipEntry(name))
-                        input.copyTo(output)
-                        output.closeEntry()
+                        if (entry.size > MAX_BASE_ENTRY_BYTES) {
+                            throw IllegalArgumentException("Base APK ZIP entry is too large: $name")
+                        }
+
+                        val keepEntry = !isSignatureEntry(name) &&
+                            name != "META-INF/" && !name.startsWith("assets/")
+                        if (keepEntry) {
+                            require(written.add(name)) { "Duplicate output ZIP entry: $name" }
+                            output.putNextEntry(ZipEntry(name))
+                        }
+
+                        var entryBytes = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            entryBytes += count
+                            baseUncompressedBytes += count
+                            require(entryBytes <= MAX_BASE_ENTRY_BYTES) {
+                                "Base APK ZIP entry exceeds the 100 MiB limit: $name"
+                            }
+                            require(baseUncompressedBytes <= MAX_BASE_TOTAL_BYTES) {
+                                "Base APK expands beyond the 300 MiB total limit."
+                            }
+                            if (keepEntry) output.write(buffer, 0, count)
+                        }
+                        if (keepEntry) output.closeEntry()
                         input.closeEntry()
                     }
                 }
