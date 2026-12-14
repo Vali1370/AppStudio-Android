@@ -1,5 +1,7 @@
 package com.appstudio.mobile
 
+import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -118,7 +120,11 @@ class ProjectPackageExporterTest {
             html = "<html><body>Icon</body></html>",
             blocks = emptyList()
         )
-        val iconBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val iconBuffer = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, iconBuffer)
+        bitmap.recycle()
+        val iconBytes = iconBuffer.toByteArray()
         val archive = ProjectPackageExporter.createZip(
             context = context,
             project = project,
@@ -140,6 +146,33 @@ class ProjectPackageExporterTest {
         assertTrue(!entries.containsKey("app/src/main/res/drawable/ic_launcher.xml"))
         assertTrue(entries.getValue("app/src/main/AndroidManifest.xml")
             .toString(Charsets.UTF_8).contains("android:icon=\"@drawable/ic_launcher\""))
+    }
+
+    @Test
+    fun exporterRejectsTruncatedPngLauncherIcon() {
+        val context = RuntimeEnvironment.getApplication()
+        val project = StudioProject(
+            id = "ci-invalid-icon",
+            name = "Invalid Icon",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = "<html></html>",
+            blocks = emptyList()
+        )
+        var rejected = false
+        try {
+            ProjectPackageExporter.createZip(
+                context = context,
+                project = project,
+                packageIdInput = "com.appstudio.invalidicon",
+                launcherIconPng = byteArrayOf(
+                    0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+                )
+            )
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue("A PNG signature without valid image data must be rejected", rejected)
     }
 
     @Test
