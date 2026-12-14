@@ -25,7 +25,7 @@ Pinned candidate:
 
 ## Signing candidate discovered
 
-A separate Android-targeted port of AOSP apksig is available at https://github.com/MuntashirAkon/apksig-android. Its README advertises an Android port and the `ApkSigner`, `ApkVerifier`, and `ApkSignerEngine` APIs, with a JitPack coordinate currently shown as `com.github.MuntashirAkon:apksig-android:4.4.0`.
+A separate Android-targeted port of AOSP apksig is available at https://github.com/MuntashirAkon/apksig-android. Its README advertises an Android port and the `ApkSigner`, `ApkVerifier`, and `ApkSignerEngine` APIs, with a JitPack coordinate shown as `com.github.MuntashirAkon:apksig-android:4.4.0`. The `4.4.0` tag resolves to source commit `1bd3a0c000c56e752b41d6f65c3a3d3d8ad7f049` (2022-10-15); this exact commit is the candidate pin, not a claim that the artifact has been reproduced or tested.
 
 Treat this as a **signing candidate only**, not a verified solution. The AOSP apksig project itself explicitly says it is intended to run outside Android devices, so this fork's Android port must be independently tested on-device. Before adoption:
 - pin an exact source commit/release and vendor the built artifact locally (do not require JitPack/network at app build time);
@@ -35,6 +35,14 @@ Treat this as a **signing candidate only**, not a verified solution. The AOSP ap
 - install it with Package Manager on Android 14 and test API compatibility separately.
 
 A successful library call alone is insufficient; the final signature must be accepted by Android's package installer. The project still needs a compatible zipalign strategy before signing, in the correct order.
+
+
+
+Source review notes for the pinned signer candidate:
+- The tag commit modifies upstream apksig source for Android compatibility (including a `SupplierCompat` substitution and Java stream API replacements) and disables core-library desugaring. This is evidence of an Android-specific port, but does not prove runtime compatibility with AppStudio's target devices.
+- The Gradle publication metadata declares Apache License 2.0. Preserve the upstream license and notices; audit the full source tree and any bundled/transitive artifacts before redistribution.
+- The project build file uses Android Gradle Plugin `7.4.2` and `compileSdk 32`; the source is old enough that reproducible rebuilding against the current AppStudio toolchain must be tested rather than assumed.
+- The candidate source commit is unsigned according to GitHub's commit verification metadata. Pin by SHA and independently verify the fetched source/archive hashes.
 
 ## Required proof before integration
 
