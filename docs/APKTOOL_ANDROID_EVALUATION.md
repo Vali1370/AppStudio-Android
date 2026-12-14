@@ -2,7 +2,7 @@
 
 Date: 2026-12-14
 
-Status: candidate selected for a controlled integration spike; **not integrated and not yet proven on the AppStudio device**.
+Status: dependency compile spike passed in an ephemeral CI checkout; **not integrated into the product and not yet proven on an Android device**.
 
 ## Why this candidate
 
@@ -66,7 +66,19 @@ Independent inspection of the downloaded artifact confirmed:
 - The matching runtime bundle contains 29 JARs, about 23.03 MiB uncompressed; `xmlpull` is excluded. Combined runtime JAR hash: `fb27602a70d6db94f60b0c4ea708a6775e2cf3d902952df0d38abb36a467a6a5`.
 - The artifact includes the upstream Apache-2.0 `LICENSE.md`, provenance, AAR inventory and per-file SHA-256 checksums.
 
-This is a successful, reproducible dependency build—not an AppStudio integration. Third-party license/notice inventory for all 29 runtime JARs is still incomplete; no binary has been copied into the AppStudio app, no API-26 manifest compatibility strategy has been selected, and no decode/rebuild/sign/install operation has been run on a physical Android device. The workflow is now manual-only so unrelated PR updates do not repeatedly spend CI time rebuilding the same pinned dependency set.
+This is a successful, reproducible dependency build—not an AppStudio integration. Third-party license/notice inventory for all 29 runtime JARs is still incomplete; no binary has been copied into the AppStudio app, no API-26 manifest compatibility strategy has been selected, and no decode/rebuild/sign/install operation has been run on a physical Android device. The dependency-bundle workflow is manual-only so unrelated PR updates do not repeatedly rebuild the same pinned dependency set.
+
+
+
+### AppStudio compile spike passed (2026-12-14)
+
+The isolated compile workflow completed successfully in run [49252335901](https://github.com/Vali1370/AppStudio-Android/actions/runs/49252335901) against head commit `e3298296d4f414fbda119f928365aebc468c2786`. It downloaded the previously verified pinned runtime artifact, added the AAR and all 29 runtime JARs only to a temporary checkout, and ran `gradle assembleDebug` successfully (68 actionable tasks). The produced AppStudio debug APK passed SDK `apksigner verify` using APK Signature Scheme v2, retained package `com.appstudio.mobile` and minSdk 24, included DEX, and contained `lib/arm64-v8a/libaapt2.so` (4,696,624 bytes).
+
+The compile-spike APK artifact is [appstudio-apktool-compile-spike](https://github.com/Vali1370/AppStudio-Android/actions/runs/49252335901/artifacts/16733842363), artifact ID `16733842363`, 40,994,797 bytes, SHA-256 `4f3c8d357c22e4320976fa7991e7d748e4ff91a9cafb8e2b2fb4b0415f420ea3`, retained until 2026-12-21. The workflow was changed to `workflow_dispatch` only after this successful run.
+
+**What this proves:** the pinned AAR plus runtime JAR set can be packaged into the existing API-24 AppStudio host APK without duplicate-class or manifest-merge failure, and the resulting APK remains signed and includes the ARM64 AAPT2 binary.
+
+**What this does not prove:** AAPT2 has not been executed from `ApplicationInfo.nativeLibraryDir`; Apktool decode/build APIs have not been invoked; no Base Shell manifest/resource/package rewrite has been demonstrated; and no generated project APK has been aligned, signed, installed or launched on the Poco F4. The dependency set was injected into an ephemeral CI checkout only; it has not been committed into the app. The Guava `listenablefuture` exclusion was validated only in that isolated compile and should remain subject to the runtime/license gates before persistent integration.
 
 ## Required proof before integration
 
@@ -76,7 +88,7 @@ This is a successful, reproducible dependency build—not an AppStudio integrati
 | Runtime classpath | Build runtime JAR bundle from exact pinned source and record hashes | Passed in CI; 29 JARs and checksums recorded |
 | Dependency/license audit | Inventory runtime dependencies and preserve upstream and third-party notices | Partial; upstream Apache-2.0 included, all transitive notices still pending |
 | Build compatibility | Reproduce upstream JVM and API 30/API 34 instrumented tests | Partial; upstream unit tests passed here; physical/device integration remains pending |
-| AppStudio compile spike | Add AAR/runtime bundle in an isolated branch and compile without changing product behavior | Pending |
+| AppStudio compile spike | Add AAR/runtime bundle in an isolated checkout and compile without changing product behavior | Passed in isolated CI run 49252335901; not committed to app |
 | Decode/rebuild proof | Decode Base Shell, edit label/version/package metadata and rebuild | Pending |
 | Signature proof | Align, sign, verify and install rebuilt APK on a physical Android device | Pending |
 | Offline acceptance | Install and launch generated project in airplane mode; verify bundled HTML/media | Pending |
@@ -85,7 +97,7 @@ This is a successful, reproducible dependency build—not an AppStudio integrati
 
 1. Fetch and verify the pinned AAR against the SHA-256 above.
 2. Build `libs-bundle/` from the exact `v1.0.0` source tag; record every JAR hash and license.
-3. Create an isolated integration branch. Do not add a floating Maven dependency or unpinned binary download to the normal build.
+3. Complete the third-party license/notice audit, then create an isolated integration branch. Do not add a floating Maven dependency or unpinned binary download to the normal build.
 4. Decode the AppStudio Base Shell into an app-private work directory.
 5. Change only a test app label, version and package ID in the decoded project; rebuild to a separate unsigned APK.
 6. Inspect the rebuilt binary manifest/resources and verify that the intended identity actually changed.
