@@ -176,16 +176,14 @@ jobs:
           script: |
             set -eu
             echo "Waiting for Android emulator..."
-            timeout 3m adb wait-for-device
-            # The emulator action executes script lines through /bin/sh separately.
-            # Keep the boot wait as one POSIX-shell command on the device.
-            timeout 3m adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-            BOOTED="$(adb shell getprop sys.boot_completed | tr -d '\r')"
+            timeout 3m adb -s emulator-5554 wait-for-device
+            timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+            BOOTED="$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')"
             test "$BOOTED" = "1"
             echo "Running Android instrumentation signing test..."
-            timeout 20m gradle connectedDebugAndroidTest --stacktrace
+            ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace
             echo "Exporting APK from app sandbox..."
-            adb exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
             ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
@@ -196,10 +194,10 @@ jobs:
             echo "Checking APK alignment..."
             "$ZIPALIGN" -c -v 4 "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             echo "Installing signed APK..."
-            adb uninstall com.appstudio.baseshell || true
-            adb install "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            adb shell pm path com.appstudio.baseshell | tee "$RUNNER_TEMP/installed-package-path.txt"
-            adb shell pm path com.appstudio.baseshell | grep -q "base.apk"
+            adb -s emulator-5554 uninstall com.appstudio.baseshell || true
+            adb -s emulator-5554 install "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            adb -s emulator-5554 shell pm path com.appstudio.baseshell | tee "$RUNNER_TEMP/installed-package-path.txt"
+            adb -s emulator-5554 shell pm path com.appstudio.baseshell | grep -q "base.apk"
 
       - name: Upload signing evidence
         if: always()
