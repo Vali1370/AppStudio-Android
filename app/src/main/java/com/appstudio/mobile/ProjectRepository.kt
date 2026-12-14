@@ -125,18 +125,98 @@ object ProjectRepository {
 
     fun defaultHtml(title: String = "برنامه من"): String {
         val safeTitle = title.replace("&", "&amp;").replace("<", "&lt;")
-            .replace(">", "&gt;").replace("\"", "&quot;")
+            .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
         return """<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#315FEA">
 <title>$safeTitle</title>
 <style>
-*{box-sizing:border-box}body{font-family:sans-serif;margin:0;padding:24px;background:#f4f6fb;color:#172033}
-main{max-width:720px;margin:32px auto;background:white;padding:24px;border-radius:18px;box-shadow:0 8px 30px #15254a12}
-button{border:0;border-radius:10px;padding:12px 18px;background:#258DDF;color:white;font-size:16px}
-</style></head>
-<body><main><h1>$safeTitle</h1><p>اولین صفحه خود را در AppStudio بسازید.</p><button type="button">شروع</button></main></body></html>"""
+:root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fc;font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;line-height:1.8}
+header{padding:28px 20px;background:linear-gradient(135deg,#172554,#315FEA);color:#fff}
+header,.container{width:100%}
+.topbar{max-width:980px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:20px;font-weight:800}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+nav a{color:#eaf0ff;text-decoration:none;padding:6px 10px;border-radius:8px}
+nav a:hover,nav a:focus{background:#ffffff22}
+.hero{max-width:980px;margin:30px auto 0;padding:20px 0 26px}
+.hero h1{font-size:clamp(28px,5vw,46px);line-height:1.35;margin:0 0 10px}
+.hero p{max-width:650px;color:#e0e7ff;margin:0}
+.container{max-width:980px;margin:26px auto;padding:0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:#fff;border:1px solid #e5eaf3;border-radius:16px;padding:20px;box-shadow:0 8px 28px #1725540a}
+.card h2{font-size:18px;margin:0 0 8px}
+.card p{color:#64748b;margin:0}
+.button{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;padding:11px 18px;background:#315FEA;color:white;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+.button:focus-visible,input:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.counter{font-size:34px;font-weight:800;margin:8px 0;color:#315FEA}
+input{width:100%;margin:8px 0 12px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit}
+footer{text-align:center;color:#64748b;padding:28px 16px;font-size:13px}
+@media(max-width:560px){header{padding:20px 16px}.topbar{align-items:flex-start;flex-direction:column}.hero{margin-top:18px;padding:12px 0}.container{margin-top:16px;padding:0 12px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="topbar">
+    <div class="brand">$safeTitle</div>
+    <nav aria-label="ناوبری اصلی">
+      <a href="#home">خانه</a>
+      <a href="#features">بخش‌ها</a>
+      <a href="#contact">تماس</a>
+    </nav>
+  </div>
+  <section class="hero" id="home">
+    <h1>به $safeTitle خوش آمدید</h1>
+    <p>این نقطه شروع پروژه شماست. متن‌ها، رنگ‌ها، بخش‌ها و رفتار صفحه را ویرایش کنید و نتیجه را در پیش‌نمایش ببینید.</p>
+  </section>
+</header>
+<main class="container">
+  <section class="grid" id="features" aria-label="امکانات">
+    <article class="card">
+      <h2>طراحی واکنش‌گرا</h2>
+      <p>چیدمان صفحه با اندازه‌های مختلف نمایشگر سازگار می‌شود.</p>
+    </article>
+    <article class="card">
+      <h2>قابل شخصی‌سازی</h2>
+      <p>این کارت‌ها نمونه‌ای برای افزودن محتوا و اجزای دلخواه شما هستند.</p>
+    </article>
+    <article class="card">
+      <h2>تعامل JavaScript</h2>
+      <p>دکمه زیر یک نمونه عملکرد تعاملی در صفحه است.</p>
+      <div class="counter" id="counter" aria-live="polite">0</div>
+      <button class="button" id="counterButton" type="button">افزایش شمارنده</button>
+    </article>
+  </section>
+  <section class="card" id="contact" style="margin-top:14px">
+    <h2>فرم نمونه</h2>
+    <p>نام خود را وارد کنید تا پیام خوش‌آمدگویی نمایش داده شود.</p>
+    <label for="visitorName">نام شما</label>
+    <input id="visitorName" type="text" autocomplete="name" placeholder="نام را بنویسید">
+    <p id="greeting" aria-live="polite">منتظر نام شما هستیم.</p>
+  </section>
+</main>
+<footer>ساخته‌شده با AppStudio · این متن و همه بخش‌ها قابل ویرایش هستند.</footer>
+<script>
+(() => {
+  let count = 0;
+  const counter = document.getElementById('counter');
+  document.getElementById('counterButton').addEventListener('click', () => {
+    count += 1;
+    counter.textContent = String(count);
+  });
+  document.getElementById('visitorName').addEventListener('input', event => {
+    const name = event.target.value.trim();
+    document.getElementById('greeting').textContent =
+      name ? 'سلام، ' + name + '؛ به برنامه خوش آمدید.' : 'منتظر نام شما هستیم.';
+  });
+})();
+</script>
+</body>
+</html>"""
     }
 }
