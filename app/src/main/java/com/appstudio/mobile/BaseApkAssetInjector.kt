@@ -38,6 +38,9 @@ object BaseApkAssetInjector {
         require(baseApk.canonicalFile != outputApk.canonicalFile) {
             "Output must not overwrite the source Base APK."
         }
+        require(!outputApk.exists()) {
+            "Output archive already exists; choose a new destination."
+        }
         require(configJson.isNotEmpty() && configJson.size <= 64 * 1024) {
             "Shell configuration must contain 1 to 65536 bytes."
         }
@@ -96,9 +99,6 @@ object BaseApkAssetInjector {
                     output.write(bytes)
                     output.closeEntry()
                 }
-            }
-            if (outputApk.exists() && !outputApk.delete()) {
-                throw IllegalStateException("Could not replace existing output archive.")
             }
             if (!temp.renameTo(outputApk)) {
                 throw IllegalStateException("Could not finalize unsigned overlay archive.")
