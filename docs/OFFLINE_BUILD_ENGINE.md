@@ -205,3 +205,19 @@ The native-shell path supersedes the full on-device JDK/Gradle toolchain as the 
 | Offline acceptance | Install and launch a generated app in airplane mode; all bundled pages and media work | Not implemented |
 
 CI may validate deterministic packaging fixtures and inspect generated APKs, but a desktop CI success is not proof of on-device APK creation or installation. A physical-device end-to-end test is required for the final acceptance milestone.
+
+
+### Base Shell configuration contract (initial implementation)
+
+The `:base-shell` module now parses a versioned `assets/appstudio-project.json` contract through `BaseShellConfig`. Version 1 requires:
+
+- `format` = `appstudio-base-shell-config` and `formatVersion` = `1`.
+- `appLabel`: 1–50 non-empty characters; used for the in-app native toolbar.
+- `applicationId`: syntactically valid dot-separated Android package identifier.
+- `versionCode`: positive integer; `versionName`: 1–32 non-empty characters.
+- `entryPoint`: relative HTML path restricted to safe path segments; absolute paths and traversal are rejected.
+- Configuration input is capped at 64 KiB. Invalid/missing configuration falls back to the generic shell defaults.
+
+The configured entry point is now loaded through `https://appassets.androidplatform.net/assets/`, which matches the registered `WebViewAssetLoader` path handler. This fixes the previous root URL mismatch: the handler only serves requests under `/assets/`. Top-level navigation is restricted to that HTTPS host. Robolectric unit tests cover valid configuration, unsupported versions, malformed package IDs, unsafe entry paths, and label bounds; Android CI explicitly runs the `:base-shell:testDebugUnitTest` task.
+
+**Important boundary:** `applicationId`, `versionCode` and `versionName` are validated metadata only at this stage. They do not rewrite the compiled manifest, launcher label/resource table, DEX package references, or APK signature. The installed shell remains `com.appstudio.baseshell` with the compiled launcher label `AppStudio Base` until a real repackaging/rebuild mechanism is implemented and device-tested.
