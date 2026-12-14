@@ -42,7 +42,11 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:?ANDROID_HOME is not set}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$SDKMANAGER"
+          # sdkmanager may close stdin after accepting the license prompt; do not
+          # let yes(1)'s expected SIGPIPE fail this step under pipefail.
+          set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "build-tools;35.0.0" >/dev/null
+          set -o pipefail
           test -x "$SDK_ROOT/build-tools/35.0.0/apksigner"
           test -x "$SDK_ROOT/build-tools/35.0.0/zipalign"
           "$SDK_ROOT/build-tools/35.0.0/apksigner" version
