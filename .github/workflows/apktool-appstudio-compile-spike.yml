@@ -2,13 +2,6 @@ name: Apktool AppStudio compile spike
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/apktool-appstudio-compile-spike.yml"
-      - "app/build.gradle.kts"
-      - "app/src/main/AndroidManifest.xml"
-      - "docs/APKTOOL_ANDROID_EVALUATION.md"
 
 permissions:
   actions: read
@@ -93,9 +86,6 @@ jobs:
               + '    implementation(fileTree("libs/apktool/runtime") { include("*.jar") })\n',
               1,
           )
-          # Guava 33.5.0-android contains ListenableFuture itself. The
-          # host app's AndroidX graph also brings listenablefuture:1.0, which
-          # duplicates that class when the pinned Apktool runtime is added.
           dependency_exclusion = (
               'configurations.configureEach { exclude(group = "com.google.guava", '
               'module = "listenablefuture") }\n'
