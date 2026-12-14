@@ -56,18 +56,30 @@ This workflow is a reproducibility and dependency-inventory step only. It does n
 
 The Base Shell implementation classes are compiled under the stable namespace `com.appstudio.baseshell`. Its launcher Activity was changed from the relative manifest name `.MainActivity` to the fully qualified `com.appstudio.baseshell.MainActivity`. This is necessary before changing the APK's manifest package/application ID: leaving a relative class name would make Android resolve `.MainActivity` against the user's new package and fail to launch, because the DEX class remains in the Base Shell namespace. Android CI now checks the actual built APK's launchable activity name as well as its package ID. A later package-rewrite test must preserve this class name while changing the application identity, label, icon and version metadata.
 
+### First reproducible runtime bundle result (2026-12-14)
+
+The AppStudio workflow completed successfully in run [49250587886](https://github.com/Vali1370/AppStudio-Android/actions/runs/49250587886) on the pinned upstream source commit. The job ran the upstream `apktool-lib:test` suite, built the release AAR, and collected the complete matching runtime classpath. The artifact is `apktool-android-pinned-runtime-bundle` (ID `16733242765`), 28,919,072 bytes, SHA-256 `36546df553a902789760eb19c54ce43417be8aca7aa94d76a999b5d42efc92c2`, retained until 2026-12-28.
+
+Independent inspection of the downloaded artifact confirmed:
+- AAR SHA-256 matches the pinned upstream release checksum exactly: `2efdad9e46570c12db0228949f6ebb42ca25d546c0f2ffbdaa62ebf863e1d4be`.
+- AAR contains `libaapt2.so` for `arm64-v8a`, `armeabi-v7a` and `x86_64`; its binary Android manifest explicitly declares `minSdkVersion=26`.
+- The matching runtime bundle contains 29 JARs, about 23.03 MiB uncompressed; `xmlpull` is excluded. Combined runtime JAR hash: `fb27602a70d6db94f60b0c4ea708a6775e2cf3d902952df0d38abb36a467a6a5`.
+- The artifact includes the upstream Apache-2.0 `LICENSE.md`, provenance, AAR inventory and per-file SHA-256 checksums.
+
+This is a successful, reproducible dependency build—not an AppStudio integration. Third-party license/notice inventory for all 29 runtime JARs is still incomplete; no binary has been copied into the AppStudio app, no API-26 manifest compatibility strategy has been selected, and no decode/rebuild/sign/install operation has been run on a physical Android device. The workflow is now manual-only so unrelated PR updates do not repeatedly spend CI time rebuilding the same pinned dependency set.
+
 ## Required proof before integration
 
 | Gate | Required evidence | Status |
 | --- | --- | --- |
-| Source integrity | Verify release AAR checksum and pin source tag/commit | Pending |
-| Runtime classpath | Build runtime JAR bundle from the exact pinned source and record hashes | Pending |
-| Dependency/license audit | Inventory runtime dependencies and preserve Apache-2.0 and third-party notices | Pending |
-| Build compatibility | Reproduce upstream JVM and API 30/API 34 instrumented tests from the pinned source | Pending |
-| AppStudio compile spike | Add the AAR/runtime bundle in an isolated branch and compile without changing product behavior | Pending |
-| Decode/rebuild proof | Decode the actual Base Shell, edit label/version/package metadata and rebuild | Pending |
-| Signature proof | Align, sign, verify and install the rebuilt APK on a physical Android device | Pending |
-| Offline acceptance | Install and launch the generated project in airplane mode; verify bundled HTML/media | Pending |
+| Source integrity | Pin source commit and verify AAR checksum | Passed in CI; downloaded AAR hash matches |
+| Runtime classpath | Build runtime JAR bundle from exact pinned source and record hashes | Passed in CI; 29 JARs and checksums recorded |
+| Dependency/license audit | Inventory runtime dependencies and preserve upstream and third-party notices | Partial; upstream Apache-2.0 included, all transitive notices still pending |
+| Build compatibility | Reproduce upstream JVM and API 30/API 34 instrumented tests | Partial; upstream unit tests passed here; physical/device integration remains pending |
+| AppStudio compile spike | Add AAR/runtime bundle in an isolated branch and compile without changing product behavior | Pending |
+| Decode/rebuild proof | Decode Base Shell, edit label/version/package metadata and rebuild | Pending |
+| Signature proof | Align, sign, verify and install rebuilt APK on a physical Android device | Pending |
+| Offline acceptance | Install and launch generated project in airplane mode; verify bundled HTML/media | Pending |
 
 ## Planned controlled experiment
 
