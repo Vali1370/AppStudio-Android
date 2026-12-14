@@ -35,6 +35,18 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Install host APK verification tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:?ANDROID_HOME is not set}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "build-tools;35.0.0" >/dev/null
+          test -x "$SDK_ROOT/build-tools/35.0.0/apksigner"
+          test -x "$SDK_ROOT/build-tools/35.0.0/zipalign"
+          "$SDK_ROOT/build-tools/35.0.0/apksigner" version
+
       - name: Build Base Shell fixture
         run: gradle :base-shell:assembleDebug --stacktrace
 
@@ -43,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/src/androidTest/assets app/src/androidTest/java/com/appstudio/mobile
-          BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          BUILD_TOOLS="35.0.0"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -f 4 \
             base-shell/build/outputs/apk/debug/base-shell-debug.apk \
             app/src/androidTest/assets/unsigned-input.apk
@@ -156,19 +168,32 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             set -eu
-            gradle connectedDebugAndroidTest --stacktrace
+            echo "Waiting for Android emulator..."
+            timeout 3m adb wait-for-device
+            for attempt in $(seq 1 90); do
+              BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+              [ "$BOOTED" = "1" ] && break
+              sleep 2
+            done
+            [ "${BOOTED:-}" = "1" ] || { echo "Emulator did not finish booting"; adb devices -l; exit 1; }
+            echo "Running Android instrumentation signing test..."
+            timeout 20m gradle connectedDebugAndroidTest --stacktrace
+            echo "Exporting APK from app sandbox..."
             adb exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?ANDROID_HOME is not set}}"
-            sdkmanager --sdk_root="$SDK_ROOT" --install "build-tools;35.0.0" >/dev/null
-            APKSIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
-            ZIPALIGN="$SDK_ROOT/build-tools/35.0.0/zipalign"
+            APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
             test -x "$APKSIGNER"
             test -x "$ZIPALIGN"
+            echo "Verifying APK signature on host..."
             "$APKSIGNER" verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            echo "Checking APK alignment..."
             "$ZIPALIGN" -c -v 4 "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+            echo "Installing signed APK..."
             adb uninstall com.appstudio.baseshell || true
             adb install "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             adb shell pm path com.appstudio.baseshell | tee "$RUNNER_TEMP/installed-package-path.txt"
