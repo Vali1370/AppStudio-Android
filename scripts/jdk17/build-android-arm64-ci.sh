@@ -164,15 +164,25 @@ p.write_text("".join(lines))
 PY
 
 bash ./6_buildjdk.sh
-test -x openjdk-17/build/linux-aarch64-server-release/images/jdk/bin/java
-test -x openjdk-17/build/linux-aarch64-server-release/images/jdk/bin/javac
-openjdk-17/build/linux-aarch64-server-release/images/jdk/bin/java -version
-openjdk-17/build/linux-aarch64-server-release/images/jdk/bin/javac -version
+JDK_IMAGE="openjdk-17/build/linux-aarch64-server-release/images/jdk"
+test -x "$JDK_IMAGE/bin/java"
+test -x "$JDK_IMAGE/bin/javac"
+test -s "$JDK_IMAGE/lib/modules"
+test -s "$JDK_IMAGE/lib/jmods/jdk.compiler.jmod"
 
-# Keep a concise inventory of the produced JDK and its ELF dependencies.
+# This is a cross-compiled Android/ARM64 image. Never execute its launchers
+# on the x86_64 Ubuntu build host; inspect ELF metadata instead. Runtime
+# execution must be verified separately on an Android ARM64 device.
 mkdir -p "$GITHUB_WORKSPACE/jdk17-build-evidence"
-find openjdk-17/build/linux-aarch64-server-release/images/jdk -type f \
-  \( -name '*.so' -o -path '*/bin/*' \) -print0 |
+: > "$GITHUB_WORKSPACE/jdk17-build-evidence/elf-inventory.txt"
+for f in "$JDK_IMAGE/bin/java" "$JDK_IMAGE/bin/javac"; do
+  file "$f" | tee -a "$GITHUB_WORKSPACE/jdk17-build-evidence/elf-inventory.txt"
+  readelf -h "$f" | tee -a "$GITHUB_WORKSPACE/jdk17-build-evidence/elf-inventory.txt"
+  readelf -h "$f" | grep -Eq 'Machine:.*AArch64'
+  readelf -lW "$f" | tee -a "$GITHUB_WORKSPACE/jdk17-build-evidence/elf-inventory.txt"
+done
+find "$JDK_IMAGE" -type f -name '*.so' -print0 |
   while IFS= read -r -d '' f; do
     file "$f"
-  done > "$GITHUB_WORKSPACE/jdk17-build-evidence/elf-inventory.txt"
+    readelf -h "$f" | grep -Eq 'Machine:.*AArch64'
+  done >> "$GITHUB_WORKSPACE/jdk17-build-evidence/elf-inventory.txt"
