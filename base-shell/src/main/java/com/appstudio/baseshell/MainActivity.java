@@ -75,9 +75,13 @@ public final class MainActivity extends Activity {
 
     private String readAppLabel() {
         try (InputStream input = getAssets().open("appstudio-project.json")) {
-            byte[] bytes = new byte[input.available()];
-            int count = input.read(bytes);
-            JSONObject config = new JSONObject(new String(bytes, 0, count, StandardCharsets.UTF_8));
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[4096];
+            int count;
+            while ((count = input.read(chunk)) != -1) {
+                buffer.write(chunk, 0, count);
+            }
+            JSONObject config = new JSONObject(new String(buffer.toByteArray(), StandardCharsets.UTF_8));
             return config.optString("appLabel", "AppStudio Base");
         } catch (Exception ignored) {
             return "AppStudio Base";
