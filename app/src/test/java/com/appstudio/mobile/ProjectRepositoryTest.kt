@@ -12,6 +12,29 @@ class ProjectRepositoryTest {
 
 
     @Test
+    fun importedProjectAssetIsCopiedAndIncludedInOfflineBundle() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val payload = "offline-audio-fixture".toByteArray(Charsets.UTF_8)
+        val reference = ProjectAssets.storeFile(
+            context = context,
+            projectId = projectId,
+            displayName = "voice-sample.mp3",
+            mimeType = "audio/mpeg",
+            input = java.io.ByteArrayInputStream(payload)
+        )
+        try {
+            assertTrue(ProjectAssets.isStoredAsset(reference))
+            val exported = ProjectAssets.exportEntries(context, projectId)
+            assertEquals(1, exported.size)
+            assertTrue(exported.single().first.endsWith(".mp3"))
+            assertTrue(exported.single().second.contentEquals(payload))
+        } finally {
+            ProjectAssets.deleteProject(context, projectId)
+        }
+    }
+
+    @Test
     fun projectBlockIdsSurviveLocalSaveAndReload() {
         val context = RuntimeEnvironment.getApplication()
         val projectId = java.util.UUID.randomUUID().toString()
