@@ -58,8 +58,25 @@ class MainActivity:Activity(){
     catch(e:Exception){runOnUiThread{status.text="خطا: ${e.message}"}}}
   }else if(req==11&&result==RESULT_OK){
    val uri=data?.data?:return;val apk=pending?:return
-   try{contentResolver.openOutputStream(uri)?.use{o->apk.inputStream().use{it.copyTo(o)}};status.text="APK ذخیره شد."}
-   catch(e:Exception){status.text="خطا در ذخیره: ${e.message}"}
+   try {
+    val destination = contentResolver.openOutputStream(uri)
+     ?: error("امکان نوشتن در محل انتخاب‌شده وجود ندارد")
+    destination.use { output ->
+     apk.inputStream().use { input ->
+      val buffer = ByteArray(32 * 1024)
+      while (true) {
+       val count = input.read(buffer)
+       if (count < 0) break
+       output.write(buffer, 0, count)
+      }
+      output.flush()
+     }
+    }
+    status.text = "APK ذخیره شد؛ حجم فایل: ${apk.length()} بایت"
+    pending = null
+   } catch(e:Exception) {
+    status.text = "خطا در ذخیره: ${e.message}"
+   }
   }
  }
  private fun showPreview(){if(project==null){status.text="ابتدا فایل را انتخاب کنید.";return};preview.loadUrl("https://appassets.androidplatform.net/project/index.html")}
