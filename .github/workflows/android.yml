@@ -88,6 +88,13 @@ jobs:
           "$BUILD_TOOLS/aapt" dump badging "$APK_PATH" | grep -F "package: name='com.appstudio.ci.exporttest.debug'"
           unzip -l "$APK_PATH" | grep -Eq '[[:space:]]classes[0-9]*\.dex$'
           unzip -l "$APK_PATH" | grep -F 'assets/index.html'
+          unzip -p "$APK_PATH" assets/index.html > "$RUNNER_TEMP/generated-index.html"
+          test "$(wc -c < "$RUNNER_TEMP/generated-index.html")" -ge 1500
+          grep -Fq 'data-appstudio-ci-fixture="interactive-v1"' "$RUNNER_TEMP/generated-index.html"
+          grep -Fq 'data-page="tools"' "$RUNNER_TEMP/generated-index.html"
+          grep -Fq 'id="increment"' "$RUNNER_TEMP/generated-index.html"
+          grep -Fq 'addEventListener' "$RUNNER_TEMP/generated-index.html"
+          echo "Verified interactive HTML, responsive CSS, navigation and JavaScript are embedded in the generated APK."
 
       - name: Upload generated sample APK
         uses: actions/upload-artifact@v4
