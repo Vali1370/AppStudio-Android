@@ -165,10 +165,28 @@ PY
 
 bash ./6_buildjdk.sh
 JDK_IMAGE="openjdk-17/build/linux-aarch64-server-release/images/jdk"
-test -x "$JDK_IMAGE/bin/java"
-test -x "$JDK_IMAGE/bin/javac"
-test -s "$JDK_IMAGE/lib/modules"
-test -s "$JDK_IMAGE/lib/jmods/jdk.compiler.jmod"
+echo "Inspecting expected JDK image: $JDK_IMAGE"
+if [[ ! -d "$JDK_IMAGE" ]]; then
+  echo "::error::JDK image directory was not created at $JDK_IMAGE"
+  find openjdk-17/build -maxdepth 7 -type d -path '*/images/*' -print | sort || true
+  find openjdk-17/build -maxdepth 9 -type f \( -path '*/bin/java' -o -path '*/bin/javac' -o -name modules -o -name jdk.compiler.jmod \) -print | sort || true
+  exit 1
+fi
+ls -la "$JDK_IMAGE"
+for required in bin/java bin/javac lib/modules lib/jmods/jdk.compiler.jmod; do
+  if [[ ! -s "$JDK_IMAGE/$required" ]]; then
+    echo "::error::Missing or empty JDK image entry: $JDK_IMAGE/$required"
+    find "$JDK_IMAGE" -maxdepth 3 -type f -print | sort | head -200 || true
+    exit 1
+  fi
+done
+for launcher in bin/java bin/javac; do
+  if [[ ! -x "$JDK_IMAGE/$launcher" ]]; then
+    echo "::error::JDK launcher is not executable: $JDK_IMAGE/$launcher"
+    ls -l "$JDK_IMAGE/$launcher" || true
+    exit 1
+  fi
+done
 
 # This is a cross-compiled Android/ARM64 image. Never execute its launchers
 # on the x86_64 Ubuntu build host; inspect ELF metadata instead. Runtime
