@@ -96,7 +96,7 @@ class BaseApkAssetInjectorTest {
             sibling.writeBytes(original)
 
             BaseApkAssetInjector.createUnsignedOverlay(
-                base, output, byteArrayOf(1), byteArrayOf(2), emptyMap()
+                base, output, validConfig().toByteArray(), byteArrayOf(2), emptyMap()
             )
 
             assertTrue(output.isFile)
@@ -190,7 +190,7 @@ class BaseApkAssetInjectorTest {
             val output = File(dir, "out.apk")
             val result = runCatching {
                 BaseApkAssetInjector.createUnsignedOverlay(
-                    base, output, byteArrayOf(1), byteArrayOf(2), emptyMap()
+                    base, output, validConfig().toByteArray(), byteArrayOf(2), emptyMap()
                 )
             }
 
