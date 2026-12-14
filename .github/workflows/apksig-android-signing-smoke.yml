@@ -181,8 +181,6 @@ jobs:
             echo "Waiting for Android emulator..."
             timeout 3m adb -s emulator-5554 wait-for-device
             timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-            BOOTED="$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')"
-            test "$BOOTED" = "1"
             echo "Running Android instrumentation signing test..."
             ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace
             echo "Exporting APK from app sandbox..."
