@@ -106,6 +106,20 @@ The asset-overlay staging helper now applies defensive limits while streaming th
 
 Latest hardening commit: `b88b4a56ddee22d339bf70a475e2bd27234ceab6`. Android CI [49260116509](https://github.com/Vali1370/AppStudio-Android/actions/runs/49260116509) was still running at the last status check.
 
+### Native ARM64 AAPT2 execution fallback (2026-12-14)
+
+The x86_64 Android emulator smoke workflow has repeatedly stalled at emulator execution on GitHub-hosted x64 runners despite enabling QEMU TCG. To separate an ARM64 executable/host compatibility question from Android-emulator boot performance, added `.github/workflows/apktool-aapt2-arm64-host-smoke.yml`.
+
+This workflow uses GitHub's public-repository `ubuntu-24.04-arm` hosted runner, extracts the exact ARM64 `libaapt2.so` from the already-pinned Apktool AAR artifact, checks the ELF architecture, and attempts `aapt2 version` directly on native ARM64 Linux. GitHub documents ARM64 standard runners for public repositories; this runner image does not include Android SDK, which is why this is deliberately a host execution smoke test rather than an Android emulator test.
+
+Interpretation:
+- A pass proves the packaged ARM64 AAPT2 executable starts and returns version output on a native ARM64 Linux host.
+- A failure may expose Android/Bionic-vs-Linux runtime assumptions and is useful evidence.
+- Neither outcome proves execution inside Android 14. A successful Android instrumentation test and an actual Poco F4 run are still required.
+- The workflow has `workflow_dispatch` and branch/path push triggers. Commits made through the repository contents API do not automatically provide a new Actions run in the current GitHub connection; manually run this workflow from Actions if no run appears.
+
+Workflow added in commit `328edf4b74da9eb5a0221bb589fe66961821c2ee`. No execution result is claimed yet.
+
 ### Upstream Android support caveat
 
 The official Apktool FAQ explicitly states that running Apktool on Android is not officially supported and identifies incompatibilities around the `aapt` binary and, on older Android versions, `java.nio`; it notes that unofficial packages have relied on cross-compiled binaries ([official FAQ](https://apktool.org/docs/faq/)). Therefore, even a successful AAPT2 process smoke test is only one prerequisite. The complete Apktool Java decode/build path must be exercised separately on API 34/Android 14, including filesystem and framework-resource behavior, before choosing it as the production on-device engine. A green host-side Gradle compile is not sufficient evidence.
