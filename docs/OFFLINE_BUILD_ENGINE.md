@@ -227,3 +227,19 @@ The configured entry point is now loaded through `https://appassets.androidplatf
 ### OpenJDK 17 image validation finding (2026-12-14)
 
 The full OpenJDK 17 build experiment completed the `images` target, and its output contained `bin/java`, `bin/javac`, `lib/modules` and the compiler module archive. The CI job nevertheless failed its post-build check because the checker expected `lib/jmods/jdk.compiler.jmod`. The actual JDK image layout places this file at `jmods/jdk.compiler.jmod` (the `jmods/` directory is at the JDK root). The checker has been corrected to the standard path. This was a validation-path defect, not evidence of a compiler or linker failure; however, no JDK artifact was uploaded by that failed run, and the corrected script still needs a fresh CI run before the image can be called validated. AppStudio's device preflight also now checks for the physical `toolchain/jdk/jmods/jdk.compiler.jmod` archive in addition to the `jdk.compiler` module name in `release` metadata.
+
+
+## First-stage Base APK asset overlay implementation
+
+The app now contains `BaseApkAssetInjector`, a deliberately limited first-stage packager. It creates an **unsigned intermediate APK archive** from the maintained Base Shell and a project asset set:
+
+- Replaces the shell's complete `assets/` tree with a deterministic project overlay.
+- Writes the versioned `assets/appstudio-project.json` and `assets/index.html` entries.
+- Preserves non-asset entries such as `classes.dex` at the uncompressed-content level.
+- Removes stale `META-INF` signature records because changing any ZIP entry invalidates APK signatures.
+- Rejects traversal, absolute paths, backslashes, reserved-file overrides, duplicate entries, empty assets, files above 50 MiB, and project payloads above 200 MiB.
+- Writes to a temporary file and refuses to overwrite either the source Base APK or an existing output.
+
+This is a testable archive-staging primitive, **not an installable APK builder**. Rewriting the ZIP invalidates APK Signature Scheme v2/v3 signing blocks; the output is unsigned and has not been zip-aligned. It must not be installed or distributed. A later stage must run Android-compatible `zipalign -P 16`, sign with `apksigner`, and verify the signature. The class intentionally does not rewrite the binary manifest, package ID, launcher label/icon, version fields, compiled resources, or DEX. Consequently this first stage still produces an archive with the Base Shell's original package identity and is not the final per-project package-ID feature.
+
+Unit tests cover preservation of DEX content, replacement of old assets, insertion of config/HTML/nested assets, removal of stale v1 signature records, and rejection of path traversal and reserved-file replacement. The next acceptance gate is a successful Android CI run for these tests, followed by a device-side experiment that aligns and signs the intermediate archive and confirms Package Manager installation. Only after that should package identity and manifest/resource rewriting be tackled as a separate milestone.
