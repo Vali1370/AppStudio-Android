@@ -41,7 +41,7 @@ A successful library call alone is insufficient; the final signature must be acc
 Source review notes for the pinned signer candidate:
 - The tag commit modifies upstream apksig source for Android compatibility (including a `SupplierCompat` substitution and Java stream API replacements) and disables core-library desugaring. This is evidence of an Android-specific port, but does not prove runtime compatibility with AppStudio's target devices.
 - The Gradle publication metadata declares Apache License 2.0. Preserve the upstream license and notices; audit the full source tree and any bundled/transitive artifacts before redistribution.
-- The project build file uses Android Gradle Plugin `7.4.2` and `compileSdk 32`; the source is old enough that reproducible rebuilding against the current AppStudio toolchain must be tested rather than assumed.
+- The pinned source's root `build.gradle` actually declares Android Gradle Plugin `7.4.0-beta02`, `compileSdkVersion 32`, `minSdkVersion 21`, and Java 8 source/target compatibility. This differs from the previously recorded `7.4.2`; the earlier version note was incorrect and is corrected here. The project is old enough that reproducible rebuilding against the current AppStudio toolchain must be tested rather than assumed. Its declared test-only dependencies include JUnit 4.13.2, Bouncy Castle `bcprov-jdk15on:1.70`, and Conscrypt `2.5.2`; these are not runtime dependencies in this build file, but the complete source dependency graph still needs auditing before vendoring.
 - The candidate source commit is unsigned according to GitHub's commit verification metadata. Pin by SHA and independently verify the fetched source/archive hashes.
 
 ## Required proof before integration
