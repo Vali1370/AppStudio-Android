@@ -163,6 +163,20 @@ Together with native ARM64 host runs [49263655737](https://github.com/Vali1370/A
 
 Scope limits: this is not yet a physical-device ARM64 execution test, nor does it validate Apktool's Java decode/build workflow, resource-framework compatibility, zip alignment, project-specific manifest/package rewriting, signing, or final APK installation.
 
+### On-device APK signing spike added (not yet validated)
+
+Added `.github/workflows/apksig-android-signing-smoke.yml` as an isolated, temporary test path. It injects Google Maven `com.android.tools.build:apksig:8.7.3` into a temporary CI checkout only; no production dependency or signing key is committed.
+
+The workflow is designed to:
+1. Build the Base Shell fixture.
+2. Produce an aligned, unsigned test APK and confirm host `apksigner verify` rejects it.
+3. Generate an ephemeral PKCS#12 test key inside the runner.
+4. Run instrumentation on Android 14, signing the APK inside the Android app process using `ApkSigner`.
+5. Verify the result in-process using `ApkVerifier`.
+6. Pull the signed APK from the emulator, verify it with Android SDK `apksigner`, check alignment with `zipalign -c`, uninstall the debug-signed fixture, and install the newly signed APK.
+
+The test key/password are disposable CI-only data. This workflow is a test harness, not a production keystore design. It has not yet produced a result. Even a pass would only validate the signing/alignment/install sub-path for the Base Shell package; it would not complete package ID, Manifest, resource, or DEX transformation for user projects.
+
 ### Upstream Android support caveat
 
 The official Apktool FAQ explicitly states that running Apktool on Android is not officially supported and identifies incompatibilities around the `aapt` binary and, on older Android versions, `java.nio`; it notes that unofficial packages have relied on cross-compiled binaries ([official FAQ](https://apktool.org/docs/faq/)). Therefore, even a successful AAPT2 process smoke test is only one prerequisite. The complete Apktool Java decode/build path must be exercised separately on API 34/Android 14, including filesystem and framework-resource behavior, before choosing it as the production on-device engine. A green host-side Gradle compile is not sufficient evidence.
