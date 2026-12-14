@@ -14,6 +14,10 @@ class MainActivity:Activity(){
    settings.mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
    webViewClient=object:WebViewClient(){
     override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest)=loader.shouldInterceptRequest(request.url)
+    override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest):Boolean {
+     val uri=request.url
+     return uri.scheme != "https" || uri.host != "appassets.androidplatform.net"
+    }
    }
    webChromeClient=WebChromeClient()
    loadUrl("https://appassets.androidplatform.net/assets/index.html")
