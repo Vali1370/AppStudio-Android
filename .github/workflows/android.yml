@@ -48,7 +48,7 @@ jobs:
           test -s app/src/main/assets/gradle-wrapper/gradlew
           test -s app/src/main/assets/gradle-wrapper/gradlew.bat
           test -s app/src/main/assets/gradle-wrapper/gradle-wrapper.jar
-          grep -Fqx 'distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-bin.zip' app/src/main/assets/gradle-wrapper/gradle-wrapper.properties
+          grep -Fqx 'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-bin.zip' app/src/main/assets/gradle-wrapper/gradle-wrapper.properties
           grep -Fq 'gradle-wrapper/gradle-wrapper.jar' app/src/main/java/com/appstudio/mobile/ProjectPackageExporter.kt
 
       - name: Build AppStudio debug APK
@@ -68,74 +68,7 @@ jobs:
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.appstudio.baseshell'"
           unzip -l "$APK" | grep -F 'assets/appstudio-project.json'
           unzip -l "$APK" | grep -F 'assets/index.html'
-          unzip -l "$APK" | grep -Eq '[[:space:]]classes[0-9]*\.dex        shell: bash
-        run: |
-          set -euo pipefail
-          PROBE="app/build/generated/nativeProbe/jniLibs/arm64-v8a/libappstudio_probe.so"
-          test -x "$PROBE"
-          readelf -h "$PROBE" | grep -Eq 'Type:.*DYN'
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F 'lib/arm64-v8a/libappstudio_probe.so'
-
-      - name: Run unit tests and generate sample Android project ZIP
-        run: gradle testDebugUnitTest --stacktrace
-
-      - name: Upload unit test diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-unit-test-reports
-          path: |
-            app/build/reports/tests/testDebugUnitTest/**
-            app/build/test-results/testDebugUnitTest/**
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Build generated sample Android project APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p generated-project
-          unzip app/build/outputs/generated-project.zip -d generated-project
-          chmod +x generated-project/gradlew
-          cd generated-project
-          ./gradlew assembleDebug --no-daemon
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          test -s "$APK_PATH"
-          test -x "$BUILD_TOOLS/apksigner"
-          test -x "$BUILD_TOOLS/aapt"
-          echo "Generated sample APK:"
-          ls -lh "$APK_PATH"
-          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_PATH"
-          "$BUILD_TOOLS/aapt" dump badging "$APK_PATH" | grep -F "package: name='com.appstudio.ci.exporttest.debug'"
-          unzip -l "$APK_PATH" | grep -Eq '[[:space:]]classes[0-9]*\.dex$'
-          unzip -l "$APK_PATH" | grep -F 'assets/index.html'
-          unzip -p "$APK_PATH" assets/index.html > "$RUNNER_TEMP/generated-index.html"
-          test "$(wc -c < "$RUNNER_TEMP/generated-index.html")" -ge 1500
-          grep -Fq 'data-appstudio-ci-fixture="interactive-v1"' "$RUNNER_TEMP/generated-index.html"
-          grep -Fq 'data-page="tools"' "$RUNNER_TEMP/generated-index.html"
-          grep -Fq 'id="increment"' "$RUNNER_TEMP/generated-index.html"
-          grep -Fq 'addEventListener' "$RUNNER_TEMP/generated-index.html"
-          echo "Verified interactive HTML, responsive CSS, navigation and JavaScript are embedded in the generated APK."
-
-      - name: Upload reusable Base APK shell
-        uses: actions/upload-artifact@v4
-        with:
-          name: appstudio-base-shell-debug-apk
-          path: base-shell/build/outputs/apk/debug/*.apk
-
-      - name: Upload generated sample APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-project-debug-apk
-          path: generated-project/app/build/outputs/apk/debug/*.apk
-
-      - name: Upload AppStudio debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: appstudio-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-
+          unzip -l "$APK" | grep -Eq '[[:space:]]classes[0-9]*\\.dex$'
           echo "Reusable Base APK shell verified: $APK"
 
       - name: Verify packaged native probe
@@ -179,7 +112,7 @@ jobs:
           ls -lh "$APK_PATH"
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK_PATH"
           "$BUILD_TOOLS/aapt" dump badging "$APK_PATH" | grep -F "package: name='com.appstudio.ci.exporttest.debug'"
-          unzip -l "$APK_PATH" | grep -Eq '[[:space:]]classes[0-9]*\.dex$'
+          unzip -l "$APK_PATH" | grep -Eq '[[:space:]]classes[0-9]*\\.dex$'
           unzip -l "$APK_PATH" | grep -F 'assets/index.html'
           unzip -p "$APK_PATH" assets/index.html > "$RUNNER_TEMP/generated-index.html"
           test "$(wc -c < "$RUNNER_TEMP/generated-index.html")" -ge 1500
@@ -188,6 +121,12 @@ jobs:
           grep -Fq 'id="increment"' "$RUNNER_TEMP/generated-index.html"
           grep -Fq 'addEventListener' "$RUNNER_TEMP/generated-index.html"
           echo "Verified interactive HTML, responsive CSS, navigation and JavaScript are embedded in the generated APK."
+
+      - name: Upload reusable Base APK shell
+        uses: actions/upload-artifact@v4
+        with:
+          name: appstudio-base-shell-debug-apk
+          path: base-shell/build/outputs/apk/debug/*.apk
 
       - name: Upload generated sample APK
         uses: actions/upload-artifact@v4
