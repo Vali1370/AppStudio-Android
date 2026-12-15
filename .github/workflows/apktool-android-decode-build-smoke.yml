@@ -129,6 +129,7 @@ jobs:
           package com.appstudio.mobile;
 
           import android.content.Context;
+          import android.util.Log;
           import androidx.test.ext.junit.runners.AndroidJUnit4;
           import androidx.test.platform.app.InstrumentationRegistry;
           import brut.androlib.ApkBuilder;
@@ -156,6 +157,7 @@ jobs:
 
               @Test
               public void decodesAndRebuildsBaseShellInsideAndroidProcess() throws Exception {
+                  Log.i("AppStudioApktoolSmoke", "PHASE 0: test entered");
                   Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
                   File work = new File(target.getCacheDir(), "apktool-runtime-smoke");
                   assertTrue(work.mkdirs() || work.isDirectory());
@@ -163,25 +165,37 @@ jobs:
                   File decoded = new File(work, "decoded");
                   File rebuilt = new File(target.getFilesDir(), "apktool-rebuilt.apk");
                   copyFixture(target, input);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 1: fixture copied; bytes=" + input.length());
 
+                  Log.i("AppStudioApktoolSmoke", "PHASE 2: configuring ApktoolAndroid");
                   Config config = ApktoolAndroid.configure(target);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 3: ApktoolAndroid configured");
                   config.setForced(true);
                   config.setJobs(2);
-                  assertTrue("AAPT2 must be installed in nativeLibraryDir",
-                      new File(target.getApplicationInfo().nativeLibraryDir, "libaapt2.so").canExecute());
+                  File aapt2 = new File(target.getApplicationInfo().nativeLibraryDir, "libaapt2.so");
+                  assertTrue("AAPT2 must be installed in nativeLibraryDir: " + aapt2,
+                      aapt2.canExecute());
+                  Log.i("AppStudioApktoolSmoke", "PHASE 4: AAPT2 executable=" + aapt2
+                      + " size=" + aapt2.length());
 
+                  Log.i("AppStudioApktoolSmoke", "PHASE 5: decoder starting");
                   new ApkDecoder(input, config).decode(decoded);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 6: decoder completed");
                   assertTrue("Decoded manifest must exist",
                       new File(decoded, "AndroidManifest.xml").isFile());
+                  Log.i("AppStudioApktoolSmoke", "PHASE 7: decoded manifest exists");
+                  Log.i("AppStudioApktoolSmoke", "PHASE 8: builder starting");
                   new ApkBuilder(decoded, config).build(rebuilt);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 9: builder completed");
                   assertTrue("Rebuilt APK must be non-empty",
                       rebuilt.isFile() && rebuilt.length() > 0);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 10: rebuilt APK bytes=" + rebuilt.length());
               }
           }
           JAVA
 
       - name: Decode and rebuild APK in Android 14 emulator process
-        timeout-minutes: 50
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -198,7 +212,17 @@ jobs:
             timeout 3m adb -s emulator-5554 wait-for-device
             timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
             test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
-            ANDROID_SERIAL=emulator-5554 timeout 45m gradle connectedDebugAndroidTest --stacktrace
+            set +e
+            ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace --info
+            TEST_STATUS=$?
+            adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-logcat.txt" || true
+            echo "----- Apktool instrumentation log markers -----"
+            grep -E "AppStudioApktoolSmoke|ApktoolAndroidRuntimeSmokeTest|AndroidRuntime|FATAL EXCEPTION" "$RUNNER_TEMP/apktool-logcat.txt" | tail -n 250 || true
+            if [ "$TEST_STATUS" -ne 0 ]; then
+              echo "Android Apktool instrumentation failed or timed out (exit $TEST_STATUS)."
+              exit "$TEST_STATUS"
+            fi
+            set -e
             adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/apktool-rebuilt.apk > "$RUNNER_TEMP/apktool-rebuilt.apk"
             test -s "$RUNNER_TEMP/apktool-rebuilt.apk"
             "$APPSTUDIO_ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/apktool-rebuilt.apk" | grep -F "package: name='com.appstudio.baseshell'"
