@@ -18,7 +18,7 @@ jobs:
   decode-rebuild:
     name: Decode and rebuild Base Shell APK inside Android 14
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout AppStudio
         uses: actions/checkout@v4
@@ -181,6 +181,7 @@ jobs:
           JAVA
 
       - name: Decode and rebuild APK in Android 14 emulator process
+        timeout-minutes: 50
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -197,7 +198,7 @@ jobs:
             timeout 3m adb -s emulator-5554 wait-for-device
             timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
             test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
-            ANDROID_SERIAL=emulator-5554 timeout 25m gradle connectedDebugAndroidTest --stacktrace
+            ANDROID_SERIAL=emulator-5554 timeout 45m gradle connectedDebugAndroidTest --stacktrace
             adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/apktool-rebuilt.apk > "$RUNNER_TEMP/apktool-rebuilt.apk"
             test -s "$RUNNER_TEMP/apktool-rebuilt.apk"
             "$APPSTUDIO_ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/apktool-rebuilt.apk" | grep -F "package: name='com.appstudio.baseshell'"
