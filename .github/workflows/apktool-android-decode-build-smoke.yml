@@ -210,6 +210,8 @@ jobs:
                   manifestText = replaceOnce(manifestText,
                       "android:label=\"AppStudio Base\"",
                       "android:label=\"Offline Demo\"");
+                  assertTrue("Base Shell Activity class must remain in its original DEX namespace",
+                      manifestText.contains("android:name=\"com.appstudio.baseshell.MainActivity\""));
                   Files.writeString(decodedManifest.toPath(), manifestText, StandardCharsets.UTF_8);
                   Log.i("AppStudioApktoolSmoke", "PHASE 7B: manifest identity changed to "
                       + "com.example.offlineapp / Offline Demo / 2.5.0");
@@ -269,6 +271,7 @@ jobs:
             echo "$BADGING"
             echo "$BADGING" | grep -F "package: name='com.example.offlineapp' versionCode='7' versionName='2.5.0'"
             echo "$BADGING" | grep -F "application-label:'Offline Demo'"
+            echo "$BADGING" | grep -F "launchable-activity: name='com.appstudio.baseshell.MainActivity'"
 
       - name: Upload Android Apktool decode/rebuild evidence
         if: always()
