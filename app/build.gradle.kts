@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.Exec
 
 plugins {
@@ -52,6 +53,11 @@ tasks.configureEach {
     if (name == "mergeDebugJniLibFolders" || name == "mergeDebugNativeLibs") {
         dependsOn(buildNativeProbe)
     }
+}
+// Robolectric fetches instrumented Android SDK jars outside Gradle dependency resolution.
+// Use Maven Central's canonical endpoint; repo1.maven.org returned HTTP 429 on GitHub runners.
+tasks.withType<Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
 android {
     namespace = "com.appstudio.mobile"
