@@ -61,9 +61,24 @@ jobs:
           "$APPSTUDIO_BUILD_TOOLS_DIR/zipalign" -f 4 \
             base-shell/build/outputs/apk/debug/base-shell-debug.apk \
             app/src/androidTest/assets/unsigned-input.apk
-          zip -q -d \
-            app/src/androidTest/assets/unsigned-input.apk \
-            'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/*.SF' 'META-INF/*.MF' || true
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          source = Path("app/src/androidTest/assets/unsigned-input.apk")
+          rewritten = source.with_suffix(".unsigned.apk")
+          with ZipFile(source, "r") as src, ZipFile(rewritten, "w", ZIP_DEFLATED) as dst:
+              for item in src.infolist():
+                  upper = item.filename.upper()
+                  if upper.startswith("META-INF/") and upper.endswith((".RSA", ".DSA", ".EC", ".SF", ".MF")):
+                      continue
+                  dst.writestr(item, src.read(item.filename))
+          rewritten.replace(source)
+          with ZipFile(source, "r") as check:
+              bad = check.testzip()
+              assert bad is None, f"Corrupt unsigned fixture entry: {bad}"
+          PY
+          test -s app/src/androidTest/assets/unsigned-input.apk
+          unzip -t app/src/androidTest/assets/unsigned-input.apk
           if "$APPSTUDIO_BUILD_TOOLS_DIR/apksigner" verify \
               app/src/androidTest/assets/unsigned-input.apk >/dev/null 2>&1; then
             echo "Test fixture must be unsigned before Android-side signing"
@@ -173,9 +188,22 @@ jobs:
           timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
           echo "Running Android instrumentation signing test..."
           ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace
+          echo "Waiting for emulator transport to become fully online..."
+          for attempt in $(seq 1 120); do
+            state="$(adb -s emulator-5554 get-state 2>/dev/null || true)"
+            if [ "$state" = "device" ]; then break; fi
+            if [ "$attempt" -eq 120 ]; then
+              adb devices -l || true
+              adb -s emulator-5554 shell getprop sys.boot_completed || true
+              exit 1
+            fi
+            sleep 2
+          done
           echo "Exporting APK from app sandbox..."
           adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          file "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          unzip -t "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           echo "Verifying APK signature on host..."
           /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           echo "Checking APK alignment..."
