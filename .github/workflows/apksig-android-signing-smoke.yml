@@ -58,7 +58,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/src/androidTest/assets app/src/androidTest/java/com/appstudio/mobile
-          BUILD_TOOLS="35.0.0"
           "$APPSTUDIO_BUILD_TOOLS_DIR/zipalign" -f 4 \
             base-shell/build/outputs/apk/debug/base-shell-debug.apk \
             app/src/androidTest/assets/unsigned-input.apk
