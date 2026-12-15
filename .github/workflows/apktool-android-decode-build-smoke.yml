@@ -226,6 +226,77 @@ jobs:
           }
           JAVA
 
+      - name: Prepare emulator smoke script
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/run-apktool-smoke.sh" <<'BASH'
+          set -euo pipefail
+          timeout 3m adb -s emulator-5554 wait-for-device
+          timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
+
+          # Wait for Binder services in one persistent Bash process.
+          system_services_ready=0
+          for attempt in $(seq 1 180); do
+            if adb -s emulator-5554 shell 'service check package' 2>&1 | grep -q 'found' \
+              && adb -s emulator-5554 shell 'service check activity' 2>&1 | grep -q 'found' \
+              && adb -s emulator-5554 shell 'cmd package list packages >/dev/null 2>&1' \
+              && adb -s emulator-5554 shell 'cmd activity get-current-user >/dev/null 2>&1'; then
+              system_services_ready=1
+              break
+            fi
+            if [ "$((attempt % 15))" -eq 0 ]; then
+              echo "Waiting for Android system services ($attempt/180)..."
+              adb -s emulator-5554 shell getprop sys.boot_completed || true
+            fi
+            sleep 2
+          done
+          if [ "$system_services_ready" -ne 1 ]; then
+            echo "Android system services did not become ready; collecting diagnostics."
+            adb -s emulator-5554 shell getprop | grep -E 'boot|init|zygote' || true
+            adb -s emulator-5554 shell service list || true
+            adb -s emulator-5554 logcat -d -t 1500 || true
+            exit 1
+          fi
+
+          set +e
+          ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace --info
+          test_status=$?
+          adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-logcat.txt" || true
+          echo "----- Apktool instrumentation log markers -----"
+          grep -E "AppStudioApktoolSmoke|ApktoolAndroidRuntimeSmokeTest|AndroidRuntime|FATAL EXCEPTION" "$RUNNER_TEMP/apktool-logcat.txt" | tail -n 250 || true
+          if [ "$test_status" -ne 0 ]; then
+            echo "Android Apktool instrumentation failed or timed out (exit $test_status)."
+            exit "$test_status"
+          fi
+          set -e
+
+          adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/apktool-rebuilt.apk > "$RUNNER_TEMP/apktool-rebuilt.apk"
+          test -s "$RUNNER_TEMP/apktool-rebuilt.apk"
+          BADGING="$(/usr/local/lib/android/sdk/build-tools/35.0.0/aapt dump badging "$RUNNER_TEMP/apktool-rebuilt.apk")"
+          echo "$BADGING"
+          echo "$BADGING" | grep -F "package: name='com.example.offlineapp' versionCode='7' versionName='2.5.0'"
+          echo "$BADGING" | grep -F "application-label:'Offline Demo'"
+          echo "$BADGING" | grep -F "launchable-activity: name='com.appstudio.baseshell.MainActivity'"
+
+          /usr/local/lib/android/sdk/build-tools/35.0.0/zipalign -f 4 "$RUNNER_TEMP/apktool-rebuilt.apk" "$RUNNER_TEMP/apktool-aligned.apk"
+          keytool -genkeypair -noprompt -storetype PKCS12 \
+            -keystore "$RUNNER_TEMP/apktool-smoke.p12" \
+            -storepass appstudio-smoke-only -keypass appstudio-smoke-only \
+            -alias appstudio-smoke -dname "CN=AppStudio Apktool Smoke,O=AppStudio,C=US" \
+            -keyalg RSA -keysize 2048 -validity 3650
+          /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner sign \
+            --ks "$RUNNER_TEMP/apktool-smoke.p12" \
+            --ks-pass pass:appstudio-smoke-only --key-pass pass:appstudio-smoke-only \
+            --out "$RUNNER_TEMP/apktool-signed.apk" "$RUNNER_TEMP/apktool-aligned.apk"
+          /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner verify --verbose "$RUNNER_TEMP/apktool-signed.apk"
+          adb -s emulator-5554 install "$RUNNER_TEMP/apktool-signed.apk"
+          adb -s emulator-5554 shell pm path com.example.offlineapp
+          adb -s emulator-5554 shell am start -W -n com.example.offlineapp/com.appstudio.baseshell.MainActivity
+          BASH
+          chmod +x "$RUNNER_TEMP/run-apktool-smoke.sh"
+
       - name: Decode and rebuild APK in Android 14 emulator process
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
@@ -239,77 +310,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -accel off -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -eu
-            timeout 3m adb -s emulator-5554 wait-for-device
-            timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-            test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
-            # sys.boot_completed can precede PackageManager/ActivityManager startup on TCG.
-            # Wait for the Binder services themselves, then exercise their shell commands.
-            SYSTEM_SERVICES_READY=0
-            for attempt in $(seq 1 180); do
-              if adb -s emulator-5554 shell 'service check package' 2>&1 | grep -q 'found' \
-                && adb -s emulator-5554 shell 'service check activity' 2>&1 | grep -q 'found' \
-                && adb -s emulator-5554 shell 'cmd package list packages >/dev/null 2>&1' \
-                && adb -s emulator-5554 shell 'cmd activity get-current-user >/dev/null 2>&1'; then
-                SYSTEM_SERVICES_READY=1
-                break
-              fi
-              if [ "$((attempt % 15))" -eq 0 ]; then
-                echo "Waiting for Android system services ($attempt/180)..."
-                adb -s emulator-5554 shell getprop sys.boot_completed || true
-              fi
-              sleep 2
-            done
-            if [ "$SYSTEM_SERVICES_READY" -ne 1 ]; then
-              echo "Android system services did not become ready; collecting diagnostics."
-              adb -s emulator-5554 shell getprop | grep -E 'boot|init|zygote' || true
-              adb -s emulator-5554 shell service list || true
-              adb -s emulator-5554 logcat -d -t 1500 || true
-              exit 1
-            fi
-            set +e
-            ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace --info
-            TEST_STATUS=$?
-            adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-logcat.txt" || true
-            echo "----- Apktool instrumentation log markers -----"
-            grep -E "AppStudioApktoolSmoke|ApktoolAndroidRuntimeSmokeTest|AndroidRuntime|FATAL EXCEPTION" "$RUNNER_TEMP/apktool-logcat.txt" | tail -n 250 || true
-            if [ "$TEST_STATUS" -ne 0 ]; then
-              echo "Android Apktool instrumentation failed or timed out (exit $TEST_STATUS)."
-              exit "$TEST_STATUS"
-            fi
-            set -e
-            adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/apktool-rebuilt.apk > "$RUNNER_TEMP/apktool-rebuilt.apk"
-            test -s "$RUNNER_TEMP/apktool-rebuilt.apk"
-            BADGING="$("$APPSTUDIO_ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/apktool-rebuilt.apk")"
-            echo "$BADGING"
-            echo "$BADGING" | grep -F "package: name='com.example.offlineapp' versionCode='7' versionName='2.5.0'"
-            echo "$BADGING" | grep -F "application-label:'Offline Demo'"
-            echo "$BADGING" | grep -F "launchable-activity: name='com.appstudio.baseshell.MainActivity'"
-
-            # Complete the install path: align, sign, verify, install and launch the
-            # package whose applicationId differs from the Base Shell DEX namespace.
-            BUILD_TOOLS_DIR="$APPSTUDIO_ANDROID_SDK_ROOT/build-tools/35.0.0"
-            "$BUILD_TOOLS_DIR/zipalign" -f 4 "$RUNNER_TEMP/apktool-rebuilt.apk" "$RUNNER_TEMP/apktool-aligned.apk"
-            keytool -genkeypair -noprompt \
-              -storetype PKCS12 \
-              -keystore "$RUNNER_TEMP/apktool-smoke.p12" \
-              -storepass appstudio-smoke-only \
-              -keypass appstudio-smoke-only \
-              -alias appstudio-smoke \
-              -dname "CN=AppStudio Apktool Smoke,O=AppStudio,C=US" \
-              -keyalg RSA -keysize 2048 -validity 3650
-            "$BUILD_TOOLS_DIR/apksigner" sign \
-              --ks "$RUNNER_TEMP/apktool-smoke.p12" \
-              --ks-pass pass:appstudio-smoke-only \
-              --key-pass pass:appstudio-smoke-only \
-              --out "$RUNNER_TEMP/apktool-signed.apk" \
-              "$RUNNER_TEMP/apktool-aligned.apk"
-            "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$RUNNER_TEMP/apktool-signed.apk"
-            adb -s emulator-5554 install "$RUNNER_TEMP/apktool-signed.apk"
-            adb -s emulator-5554 shell pm path com.example.offlineapp
-            adb -s emulator-5554 shell am start -W -n \
-              com.example.offlineapp/com.appstudio.baseshell.MainActivity
+          script: bash "$RUNNER_TEMP/run-apktool-smoke.sh"
 
       - name: Upload Android Apktool decode/rebuild evidence
         if: always()
