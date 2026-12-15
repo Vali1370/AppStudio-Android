@@ -47,6 +47,7 @@ jobs:
           set -o pipefail
           test -x "$SDK_ROOT/build-tools/35.0.0/apksigner"
           test -x "$SDK_ROOT/build-tools/35.0.0/zipalign"
+          echo "APPSTUDIO_BUILD_TOOLS_DIR=$SDK_ROOT/build-tools/35.0.0" >> "$GITHUB_ENV"
           "$SDK_ROOT/build-tools/35.0.0/apksigner" version
 
       - name: Build Base Shell fixture
@@ -58,13 +59,13 @@ jobs:
           set -euo pipefail
           mkdir -p app/src/androidTest/assets app/src/androidTest/java/com/appstudio/mobile
           BUILD_TOOLS="35.0.0"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -f 4 \
+          "$APPSTUDIO_BUILD_TOOLS_DIR/zipalign" -f 4 \
             base-shell/build/outputs/apk/debug/base-shell-debug.apk \
             app/src/androidTest/assets/unsigned-input.apk
           zip -q -d \
             app/src/androidTest/assets/unsigned-input.apk \
             'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/*.SF' 'META-INF/*.MF' || true
-          if "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify \
+          if "$APPSTUDIO_BUILD_TOOLS_DIR/apksigner" verify \
               app/src/androidTest/assets/unsigned-input.apk >/dev/null 2>&1; then
             echo "Test fixture must be unsigned before Android-side signing"
             exit 1
@@ -186,8 +187,8 @@ jobs:
             echo "Exporting APK from app sandbox..."
             adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-            ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+            APKSIGNER="$APPSTUDIO_BUILD_TOOLS_DIR/apksigner"
+            ZIPALIGN="$APPSTUDIO_BUILD_TOOLS_DIR/zipalign"
             test -x "$APKSIGNER"
             test -x "$ZIPALIGN"
             echo "Verifying APK signature on host..."
