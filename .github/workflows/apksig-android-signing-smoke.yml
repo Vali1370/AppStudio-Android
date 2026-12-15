@@ -188,16 +188,14 @@ jobs:
             test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             # Resolve tools again in the same shell that performs verification.
             # The emulator action may alter PATH, so do not rely on it.
-            SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-            test -n "$SDK_ROOT"
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
-            test -x "$SDKMANAGER"
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "build-tools;35.0.0" >/dev/null
-            APKSIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
-            ZIPALIGN="$SDK_ROOT/build-tools/35.0.0/zipalign"
+            # android-emulator-runner may clear ANDROID_HOME/ANDROID_SDK_ROOT.
+            # The pre-emulator setup step exports this stable, explicit path.
+            BUILD_TOOLS_DIR="${APPSTUDIO_BUILD_TOOLS_DIR:?APPSTUDIO_BUILD_TOOLS_DIR is not set}"
+            APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+            ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
             if [ ! -x "$APKSIGNER" ] || [ ! -x "$ZIPALIGN" ]; then
-              echo "Android build tools not executable after install."
-              ls -la "$SDK_ROOT/build-tools/35.0.0" || true
+              echo "Expected Android build tools are missing or not executable:"
+              ls -la "$BUILD_TOOLS_DIR" || true
               exit 1
             fi
             echo "Verifying APK signature on host..."
