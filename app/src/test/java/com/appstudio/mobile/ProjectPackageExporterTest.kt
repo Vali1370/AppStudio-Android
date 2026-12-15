@@ -1,7 +1,9 @@
 package com.appstudio.mobile
 
-import android.graphics.Bitmap
 import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.util.zip.CRC32
+import java.util.zip.DeflaterOutputStream
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +13,61 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class ProjectPackageExporterTest {
+
+    /** Build a deterministic, standards-compliant RGBA PNG without Robolectric Bitmap encoding. */
+    private fun createTestPng(width: Int, height: Int): ByteArray {
+        fun chunk(type: String, data: ByteArray): ByteArray {
+            val typeBytes = type.toByteArray(Charsets.US_ASCII)
+            val crc = CRC32().apply {
+                update(typeBytes)
+                update(data)
+            }.value.toInt()
+            return ByteArrayOutputStream().use { buffer ->
+                DataOutputStream(buffer).use { output ->
+                    output.writeInt(data.size)
+                    output.write(typeBytes)
+                    output.write(data)
+                    output.writeInt(crc)
+                }
+                buffer.toByteArray()
+            }
+        }
+
+        val header = ByteArrayOutputStream().use { buffer ->
+            DataOutputStream(buffer).use { output ->
+                output.writeInt(width)
+                output.writeInt(height)
+                output.writeByte(8) // bit depth
+                output.writeByte(6) // RGBA
+                output.writeByte(0) // compression
+                output.writeByte(0) // filter
+                output.writeByte(0) // no interlace
+            }
+            buffer.toByteArray()
+        }
+        val rawPixels = ByteArrayOutputStream().use { pixels ->
+            repeat(height) {
+                pixels.write(0) // PNG filter: None
+                repeat(width) {
+                    pixels.write(byteArrayOf(0x31, 0x72, 0xC8.toByte(), 0xFF.toByte()))
+                }
+            }
+            pixels.toByteArray()
+        }
+        val compressed = ByteArrayOutputStream().use { buffer ->
+            DeflaterOutputStream(buffer).use { it.write(rawPixels) }
+            buffer.toByteArray()
+        }
+        return ByteArrayOutputStream().use { buffer ->
+            DataOutputStream(buffer).use { output ->
+                output.write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+                output.write(chunk("IHDR", header))
+                output.write(chunk("IDAT", compressed))
+                output.write(chunk("IEND", byteArrayOf()))
+            }
+            buffer.toByteArray()
+        }
+    }
 
     @Test
     fun packageIdValidationAcceptsAndroidStyleIdentifiersAndRejectsInvalidSegments() {
@@ -120,11 +177,7 @@ class ProjectPackageExporterTest {
             html = "<html><body>Icon</body></html>",
             blocks = emptyList()
         )
-        val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        val iconBuffer = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, iconBuffer)
-        bitmap.recycle()
-        val iconBytes = iconBuffer.toByteArray()
+        val iconBytes = createTestPng(128, 128)
         val archive = ProjectPackageExporter.createZip(
             context = context,
             project = project,
