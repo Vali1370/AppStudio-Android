@@ -244,10 +244,30 @@ jobs:
             timeout 3m adb -s emulator-5554 wait-for-device
             timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
             test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
-            # sys.boot_completed may be set before PackageManager and ActivityManager accept shell commands.
+            # sys.boot_completed can precede PackageManager/ActivityManager startup on TCG.
+            # Wait for the Binder services themselves, then exercise their shell commands.
             SYSTEM_SERVICES_READY=0
-            for attempt in $(seq 1 90); do if adb -s emulator-5554 shell 'pm list packages >/dev/null 2>&1 && am get-current-user >/dev/null 2>&1'; then SYSTEM_SERVICES_READY=1; break; fi; sleep 2; done
-            test "$SYSTEM_SERVICES_READY" = "1"
+            for attempt in $(seq 1 180); do
+              if adb -s emulator-5554 shell 'service check package' 2>&1 | grep -q 'found' \
+                && adb -s emulator-5554 shell 'service check activity' 2>&1 | grep -q 'found' \
+                && adb -s emulator-5554 shell 'cmd package list packages >/dev/null 2>&1' \
+                && adb -s emulator-5554 shell 'cmd activity get-current-user >/dev/null 2>&1'; then
+                SYSTEM_SERVICES_READY=1
+                break
+              fi
+              if [ "$((attempt % 15))" -eq 0 ]; then
+                echo "Waiting for Android system services ($attempt/180)..."
+                adb -s emulator-5554 shell getprop sys.boot_completed || true
+              fi
+              sleep 2
+            done
+            if [ "$SYSTEM_SERVICES_READY" -ne 1 ]; then
+              echo "Android system services did not become ready; collecting diagnostics."
+              adb -s emulator-5554 shell getprop | grep -E 'boot|init|zygote' || true
+              adb -s emulator-5554 shell service list || true
+              adb -s emulator-5554 logcat -d -t 1500 || true
+              exit 1
+            fi
             set +e
             ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace --info
             TEST_STATUS=$?
