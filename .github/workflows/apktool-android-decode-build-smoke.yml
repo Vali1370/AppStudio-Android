@@ -198,6 +198,11 @@ jobs:
                   Log.i("AppStudioApktoolSmoke", "PHASE 3: ApktoolAndroid configured");
                   config.setForced(true);
                   config.setJobs(2);
+                  // The Base Shell DEX is not being modified. Keep bytecode intact
+                  // instead of spending emulator time disassembling/reassembling Smali.
+                  config.setDecodeSources(Config.DecodeSources.NONE);
+                  config.setVerbose(true);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 3B: DEX decode disabled; raw DEX will be preserved");
                   File aapt2 = new File(target.getApplicationInfo().nativeLibraryDir, "libaapt2.so");
                   assertTrue("AAPT2 must be installed in nativeLibraryDir: " + aapt2,
                       aapt2.canExecute());
@@ -281,7 +286,7 @@ jobs:
           test_status=$?
           adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-logcat.txt" || true
           echo "----- Apktool instrumentation log markers -----"
-          grep -E "AppStudioApktoolSmoke|ApktoolAndroidRuntimeSmokeTest|AndroidRuntime|FATAL EXCEPTION" "$RUNNER_TEMP/apktool-logcat.txt" | tail -n 250 || true
+          grep -Ei "AppStudioApktoolSmoke|ApktoolAndroidRuntimeSmokeTest|AndroidRuntime|FATAL EXCEPTION|brut|aapt2" "$RUNNER_TEMP/apktool-logcat.txt" | tail -n 250 || true
           if [ "$test_status" -ne 0 ]; then
             echo "Android Apktool instrumentation failed or timed out (exit $test_status)."
             exit "$test_status"
