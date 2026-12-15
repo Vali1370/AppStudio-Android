@@ -193,11 +193,7 @@ jobs:
             BUILD_TOOLS_DIR="${APPSTUDIO_BUILD_TOOLS_DIR:?APPSTUDIO_BUILD_TOOLS_DIR is not set}"
             APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
             ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
-            if [ ! -x "$APKSIGNER" ] || [ ! -x "$ZIPALIGN" ]; then
-              echo "Expected Android build tools are missing or not executable:"
-              ls -la "$BUILD_TOOLS_DIR" || true
-              exit 1
-            fi
+            test -x "$APKSIGNER" && test -x "$ZIPALIGN" || { echo "Expected Android build tools are missing or not executable:"; ls -la "$BUILD_TOOLS_DIR" || true; exit 1; }
             echo "Verifying APK signature on host..."
             "$APKSIGNER" verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
             echo "Checking APK alignment..."
