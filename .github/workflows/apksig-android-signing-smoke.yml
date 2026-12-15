@@ -190,7 +190,7 @@ jobs:
             # The emulator action may alter PATH, so do not rely on it.
             # android-emulator-runner may clear ANDROID_HOME/ANDROID_SDK_ROOT.
             # The pre-emulator setup step exports this stable, explicit path.
-            BUILD_TOOLS_DIR="${APPSTUDIO_BUILD_TOOLS_DIR:?APPSTUDIO_BUILD_TOOLS_DIR is not set}"
+            BUILD_TOOLS_DIR="${APPSTUDIO_BUILD_TOOLS_DIR:-${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0}"
             APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
             ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
             test -x "$APKSIGNER" && test -x "$ZIPALIGN" || { echo "Expected Android build tools are missing or not executable:"; ls -la "$BUILD_TOOLS_DIR" || true; exit 1; }
