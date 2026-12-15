@@ -162,6 +162,32 @@ jobs:
           }
           JAVA
 
+      - name: Prepare signing verification script
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/run-apksig-smoke.sh" <<'BASH'
+          set -euo pipefail
+          echo "Waiting for Android emulator..."
+          timeout 3m adb -s emulator-5554 wait-for-device
+          timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+          echo "Running Android instrumentation signing test..."
+          ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace
+          echo "Exporting APK from app sandbox..."
+          adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          echo "Verifying APK signature on host..."
+          /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          echo "Checking APK alignment..."
+          /usr/local/lib/android/sdk/build-tools/35.0.0/zipalign -c -v 4 "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          echo "Installing signed APK..."
+          adb -s emulator-5554 uninstall com.appstudio.baseshell || true
+          adb -s emulator-5554 install "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          adb -s emulator-5554 shell pm path com.appstudio.baseshell | tee "$RUNNER_TEMP/installed-package-path.txt"
+          adb -s emulator-5554 shell pm path com.appstudio.baseshell | grep -q "base.apk"
+          BASH
+          chmod +x "$RUNNER_TEMP/run-apksig-smoke.sh"
+
       - name: Sign on Android 14, verify on host and install signed APK
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -176,33 +202,7 @@ jobs:
           emulator-boot-timeout: 900
           # Explicitly disable KVM; QEMU TCG is slower but works on hosted runners without /dev/kvm.
           emulator-options: -accel off -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -eu
-            echo "Waiting for Android emulator..."
-            timeout 3m adb -s emulator-5554 wait-for-device
-            timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-            echo "Running Android instrumentation signing test..."
-            ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace
-            echo "Exporting APK from app sandbox..."
-            adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            # Resolve tools again in the same shell that performs verification.
-            # The emulator action may alter PATH, so do not rely on it.
-            # android-emulator-runner may clear ANDROID_HOME/ANDROID_SDK_ROOT.
-            # The pre-emulator setup step exports this stable, explicit path.
-            BUILD_TOOLS_DIR="/usr/local/lib/android/sdk/build-tools/35.0.0"
-            APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
-            ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
-            test -x "$APKSIGNER" && test -x "$ZIPALIGN" || { echo "Expected Android build tools are missing or not executable:"; ls -la "$BUILD_TOOLS_DIR" || true; exit 1; }
-            echo "Verifying APK signature on host..."
-            "$APKSIGNER" verify --verbose --print-certs "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            echo "Checking APK alignment..."
-            "$ZIPALIGN" -c -v 4 "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            echo "Installing signed APK..."
-            adb -s emulator-5554 uninstall com.appstudio.baseshell || true
-            adb -s emulator-5554 install "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
-            adb -s emulator-5554 shell pm path com.appstudio.baseshell | tee "$RUNNER_TEMP/installed-package-path.txt"
-            adb -s emulator-5554 shell pm path com.appstudio.baseshell | grep -q "base.apk"
+          script: bash "$RUNNER_TEMP/run-apksig-smoke.sh"
 
       - name: Upload signing evidence
         if: always()
