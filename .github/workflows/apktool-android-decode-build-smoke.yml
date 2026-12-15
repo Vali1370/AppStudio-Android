@@ -189,7 +189,7 @@ jobs:
                   assertTrue(work.mkdirs() || work.isDirectory());
                   File input = new File(work, "input.apk");
                   File decoded = new File(work, "decoded");
-                  File rebuilt = new File(target.getFilesDir(), "apktool-rebuilt.apk");
+                  File rebuilt = new File(target.getExternalFilesDir(null), "apktool-rebuilt.apk");
                   copyFixture(target, input);
                   Log.i("AppStudioApktoolSmoke", "PHASE 1: fixture copied; bytes=" + input.length());
 
@@ -288,7 +288,7 @@ jobs:
           fi
           set -e
 
-          adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/apktool-rebuilt.apk > "$RUNNER_TEMP/apktool-rebuilt.apk"
+          adb -s emulator-5554 pull /sdcard/Android/data/com.appstudio.mobile/files/apktool-rebuilt.apk "$RUNNER_TEMP/apktool-rebuilt.apk"
           test -s "$RUNNER_TEMP/apktool-rebuilt.apk"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/35.0.0/aapt dump badging "$RUNNER_TEMP/apktool-rebuilt.apk")"
           echo "$BADGING"
