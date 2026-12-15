@@ -246,13 +246,7 @@ jobs:
             test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
             # sys.boot_completed may be set before PackageManager and ActivityManager accept shell commands.
             SYSTEM_SERVICES_READY=0
-            for attempt in $(seq 1 90); do
-              if adb -s emulator-5554 shell 'pm list packages >/dev/null 2>&1 && am get-current-user >/dev/null 2>&1'; then
-                SYSTEM_SERVICES_READY=1
-                break
-              fi
-              sleep 2
-            done
+            for attempt in $(seq 1 90); do if adb -s emulator-5554 shell 'pm list packages >/dev/null 2>&1 && am get-current-user >/dev/null 2>&1'; then SYSTEM_SERVICES_READY=1; break; fi; sleep 2; done
             test "$SYSTEM_SERVICES_READY" = "1"
             set +e
             ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace --info
