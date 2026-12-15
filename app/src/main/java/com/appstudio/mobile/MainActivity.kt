@@ -57,7 +57,7 @@ private fun String.escapeHtml(): String = replace("&", "&amp;")
     .replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&#39;")
 
-private fun appendHtmlSnippet(document: String, snippet: String): String {
+internal fun appendHtmlSnippet(document: String, snippet: String): String {
     if (document.isBlank()) {
         return """<!doctype html>
 <html lang="fa" dir="rtl">
