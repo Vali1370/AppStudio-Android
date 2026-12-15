@@ -57,6 +57,33 @@ private fun String.escapeHtml(): String = replace("&", "&amp;")
     .replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&#39;")
 
+internal fun htmlSnippetTemplates(): List<Pair<String, String>> = listOf(
+    "عنوان" to "<h1>عنوان جدید</h1>",
+    "متن" to "<p>متن خود را اینجا بنویسید.</p>",
+    "دکمه" to "<button type=\"button\">دکمه جدید</button>",
+    "کارت" to "<section class=\"card\"><h2>عنوان کارت</h2><p>توضیحات کارت</p></section>",
+    "فرم" to """<form class="contact-form" action="#" method="post">
+  <label for="full-name">نام</label>
+  <input id="full-name" name="name" type="text" required>
+  <label for="email">ایمیل</label>
+  <input id="email" name="email" type="email" required>
+  <label for="message">پیام</label>
+  <textarea id="message" name="message" rows="4"></textarea>
+  <button type="submit">ارسال</button>
+</form>""",
+    "جدول" to """<div class="table-wrap" style="overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse">
+    <thead><tr><th>عنوان</th><th>توضیحات</th><th>وضعیت</th></tr></thead>
+    <tbody><tr><td>مورد اول</td><td>شرح نمونه</td><td>فعال</td></tr></tbody>
+  </table>
+</div>""",
+    "منو" to """<nav aria-label="منوی اصلی">
+  <a href="#home">خانه</a>
+  <a href="#about">درباره ما</a>
+  <a href="#contact">تماس</a>
+</nav>"""
+)
+
 internal fun appendHtmlSnippet(document: String, snippet: String): String {
     if (document.isBlank()) {
         return """<!doctype html>
@@ -940,32 +967,7 @@ private fun AppStudioApp() {
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    listOf(
-                                        "عنوان" to "<h1>عنوان جدید</h1>",
-                                        "متن" to "<p>متن خود را اینجا بنویسید.</p>",
-                                        "دکمه" to "<button type=\"button\">دکمه جدید</button>",
-                                        "کارت" to "<section class=\"card\"><h2>عنوان کارت</h2><p>توضیحات کارت</p></section>",
-                                        "فرم" to """<form class="contact-form" action="#" method="post">
-  <label for="full-name">نام</label>
-  <input id="full-name" name="name" type="text" required>
-  <label for="email">ایمیل</label>
-  <input id="email" name="email" type="email" required>
-  <label for="message">پیام</label>
-  <textarea id="message" name="message" rows="4"></textarea>
-  <button type="submit">ارسال</button>
-</form>""",
-                                        "جدول" to """<div class="table-wrap" style="overflow-x:auto">
-  <table style="width:100%;border-collapse:collapse">
-    <thead><tr><th>عنوان</th><th>توضیحات</th><th>وضعیت</th></tr></thead>
-    <tbody><tr><td>مورد اول</td><td>شرح نمونه</td><td>فعال</td></tr></tbody>
-  </table>
-</div>""",
-                                        "منو" to """<nav aria-label="منوی اصلی">
-  <a href="#home">خانه</a>
-  <a href="#about">درباره ما</a>
-  <a href="#contact">تماس</a>
-</nav>"""
-                                    ).forEach { (label, snippet) ->
+                                    htmlSnippetTemplates().forEach { (label, snippet) ->
                                         TextButton(
                                             onClick = {
                                                 val updatedHtml = appendHtmlSnippet(html, snippet)
