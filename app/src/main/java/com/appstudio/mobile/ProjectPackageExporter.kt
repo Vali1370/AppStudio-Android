@@ -363,12 +363,17 @@ object ProjectPackageExporter {
             "آیکون PNG باید حداکثر ۴ مگابایت باشد."
         }
         try {
+            val pngSignature = byteArrayOf(
+                0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+            )
+            require(bytes.size >= pngSignature.size &&
+                bytes.copyOfRange(0, pngSignature.size).contentEquals(pngSignature)
+            ) { "فایل آیکون باید امضای استاندارد PNG داشته باشد." }
+
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            require(options.outMimeType == "image/png" &&
-                options.outWidth in 48..1024 && options.outHeight in 48..1024
-            ) {
-                "آیکون باید PNG سالم با عرض و ارتفاع ۴۸ تا ۱۰۲۴ پیکسل باشد."
+            require(options.outWidth in 48..1024 && options.outHeight in 48..1024) {
+                "ابعاد PNG آیکون باید بین ۴۸ تا ۱۰۲۴ پیکسل باشد."
             }
             val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             require(decoded != null) { "داده‌های تصویر PNG ناقص یا خراب هستند." }
