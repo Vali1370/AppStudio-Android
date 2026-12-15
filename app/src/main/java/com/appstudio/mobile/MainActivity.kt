@@ -943,8 +943,8 @@ private fun AppStudioApp() {
                                     listOf(
                                         "عنوان" to "<h1>عنوان جدید</h1>",
                                         "متن" to "<p>متن خود را اینجا بنویسید.</p>",
-                                        "دکمه" to "<button type=\\"button\\">دکمه جدید</button>",
-                                        "کارت" to "<section class=\\"card\\"><h2>عنوان کارت</h2><p>توضیحات کارت</p></section>"
+                                        "دکمه" to "<button type=\"button\">دکمه جدید</button>",
+                                        "کارت" to "<section class=\"card\"><h2>عنوان کارت</h2><p>توضیحات کارت</p></section>"
                                     ).forEach { (label, snippet) ->
                                         TextButton(
                                             onClick = {
