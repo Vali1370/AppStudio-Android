@@ -140,7 +140,6 @@ jobs:
           import java.io.FileOutputStream;
           import java.io.InputStream;
           import java.nio.charset.StandardCharsets;
-          import java.nio.file.Files;
           import org.junit.Test;
           import org.junit.runner.RunWith;
           import static org.junit.Assert.assertTrue;
@@ -162,6 +161,23 @@ jobs:
                       byte[] buffer = new byte[64 * 1024];
                       int count;
                       while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                  }
+              }
+
+              private String readUtf8(File file) throws Exception {
+                  try (InputStream input = new java.io.FileInputStream(file);
+                       java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+                      byte[] buffer = new byte[8192];
+                      int count;
+                      while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                      return new String(output.toByteArray(), StandardCharsets.UTF_8);
+                  }
+              }
+
+              private void writeUtf8(File file, String value) throws Exception {
+                  try (FileOutputStream output = new FileOutputStream(file, false)) {
+                      output.write(value.getBytes(StandardCharsets.UTF_8));
+                      output.flush();
                   }
               }
 
@@ -197,7 +213,7 @@ jobs:
 
                   // Change the real binary-manifest identity fields before rebuilding.
                   File decodedManifest = new File(decoded, "AndroidManifest.xml");
-                  String manifestText = Files.readString(decodedManifest.toPath(), StandardCharsets.UTF_8);
+                  String manifestText = readUtf8(decodedManifest);
                   manifestText = replaceOnce(manifestText,
                       "package=\"com.appstudio.baseshell\"",
                       "package=\"com.example.offlineapp\"");
@@ -212,7 +228,7 @@ jobs:
                       "android:label=\"Offline Demo\"");
                   assertTrue("Base Shell Activity class must remain in its original DEX namespace",
                       manifestText.contains("android:name=\"com.appstudio.baseshell.MainActivity\""));
-                  Files.writeString(decodedManifest.toPath(), manifestText, StandardCharsets.UTF_8);
+                  writeUtf8(decodedManifest, manifestText);
                   Log.i("AppStudioApktoolSmoke", "PHASE 7B: manifest identity changed to "
                       + "com.example.offlineapp / Offline Demo / 2.5.0");
 
