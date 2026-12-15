@@ -57,6 +57,29 @@ private fun String.escapeHtml(): String = replace("&", "&amp;")
     .replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&#39;")
 
+private fun appendHtmlSnippet(document: String, snippet: String): String {
+    if (document.isBlank()) {
+        return """<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صفحه جدید</title>
+</head>
+<body>
+$snippet
+</body>
+</html>"""
+    }
+    val closingBody = Regex("</body\\s*>", RegexOption.IGNORE_CASE).find(document)
+    return if (closingBody != null) {
+        document.substring(0, closingBody.range.first) + snippet + "\\n" +
+            document.substring(closingBody.range.first)
+    } else {
+        document.trimEnd() + "\\n" + snippet
+    }
+}
+
 private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
     val safeTitle = title.escapeHtml()
     val content = blocks.joinToString("\n") { block ->
@@ -911,6 +934,30 @@ private fun AppStudioApp() {
                                         Text("کد صفحه", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                     }
                                     Text("${html.length} نویسه", color = Color(0xFF8792A8), fontSize = 11.sp)
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    listOf(
+                                        "عنوان" to "<h1>عنوان جدید</h1>",
+                                        "متن" to "<p>متن خود را اینجا بنویسید.</p>",
+                                        "دکمه" to "<button type=\\"button\\">دکمه جدید</button>",
+                                        "کارت" to "<section class=\\"card\\"><h2>عنوان کارت</h2><p>توضیحات کارت</p></section>"
+                                    ).forEach { (label, snippet) ->
+                                        TextButton(
+                                            onClick = {
+                                                val updatedHtml = appendHtmlSnippet(html, snippet)
+                                                html = updatedHtml
+                                                persistWorkspace(updatedHtml = updatedHtml)
+                                                notice = "بلوک «$label» به صفحه اضافه شد."
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                        ) {
+                                            Text("+ $label", fontSize = 12.sp)
+                                        }
+                                    }
                                 }
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
