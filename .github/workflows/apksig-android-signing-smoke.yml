@@ -150,6 +150,7 @@ jobs:
                   Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
                   File input = new File(target.getCacheDir(), "unsigned-input.apk");
                   File output = new File(target.getExternalFilesDir(null), "appstudio-apksig-smoke.apk");
+                  android.util.Log.i("AppStudioApkSigSmoke", "OUTPUT_PATH=" + output.getAbsolutePath());
                   copyAsset(target, "unsigned-input.apk", input);
 
                   KeyStore keyStore = KeyStore.getInstance("PKCS12");
@@ -233,8 +234,23 @@ jobs:
             fi
             sleep 2
           done
-          echo "Exporting APK from app sandbox..."
-          adb -s emulator-5554 pull /sdcard/Android/data/com.appstudio.mobile/files/appstudio-apksig-smoke.apk "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          echo "Exporting APK from app-specific external storage..."
+          echo "Expected package external-files directory:"
+          adb -s emulator-5554 shell 'ls -la /storage/emulated/0/Android/data/com.appstudio.mobile/files 2>&1 || true'
+          adb -s emulator-5554 shell 'ls -la /sdcard/Android/data/com.appstudio.mobile/files 2>&1 || true'
+          REMOTE_APK="/storage/emulated/0/Android/data/com.appstudio.mobile/files/appstudio-apksig-smoke.apk"
+          if ! adb -s emulator-5554 shell "test -s '$REMOTE_APK'"; then
+            REMOTE_APK="/sdcard/Android/data/com.appstudio.mobile/files/appstudio-apksig-smoke.apk"
+          fi
+          if ! adb -s emulator-5554 shell "test -s '$REMOTE_APK'"; then
+            echo "Signed APK was created and verified in the app process, but cannot be found at either expected shared-storage path."
+            echo "Searching app-specific external storage and printing app package diagnostics:"
+            adb -s emulator-5554 shell 'find /storage/emulated/0/Android/data/com.appstudio.mobile -maxdepth 4 -type f 2>&1 | head -100 || true'
+            adb -s emulator-5554 shell 'dumpsys package com.appstudio.mobile | grep -E "codePath|dataDir|volumeUuid" | head -20 || true'
+            grep -E "AppStudioApkSigSmoke|OUTPUT_PATH=" "$RUNNER_TEMP/apksig-logcat.txt" | tail -50 || true
+            exit 1
+          fi
+          adb -s emulator-5554 pull "$REMOTE_APK" "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           file "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           unzip -t "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
