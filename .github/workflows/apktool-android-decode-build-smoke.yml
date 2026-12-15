@@ -42,6 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:?ANDROID_HOME is not set}"
+          echo "APPSTUDIO_ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$SDKMANAGER"
           set +o pipefail
@@ -87,13 +88,17 @@ jobs:
               1,
           )
           dependency_anchor = "dependencies {\n"
+          source = source.replace(
+              dependency_anchor,
+              'configurations.configureEach { exclude(group = "com.google.guava", module = "listenablefuture") }\n' + dependency_anchor,
+              1,
+          )
           assert source.count(dependency_anchor) == 1
           source = source.replace(
               dependency_anchor,
               dependency_anchor
               + '    implementation(files("libs/apktool/apktool-android-release.aar"))\n'
               + '    implementation(fileTree("libs/apktool/runtime") {\n        include("*.jar")\n        exclude("listenablefuture-1.0.jar")\n    })\n'
-              + '    configurations.configureEach { exclude(group = "com.google.guava", module = "listenablefuture") }\n'
               + '    androidTestImplementation("androidx.test:runner:1.6.2")\n'
               + '    androidTestImplementation("androidx.test.ext:junit:1.2.1")\n',
               1,
@@ -195,7 +200,7 @@ jobs:
             ANDROID_SERIAL=emulator-5554 timeout 25m gradle connectedDebugAndroidTest --stacktrace
             adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/apktool-rebuilt.apk > "$RUNNER_TEMP/apktool-rebuilt.apk"
             test -s "$RUNNER_TEMP/apktool-rebuilt.apk"
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/apktool-rebuilt.apk" | grep -F "package: name='com.appstudio.baseshell'"
+            "$APPSTUDIO_ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/apktool-rebuilt.apk" | grep -F "package: name='com.appstudio.baseshell'"
 
       - name: Upload Android Apktool decode/rebuild evidence
         if: always()
