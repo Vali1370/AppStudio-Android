@@ -149,7 +149,7 @@ jobs:
               public void signsVerifiesAndExportsApkFromAndroidProcess() throws Exception {
                   Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
                   File input = new File(target.getCacheDir(), "unsigned-input.apk");
-                  File output = new File(target.getFilesDir(), "appstudio-apksig-smoke.apk");
+                  File output = new File(target.getExternalFilesDir(null), "appstudio-apksig-smoke.apk");
                   copyAsset(target, "unsigned-input.apk", input);
 
                   KeyStore keyStore = KeyStore.getInstance("PKCS12");
@@ -234,7 +234,7 @@ jobs:
             sleep 2
           done
           echo "Exporting APK from app sandbox..."
-          adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          adb -s emulator-5554 pull /sdcard/Android/data/com.appstudio.mobile/files/appstudio-apksig-smoke.apk "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           file "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           unzip -t "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
