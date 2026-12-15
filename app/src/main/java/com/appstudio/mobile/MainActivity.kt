@@ -73,10 +73,10 @@ $snippet
     }
     val closingBody = Regex("</body\\s*>", RegexOption.IGNORE_CASE).find(document)
     return if (closingBody != null) {
-        document.substring(0, closingBody.range.first) + snippet + "\\n" +
+        document.substring(0, closingBody.range.first) + snippet + "\n" +
             document.substring(closingBody.range.first)
     } else {
-        document.trimEnd() + "\\n" + snippet
+        document.trimEnd() + "\n" + snippet
     }
 }
 
