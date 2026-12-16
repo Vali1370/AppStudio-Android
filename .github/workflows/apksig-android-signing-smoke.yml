@@ -257,7 +257,7 @@ jobs:
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          # Recent emulator builds disable software CPU emulation unless explicitly opted in.
+          # Permit QEMU TCG only as an automatic fallback when hosted KVM is unavailable.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
@@ -266,8 +266,9 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
-          # Explicitly disable KVM; QEMU TCG is slower but works on hosted runners without /dev/kvm.
-          emulator-options: -accel off -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # Let the emulator runner select KVM when available; forcing TCG caused a
+          # very slow boot followed by adb transport loss on the hosted runner.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash "$RUNNER_TEMP/run-apksig-smoke.sh"
 
       - name: Upload signing evidence
