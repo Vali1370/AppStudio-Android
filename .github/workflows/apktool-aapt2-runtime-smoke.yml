@@ -14,7 +14,6 @@ permissions:
   actions: read
   contents: read
 
-# Keep only the newest AAPT2 emulator smoke run active for this branch.
 concurrency:
   group: apktool-aapt2-runtime-${{ github.ref }}
   cancel-in-progress: true
@@ -25,7 +24,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
-      # GitHub Linux runners may lack KVM; explicitly allow QEMU TCG software emulation.
       ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout AppStudio
@@ -135,7 +133,6 @@ jobs:
           import javax.xml.transform.TransformerFactory;
           import javax.xml.transform.dom.DOMSource;
           import javax.xml.transform.stream.StreamResult;
-          import java.util.zip.ZipEntry;
           import java.util.zip.ZipFile;
 
           import static org.junit.Assert.assertEquals;
@@ -148,27 +145,18 @@ jobs:
                   Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
                   ApplicationInfo info = context.getApplicationInfo();
                   File executable = new File(info.nativeLibraryDir, "libaapt2.so");
-
-                  assertTrue("AAPT2 must be extracted into nativeLibraryDir: " + executable,
-                          executable.isFile());
+                  assertTrue("AAPT2 must be extracted into nativeLibraryDir: " + executable, executable.isFile());
                   assertTrue("AAPT2 must be executable: " + executable, executable.canExecute());
-
-                  Process process = new ProcessBuilder(executable.getAbsolutePath(), "version")
-                          .redirectErrorStream(true)
-                          .start();
+                  Process process = new ProcessBuilder(executable.getAbsolutePath(), "version").redirectErrorStream(true).start();
                   assertTrue("AAPT2 process timed out", process.waitFor(20, TimeUnit.SECONDS));
                   StringBuilder output = new StringBuilder();
-                  try (BufferedReader reader = new BufferedReader(
-                          new InputStreamReader(process.getInputStream()))) {
+                  try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
                       String line;
-                      while ((line = reader.readLine()) != null) {
-                          output.append(line).append('\n');
-                      }
+                      while ((line = reader.readLine()) != null) output.append(line).append('\n');
                   }
                   assertEquals("AAPT2 output: " + output, 0, process.exitValue());
                   assertTrue("AAPT2 should report its version: " + output,
-                          output.toString().toLowerCase().contains("version")
-                          || output.toString().toLowerCase().contains("android asset packaging"));
+                      output.toString().toLowerCase().contains("version") || output.toString().toLowerCase().contains("android asset packaging"));
               }
 
               @Test(timeout = 1200000)
@@ -178,7 +166,6 @@ jobs:
                   deleteRecursively(work);
                   android.util.Log.i("AppStudioApktoolSmoke", "START create work directory");
                   assertTrue("Could not create APKTool work directory", work.mkdirs());
-
                   File input = new File(work, "base-shell.apk");
                   try (InputStream source = context.getAssets().open("apktool-base-shell-fixture.apk");
                        FileOutputStream target = new FileOutputStream(input)) {
@@ -187,23 +174,17 @@ jobs:
                       while ((count = source.read(buffer)) != -1) target.write(buffer, 0, count);
                   }
                   assertTrue("Base Shell fixture is missing", input.isFile() && input.length() > 0);
-
                   Config config = ApktoolAndroid.configure(context);
                   config.setDecodeSources(Config.DecodeSources.NONE);
-                  // The full resource-table decoder is extremely expensive under
-                  // software-emulated CI. This smoke test targets binary manifest
-                  // rewriting; leave resources and assets untouched/raw.
                   config.setDecodeResources(Config.DecodeResources.ONLY_MANIFEST);
                   config.setDecodeAssets(Config.DecodeAssets.NONE);
                   config.setVerbose(true);
-
                   File decoded = new File(work, "decoded");
                   android.util.Log.i("AppStudioApktoolSmoke", "START first decode");
                   new ApkDecoder(input, config).decode(decoded);
                   android.util.Log.i("AppStudioApktoolSmoke", "DONE first decode");
                   File manifest = new File(decoded, "AndroidManifest.xml");
                   assertTrue("Decoded AndroidManifest.xml is missing", manifest.isFile());
-
                   DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
                   factory.setNamespaceAware(true);
                   factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
@@ -223,27 +204,21 @@ jobs:
                   Element application = (Element) root.getElementsByTagName("application").item(0);
                   assertTrue("Decoded manifest has no application element", application != null);
                   application.setAttributeNS(androidNs, "android:label", "AppStudio Rebuilt");
-
                   TransformerFactory transformerFactory = TransformerFactory.newInstance();
                   Transformer transformer = transformerFactory.newTransformer();
                   transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
                   transformer.setOutputProperty(OutputKeys.INDENT, "yes");
                   transformer.transform(new DOMSource(document), new StreamResult(manifest));
-
                   File rebuilt = new File(work, "rebuilt.apk");
                   android.util.Log.i("AppStudioApktoolSmoke", "START rebuild");
                   new ApkBuilder(decoded, config).build(rebuilt);
                   android.util.Log.i("AppStudioApktoolSmoke", "DONE rebuild bytes=" + rebuilt.length());
                   assertTrue("Apktool did not create rebuilt APK", rebuilt.isFile() && rebuilt.length() > 0);
                   try (ZipFile zip = new ZipFile(rebuilt)) {
-                      assertTrue("Rebuilt APK is missing AndroidManifest.xml",
-                              zip.getEntry("AndroidManifest.xml") != null);
-                      assertTrue("Rebuilt APK is missing resources.arsc",
-                              zip.getEntry("resources.arsc") != null);
-                      assertTrue("Rebuilt APK is missing classes.dex",
-                              zip.getEntry("classes.dex") != null);
+                      assertTrue("Rebuilt APK is missing AndroidManifest.xml", zip.getEntry("AndroidManifest.xml") != null);
+                      assertTrue("Rebuilt APK is missing resources.arsc", zip.getEntry("resources.arsc") != null);
+                      assertTrue("Rebuilt APK is missing classes.dex", zip.getEntry("classes.dex") != null);
                   }
-
                   File verifyTree = new File(work, "verify-decoded");
                   Config verifyConfig = ApktoolAndroid.configure(context);
                   verifyConfig.setDecodeSources(Config.DecodeSources.NONE);
@@ -258,30 +233,22 @@ jobs:
                       verified = factory.newDocumentBuilder().parse(manifestInput);
                   }
                   Element verifiedRoot = verified.getDocumentElement();
-                  Element verifiedApplication =
-                          (Element) verifiedRoot.getElementsByTagName("application").item(0);
-                  assertEquals("Package ID was not preserved by APK rebuild",
-                          "com.appstudio.smoketest", verifiedRoot.getAttribute("package"));
-                  assertEquals("Version code was not preserved by APK rebuild",
-                          "17", verifiedRoot.getAttributeNS(androidNs, "versionCode"));
-                  assertEquals("Version name was not preserved by APK rebuild",
-                          "9.8.7", verifiedRoot.getAttributeNS(androidNs, "versionName"));
-                  assertEquals("Launcher label was not preserved by APK rebuild",
-                          "AppStudio Rebuilt", verifiedApplication.getAttributeNS(androidNs, "label"));
+                  Element verifiedApplication = (Element) verifiedRoot.getElementsByTagName("application").item(0);
+                  assertEquals("Package ID was not preserved by APK rebuild", "com.appstudio.smoketest", verifiedRoot.getAttribute("package"));
+                  assertEquals("Version code was not preserved by APK rebuild", "17", verifiedRoot.getAttributeNS(androidNs, "versionCode"));
+                  assertEquals("Version name was not preserved by APK rebuild", "9.8.7", verifiedRoot.getAttributeNS(androidNs, "versionName"));
+                  assertEquals("Launcher label was not preserved by APK rebuild", "AppStudio Rebuilt", verifiedApplication.getAttributeNS(androidNs, "label"));
                   deleteRecursively(work);
               }
 
               private static void deleteRecursively(File file) {
                   if (file == null || !file.exists()) return;
                   File[] children = file.listFiles();
-                  if (children != null) {
-                      for (File child : children) deleteRecursively(child);
-                  }
+                  if (children != null) for (File child : children) deleteRecursively(child);
                   file.delete();
               }
           }
           JAVA
-          # Build the actual target APK in this job; the emulator step installs this output.
           gradle :app:assembleDebug --stacktrace
           test -s app/build/outputs/apk/debug/app-debug.apk
           ls -lh app/build/outputs/apk/debug/app-debug.apk
@@ -296,7 +263,6 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
-          # Prefer host acceleration when available; TCG is only a fallback.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 4096
           script: |
             set -eu
@@ -306,17 +272,12 @@ jobs:
             echo "=== Main APK size ==="
             ls -lh app/build/outputs/apk/debug/app-debug.apk
             echo "=== Direct APK install diagnostic ==="
-            install_status=0
-            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/apktool-direct-install.txt" 2>&1 || install_status=$?
+            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/apktool-direct-install.txt" 2>&1 || { cat "$RUNNER_TEMP/apktool-direct-install.txt"; exit 1; }
             cat "$RUNNER_TEMP/apktool-direct-install.txt"
             echo "=== Immediate emulator diagnostics ==="
             timeout 45s adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-install-logcat.txt" 2>&1 || true
             adb -s emulator-5554 shell df -h /data 2>&1 || true
             adb -s emulator-5554 shell pm list packages 2>&1 | grep -F "com.appstudio.mobile" || true
-            if [ "$install_status" -ne 0 ]; then
-              echo "Direct APK installation failed with exit code $install_status"
-              exit "$install_status"
-            fi
             echo "=== Installed package diagnostic ==="
             adb -s emulator-5554 shell pm path com.appstudio.mobile
             gradle :app:connectedDebugAndroidTest --stacktrace
