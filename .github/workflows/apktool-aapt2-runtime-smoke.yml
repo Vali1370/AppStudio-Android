@@ -281,6 +281,10 @@ jobs:
               }
           }
           JAVA
+          # Build the actual target APK in this job; the emulator step installs this output.
+          gradle :app:assembleDebug --stacktrace
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Execute AAPT2 smoke test on Android 14 (API 34) x86_64 emulator
         timeout-minutes: 30
