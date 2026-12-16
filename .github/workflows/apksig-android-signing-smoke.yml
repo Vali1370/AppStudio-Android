@@ -147,13 +147,12 @@ jobs:
 
               @Test
               public void signsVerifiesAndExportsApkFromAndroidProcess() throws Exception {
-                  Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
-                  File input = new File(target.getCacheDir(), "unsigned-input.apk");
-                  File output = new File(target.getFilesDir(), "appstudio-apksig-smoke.apk");
+                  Context testContext = InstrumentationRegistry.getInstrumentation().getContext();
+                  File input = new File(testContext.getCacheDir(), "unsigned-input.apk");
+                  File output = new File(testContext.getFilesDir(), "appstudio-apksig-smoke.apk");
                   android.util.Log.i("AppStudioApkSigSmoke", "OUTPUT_PATH=" + output.getAbsolutePath()
-                          + " PACKAGE=" + target.getPackageName()
-                          + " EXTERNAL_STATE=" + android.os.Environment.getExternalStorageState());
-                  copyAsset(target, "unsigned-input.apk", input);
+                          + " PACKAGE=" + testContext.getPackageName());
+                  copyAsset(testContext, "unsigned-input.apk", input);
 
                   KeyStore keyStore = KeyStore.getInstance("PKCS12");
                   try (InputStream keyInput = InstrumentationRegistry.getInstrumentation()
@@ -237,8 +236,8 @@ jobs:
             sleep 2
           done
           echo "Exporting APK from app-private files via run-as..."
-          adb -s emulator-5554 shell run-as com.appstudio.mobile ls -l files/appstudio-apksig-smoke.apk
-          adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          adb -s emulator-5554 shell run-as com.appstudio.mobile.test ls -l files/appstudio-apksig-smoke.apk
+          adb -s emulator-5554 exec-out run-as com.appstudio.mobile.test cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           file "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           unzip -t "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
