@@ -165,7 +165,7 @@ jobs:
           emulator-boot-timeout: 900
           # Prefer host acceleration when available; TCG is only a fallback.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: gradle connectedDebugAndroidTest --stacktrace
+          script: gradle :app:connectedDebugAndroidTest --stacktrace
 
       - name: Upload instrumentation test report
         if: always()
