@@ -302,7 +302,18 @@ jobs:
             echo "=== Main APK size ==="
             ls -lh app/build/outputs/apk/debug/app-debug.apk
             echo "=== Direct APK install diagnostic ==="
-            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
+            set +e
+            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk 2>&1 | tee "$RUNNER_TEMP/apktool-direct-install.txt"
+            install_status=${PIPESTATUS[0]}
+            echo "=== Immediate emulator diagnostics ==="
+            timeout 45s adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-install-logcat.txt" 2>&1 || true
+            adb -s emulator-5554 shell df -h /data 2>&1 || true
+            adb -s emulator-5554 shell pm list packages 2>&1 | grep -F "com.appstudio.mobile" || true
+            if [ "$install_status" -ne 0 ]; then
+              echo "Direct APK installation failed with exit code $install_status"
+              exit "$install_status"
+            fi
+            set -e
             echo "=== Installed package diagnostic ==="
             adb -s emulator-5554 shell pm path com.appstudio.mobile
             gradle :app:connectedDebugAndroidTest --stacktrace
@@ -313,9 +324,13 @@ jobs:
         shell: bash
         run: |
           set +e
-          adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-emulator-logcat.txt"
+          timeout 45s adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-emulator-logcat.txt" 2>&1 || true
           grep -iE "PackageManager|installd|INSTALL_FAILED|AppStudioApktoolSmoke|AndroidRuntime" "$RUNNER_TEMP/apktool-emulator-logcat.txt" | tail -n 500 || true
-          adb -s emulator-5554 shell df -h /data || true
+          timeout 15s adb -s emulator-5554 shell df -h /data || true
+          echo "=== Direct install output ==="
+          cat "$RUNNER_TEMP/apktool-direct-install.txt" 2>/dev/null || true
+          echo "=== Immediate install logcat ==="
+          grep -iE "PackageManager|installd|INSTALL_FAILED|AndroidRuntime" "$RUNNER_TEMP/apktool-install-logcat.txt" 2>/dev/null | tail -n 300 || true
 
       - name: Upload instrumentation test report
         if: always()
