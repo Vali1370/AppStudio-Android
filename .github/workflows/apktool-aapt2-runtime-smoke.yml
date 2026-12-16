@@ -170,7 +170,6 @@ jobs:
                           || output.toString().toLowerCase().contains("android asset packaging"));
               }
 
-              @Test
               @Test(timeout = 1200000)
               public void decodesEditsAndRebuildsBaseShellManifest() throws Exception {
                   Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
