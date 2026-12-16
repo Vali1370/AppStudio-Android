@@ -295,16 +295,19 @@ jobs:
           # Prefer host acceleration when available; TCG is only a fallback.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 4096
           script: |
-            set -euo pipefail
+            set -eu
             echo "=== Emulator storage before APK install ==="
             adb -s emulator-5554 shell df -h /data
             adb -s emulator-5554 shell getprop ro.build.version.release
             echo "=== Main APK size ==="
             ls -lh app/build/outputs/apk/debug/app-debug.apk
             echo "=== Direct APK install diagnostic ==="
-            set +e
-            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk 2>&1 | tee "$RUNNER_TEMP/apktool-direct-install.txt"
-            install_status=${PIPESTATUS[0]}
+            if adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/apktool-direct-install.txt" 2>&1; then
+              install_status=0
+            else
+              install_status=$?
+            fi
+            cat "$RUNNER_TEMP/apktool-direct-install.txt"
             echo "=== Immediate emulator diagnostics ==="
             timeout 45s adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-install-logcat.txt" 2>&1 || true
             adb -s emulator-5554 shell df -h /data 2>&1 || true
@@ -313,11 +316,9 @@ jobs:
               echo "Direct APK installation failed with exit code $install_status"
               exit "$install_status"
             fi
-            set -e
             echo "=== Installed package diagnostic ==="
             adb -s emulator-5554 shell pm path com.appstudio.mobile
             gradle :app:connectedDebugAndroidTest --stacktrace
-          
 
       - name: Capture emulator diagnostics after instrumentation
         if: always()
