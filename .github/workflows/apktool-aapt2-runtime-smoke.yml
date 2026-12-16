@@ -306,11 +306,8 @@ jobs:
             echo "=== Main APK size ==="
             ls -lh app/build/outputs/apk/debug/app-debug.apk
             echo "=== Direct APK install diagnostic ==="
-            if adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/apktool-direct-install.txt" 2>&1; then
-              install_status=0
-            else
-              install_status=$?
-            fi
+            install_status=0
+            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/apktool-direct-install.txt" 2>&1 || install_status=$?
             cat "$RUNNER_TEMP/apktool-direct-install.txt"
             echo "=== Immediate emulator diagnostics ==="
             timeout 45s adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-install-logcat.txt" 2>&1 || true
