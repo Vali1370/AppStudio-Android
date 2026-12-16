@@ -1,4 +1,5 @@
 name: Apktool AAPT2 Android runtime smoke test
+run-name: Apktool manifest-only rebuild verification
 
 on:
   workflow_dispatch:
