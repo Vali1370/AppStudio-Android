@@ -244,21 +244,9 @@ jobs:
                   }
                   DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
                   factory.setNamespaceAware(true);
-                  try {
-                      factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-                  } catch (javax.xml.parsers.ParserConfigurationException unsupported) {
-                      android.util.Log.w("AppStudioApktoolSmoke", "Parser does not support disallow-doctype-decl; manifest pre-scan rejects DTDs");
-                  }
-                  try {
-                      factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-                  } catch (javax.xml.parsers.ParserConfigurationException unsupported) {
-                      android.util.Log.w("AppStudioApktoolSmoke", "Parser does not support external-general-entities feature");
-                  }
-                  try {
-                      factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-                  } catch (javax.xml.parsers.ParserConfigurationException unsupported) {
-                      android.util.Log.w("AppStudioApktoolSmoke", "Parser does not support external-parameter-entities feature");
-                  }
+                  // Android's built-in Harmony parser does not implement these SAX feature URIs.
+                  // The complete manifest is pre-scanned above and DTD/entity declarations are rejected
+                  // before the parser is created, so do not configure unsupported parser features here.
                   factory.setXIncludeAware(false);
                   factory.setExpandEntityReferences(false);
                   return factory;
