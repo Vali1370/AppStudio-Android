@@ -13,6 +13,11 @@ permissions:
   actions: read
   contents: read
 
+# Keep only the newest AAPT2 emulator smoke run active for this branch.
+concurrency:
+  group: apktool-aapt2-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   aapt2-runtime:
     name: Execute bundled AAPT2 on Android emulator
@@ -149,6 +154,7 @@ jobs:
           JAVA
 
       - name: Execute AAPT2 smoke test on Android 14 (API 34) x86_64 emulator
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -156,6 +162,9 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-boot-timeout: 900
+          # Prefer host acceleration when available; TCG is only a fallback.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: gradle connectedDebugAndroidTest --stacktrace
 
       - name: Upload instrumentation test report
