@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: apktool-aapt2-runtime-${{ github.ref }}
-  cancel-in-progress: true
+  group: apktool-aapt2-runtime-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   aapt2-runtime:
