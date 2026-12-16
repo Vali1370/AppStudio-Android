@@ -293,8 +293,29 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           # Prefer host acceleration when available; TCG is only a fallback.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: gradle :app:connectedDebugAndroidTest --stacktrace
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 4096
+          script: |
+            set -euo pipefail
+            echo "=== Emulator storage before APK install ==="
+            adb -s emulator-5554 shell df -h /data
+            adb -s emulator-5554 shell getprop ro.build.version.release
+            echo "=== Main APK size ==="
+            ls -lh app/build/outputs/apk/debug/app-debug.apk
+            echo "=== Direct APK install diagnostic ==="
+            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
+            echo "=== Installed package diagnostic ==="
+            adb -s emulator-5554 shell pm path com.appstudio.mobile
+            gradle :app:connectedDebugAndroidTest --stacktrace
+          
+
+      - name: Capture emulator diagnostics after instrumentation
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-emulator-logcat.txt"
+          grep -iE "PackageManager|installd|INSTALL_FAILED|AppStudioApktoolSmoke|AndroidRuntime" "$RUNNER_TEMP/apktool-emulator-logcat.txt" | tail -n 500 || true
+          adb -s emulator-5554 shell df -h /data || true
 
       - name: Upload instrumentation test report
         if: always()
