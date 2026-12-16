@@ -121,6 +121,8 @@ class ProjectPackageExporterTest {
             }
         }
 
+        val settings = entries.getValue("settings.gradle")
+        assertTrue(settings.contains("maven-central.storage-download.googleapis.com/maven2"))
         val manifest = entries.getValue("app/src/main/AndroidManifest.xml")
         assertTrue(manifest.contains("android:label=\"CI &amp; &quot;Export&quot; &lt;Test&gt;\""))
         val projectManifest = entries.getValue("project.json")
