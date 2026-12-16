@@ -57,14 +57,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p app/src/androidTest/assets app/src/androidTest/java/com/appstudio/mobile
+          mkdir -p app/src/main/assets app/src/androidTest/java/com/appstudio/mobile
           "$APPSTUDIO_BUILD_TOOLS_DIR/zipalign" -f 4 \
             base-shell/build/outputs/apk/debug/base-shell-debug.apk \
-            app/src/androidTest/assets/unsigned-input.apk
+            app/src/main/assets/unsigned-input.apk
           python3 - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile, ZIP_DEFLATED
-          source = Path("app/src/androidTest/assets/unsigned-input.apk")
+          source = Path("app/src/main/assets/unsigned-input.apk")
           rewritten = source.with_suffix(".unsigned.apk")
           with ZipFile(source, "r") as src, ZipFile(rewritten, "w", ZIP_DEFLATED) as dst:
               for item in src.infolist():
@@ -77,16 +77,16 @@ jobs:
               bad = check.testzip()
               assert bad is None, f"Corrupt unsigned fixture entry: {bad}"
           PY
-          test -s app/src/androidTest/assets/unsigned-input.apk
-          unzip -t app/src/androidTest/assets/unsigned-input.apk
+          test -s app/src/main/assets/unsigned-input.apk
+          unzip -t app/src/main/assets/unsigned-input.apk
           if "$APPSTUDIO_BUILD_TOOLS_DIR/apksigner" verify \
-              app/src/androidTest/assets/unsigned-input.apk >/dev/null 2>&1; then
+              app/src/main/assets/unsigned-input.apk >/dev/null 2>&1; then
             echo "Test fixture must be unsigned before Android-side signing"
             exit 1
           fi
           keytool -genkeypair -noprompt \
             -storetype PKCS12 \
-            -keystore app/src/androidTest/assets/test-signing.p12 \
+            -keystore app/src/main/assets/test-signing.p12 \
             -storepass appstudio-test-only \
             -keypass appstudio-test-only \
             -alias appstudio-test \
@@ -136,8 +136,7 @@ jobs:
           @RunWith(AndroidJUnit4.class)
           public class ApkSigAndroidSmokeTest {
               private void copyAsset(Context context, String name, File destination) throws Exception {
-                  try (InputStream input = InstrumentationRegistry.getInstrumentation()
-                          .getContext().getAssets().open(name);
+                  try (InputStream input = context.getAssets().open(name);
                        FileOutputStream output = new FileOutputStream(destination)) {
                       byte[] buffer = new byte[64 * 1024];
                       int count;
@@ -148,15 +147,16 @@ jobs:
               @Test
               public void signsVerifiesAndExportsApkFromAndroidProcess() throws Exception {
                   Context testContext = InstrumentationRegistry.getInstrumentation().getContext();
+                  Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
                   File input = new File(testContext.getCacheDir(), "unsigned-input.apk");
                   File output = new File(testContext.getFilesDir(), "appstudio-apksig-smoke.apk");
                   android.util.Log.i("AppStudioApkSigSmoke", "OUTPUT_PATH=" + output.getAbsolutePath()
-                          + " PACKAGE=" + testContext.getPackageName());
-                  copyAsset(testContext, "unsigned-input.apk", input);
+                          + " TEST_PACKAGE=" + testContext.getPackageName()
+                          + " TARGET_PACKAGE=" + targetContext.getPackageName());
+                  copyAsset(targetContext, "unsigned-input.apk", input);
 
                   KeyStore keyStore = KeyStore.getInstance("PKCS12");
-                  try (InputStream keyInput = InstrumentationRegistry.getInstrumentation()
-                          .getContext().getAssets().open("test-signing.p12")) {
+                  try (InputStream keyInput = targetContext.getAssets().open("test-signing.p12")) {
                       keyStore.load(keyInput, "appstudio-test-only".toCharArray());
                   }
                   PrivateKey privateKey = (PrivateKey) keyStore.getKey(
@@ -214,7 +214,7 @@ jobs:
 
           echo "Running Android instrumentation signing test..."
           set +e
-          ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace
+          ANDROID_SERIAL=emulator-5554 timeout 20m gradle :app:connectedDebugAndroidTest --stacktrace
           test_status=$?
           adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apksig-logcat.txt" || true
           echo "----- ApkSig instrumentation diagnostics -----"
