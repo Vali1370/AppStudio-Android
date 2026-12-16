@@ -58,7 +58,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p app/libs/apktool/runtime app/src/androidTest/java/com/appstudio/mobile
+          mkdir -p app/libs/apktool/runtime app/src/androidTest/java/com/appstudio/mobile app/src/main/assets
+          gradle :base-shell:assembleDebug --stacktrace
+          cp base-shell/build/outputs/apk/debug/base-shell-debug.apk app/src/main/assets/apktool-base-shell-fixture.apk
           cp "$RUNNER_TEMP/apktool-bundle/apktool-android-release.aar" app/libs/apktool/
           cp "$RUNNER_TEMP/apktool-bundle/runtime/"*.jar app/libs/apktool/runtime/
           python3 - <<'PY'
@@ -110,13 +112,30 @@ jobs:
           import androidx.test.ext.junit.runners.AndroidJUnit4;
           import androidx.test.platform.app.InstrumentationRegistry;
 
+          import brut.androlib.ApkBuilder;
+          import brut.androlib.ApkDecoder;
+          import brut.androlib.Config;
+          import brut.androlib.android.ApktoolAndroid;
+
           import org.junit.Test;
           import org.junit.runner.RunWith;
+          import org.w3c.dom.Document;
+          import org.w3c.dom.Element;
 
           import java.io.BufferedReader;
           import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
           import java.io.InputStreamReader;
           import java.util.concurrent.TimeUnit;
+          import javax.xml.parsers.DocumentBuilderFactory;
+          import javax.xml.transform.OutputKeys;
+          import javax.xml.transform.Transformer;
+          import javax.xml.transform.TransformerFactory;
+          import javax.xml.transform.dom.DOMSource;
+          import javax.xml.transform.stream.StreamResult;
+          import java.util.zip.ZipEntry;
+          import java.util.zip.ZipFile;
 
           import static org.junit.Assert.assertEquals;
           import static org.junit.Assert.assertTrue;
@@ -149,6 +168,100 @@ jobs:
                   assertTrue("AAPT2 should report its version: " + output,
                           output.toString().toLowerCase().contains("version")
                           || output.toString().toLowerCase().contains("android asset packaging"));
+              }
+
+              @Test
+              public void decodesEditsAndRebuildsBaseShellManifest() throws Exception {
+                  Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+                  File work = new File(context.getCacheDir(), "appstudio-apktool-e2e");
+                  deleteRecursively(work);
+                  assertTrue("Could not create APKTool work directory", work.mkdirs());
+
+                  File input = new File(work, "base-shell.apk");
+                  try (InputStream source = context.getAssets().open("apktool-base-shell-fixture.apk");
+                       FileOutputStream target = new FileOutputStream(input)) {
+                      byte[] buffer = new byte[64 * 1024];
+                      int count;
+                      while ((count = source.read(buffer)) != -1) target.write(buffer, 0, count);
+                  }
+                  assertTrue("Base Shell fixture is missing", input.isFile() && input.length() > 0);
+
+                  Config config = ApktoolAndroid.configure(context);
+                  config.setDecodeSources(Config.DecodeSources.NONE);
+                  config.setVerbose(true);
+
+                  File decoded = new File(work, "decoded");
+                  new ApkDecoder(input, config).decode(decoded);
+                  File manifest = new File(decoded, "AndroidManifest.xml");
+                  assertTrue("Decoded AndroidManifest.xml is missing", manifest.isFile());
+
+                  DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+                  factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+                  factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+                  factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+                  factory.setXIncludeAware(false);
+                  factory.setExpandEntityReferences(false);
+                  Document document;
+                  try (InputStream manifestInput = new java.io.FileInputStream(manifest)) {
+                      document = factory.newDocumentBuilder().parse(manifestInput);
+                  }
+                  Element root = document.getDocumentElement();
+                  String androidNs = "http://schemas.android.com/apk/res/android";
+                  root.setAttribute("package", "com.appstudio.smoketest");
+                  root.setAttributeNS(androidNs, "android:versionCode", "17");
+                  root.setAttributeNS(androidNs, "android:versionName", "9.8.7");
+                  Element application = (Element) root.getElementsByTagName("application").item(0);
+                  assertTrue("Decoded manifest has no application element", application != null);
+                  application.setAttributeNS(androidNs, "android:label", "AppStudio Rebuilt");
+
+                  TransformerFactory transformerFactory = TransformerFactory.newInstance();
+                  Transformer transformer = transformerFactory.newTransformer();
+                  transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
+                  transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+                  transformer.transform(new DOMSource(document), new StreamResult(manifest));
+
+                  File rebuilt = new File(work, "rebuilt.apk");
+                  new ApkBuilder(decoded, config).build(rebuilt);
+                  assertTrue("Apktool did not create rebuilt APK", rebuilt.isFile() && rebuilt.length() > 0);
+                  try (ZipFile zip = new ZipFile(rebuilt)) {
+                      assertTrue("Rebuilt APK is missing AndroidManifest.xml",
+                              zip.getEntry("AndroidManifest.xml") != null);
+                      assertTrue("Rebuilt APK is missing resources.arsc",
+                              zip.getEntry("resources.arsc") != null);
+                      assertTrue("Rebuilt APK is missing classes.dex",
+                              zip.getEntry("classes.dex") != null);
+                  }
+
+                  File verifyTree = new File(work, "verify-decoded");
+                  Config verifyConfig = ApktoolAndroid.configure(context);
+                  verifyConfig.setDecodeSources(Config.DecodeSources.NONE);
+                  new ApkDecoder(rebuilt, verifyConfig).decode(verifyTree);
+                  File verifyManifest = new File(verifyTree, "AndroidManifest.xml");
+                  Document verified;
+                  try (InputStream manifestInput = new java.io.FileInputStream(verifyManifest)) {
+                      verified = factory.newDocumentBuilder().parse(manifestInput);
+                  }
+                  Element verifiedRoot = verified.getDocumentElement();
+                  Element verifiedApplication =
+                          (Element) verifiedRoot.getElementsByTagName("application").item(0);
+                  assertEquals("Package ID was not preserved by APK rebuild",
+                          "com.appstudio.smoketest", verifiedRoot.getAttribute("package"));
+                  assertEquals("Version code was not preserved by APK rebuild",
+                          "17", verifiedRoot.getAttributeNS(androidNs, "versionCode"));
+                  assertEquals("Version name was not preserved by APK rebuild",
+                          "9.8.7", verifiedRoot.getAttributeNS(androidNs, "versionName"));
+                  assertEquals("Launcher label was not preserved by APK rebuild",
+                          "AppStudio Rebuilt", verifiedApplication.getAttributeNS(androidNs, "label"));
+                  deleteRecursively(work);
+              }
+
+              private static void deleteRecursively(File file) {
+                  if (file == null || !file.exists()) return;
+                  File[] children = file.listFiles();
+                  if (children != null) {
+                      for (File child : children) deleteRecursively(child);
+                  }
+                  file.delete();
               }
           }
           JAVA
