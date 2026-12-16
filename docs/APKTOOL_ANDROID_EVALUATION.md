@@ -133,18 +133,19 @@ Observed evidence:
 
 This is a real pass for ARM64 Linux host execution. It does NOT prove Android/Bionic execution, Java Apktool integration, resource decode/rebuild, APK signing, or installation. Android 14 emulator run `49260109631` was still in progress at the time of this update; no Android runtime pass is claimed.
 
-### APK signing candidate for on-device validation
+### On-device APK signing smoke result — PASS (2026-12-16)
 
-The current AppStudio Gradle Plugin is Android Gradle Plugin 8.7.3. The matching Google Maven artifact `com.android.tools.build:apksig:8.7.3` is a plausible first candidate for an on-device signing spike: it is Apache-2.0 and has no declared dependencies in the published artifact metadata. AOSP describes apksig as a pure-Java library providing `ApkSigner` and `ApkVerifier`, with v2 signature support from API 24.
+The isolated signing workflow completed successfully in run [49768194316](https://github.com/Vali1370/AppStudio-Android/actions/runs/49768194316). It used Google Maven `com.android.tools.build:apksig:8.7.3` in a temporary CI checkout only; the production AppStudio dependencies and signing-key storage were not changed.
 
-This is a candidate only, not an integration decision. Before shipping it in AppStudio:
-1. Add it temporarily to an isolated Android 14 instrumentation spike, not the production app.
-2. Generate a disposable test key/certificate and sign a small valid APK fixture on-device.
-3. Verify the signed APK with the host Android SDK `apksigner verify` and install it on the emulator.
-4. Repeat on a physical Android 14 ARM64 device.
-5. Audit the exact artifact checksum, license and runtime compatibility.
+Observed evidence from the job log:
+- The APK was signed inside the Android 14 instrumentation process using `ApkSigner`.
+- In-process verification and host Android SDK `apksigner verify` succeeded.
+- APK Signature Scheme v2 and v3 both verified.
+- Host `zipalign` verification succeeded.
+- The newly signed APK installed successfully on the Android 14 emulator and Package Manager returned its installed APK path.
+- Evidence artifact: [apksig-android-signing-smoke-evidence](https://github.com/Vali1370/AppStudio-Android/actions/runs/49768194316/artifacts/16986227930).
 
-The signing library does not solve the separate APK zip-alignment and package-identity/manifest/resource rewriting requirements. Do not treat signing alone as a complete project-specific APK pipeline.
+This validates the signing/alignment/install sub-path for the Base Shell fixture on an emulator. It does not validate package ID, manifest, resource or DEX transformation; it is not a physical ARM64/Poco F4 test; and it does not establish a production keystore design. The test key was disposable CI-only data.
 
 References: [AOSP apksig overview](https://android.googlesource.com/platform/tools/apksig/), [Google Maven apksig 8.7.3 metadata](https://mvnrepository.com/artifact/com.android.tools.build/apksig/8.7.3).
 
@@ -163,23 +164,19 @@ Together with native ARM64 host runs [49263655737](https://github.com/Vali1370/A
 
 Scope limits: this is not yet a physical-device ARM64 execution test, nor does it validate Apktool's Java decode/build workflow, resource-framework compatibility, zip alignment, project-specific manifest/package rewriting, signing, or final APK installation.
 
-### On-device APK signing spike added (not yet validated)
+### Signing workflow status
 
-Added `.github/workflows/apksig-android-signing-smoke.yml` as an isolated, temporary test path. It injects Google Maven `com.android.tools.build:apksig:8.7.3` into a temporary CI checkout only; no production dependency or signing key is committed.
-
-The workflow is designed to:
-1. Build the Base Shell fixture.
-2. Produce an aligned, unsigned test APK and confirm host `apksigner verify` rejects it.
-3. Generate an ephemeral PKCS#12 test key inside the runner.
-4. Run instrumentation on Android 14, signing the APK inside the Android app process using `ApkSigner`.
-5. Verify the result in-process using `ApkVerifier`.
-6. Pull the signed APK from the emulator, verify it with Android SDK `apksigner`, check alignment with `zipalign -c`, uninstall the debug-signed fixture, and install the newly signed APK.
-
-The test key/password are disposable CI-only data. This workflow is a test harness, not a production keystore design. It has not yet produced a result. Even a pass would only validate the signing/alignment/install sub-path for the Base Shell package; it would not complete package ID, Manifest, resource, or DEX transformation for user projects.
+The signing workflow above has now passed on the Android 14 emulator (run [49768194316](https://github.com/Vali1370/AppStudio-Android/actions/runs/49768194316)). It remains an isolated test harness: the ephemeral test key is not a production keystore, and the apksig dependency has not been added to the production app.
 
 ### Upstream Android support caveat
 
 The official Apktool FAQ explicitly states that running Apktool on Android is not officially supported and identifies incompatibilities around the `aapt` binary and, on older Android versions, `java.nio`; it notes that unofficial packages have relied on cross-compiled binaries ([official FAQ](https://apktool.org/docs/faq/)). Therefore, even a successful AAPT2 process smoke test is only one prerequisite. The complete Apktool Java decode/build path must be exercised separately on API 34/Android 14, including filesystem and framework-resource behavior, before choosing it as the production on-device engine. A green host-side Gradle compile is not sufficient evidence.
+
+### Latest combined decode/rebuild verification attempt (2026-12-17)
+
+The manifest-only Apktool verification workflow was triggered for commit `69aa5f7100e1033ab4d51ee6860229fbcf358c50` in run [49918353655](https://github.com/Vali1370/AppStudio-Android/actions/runs/49918353655). At the latest status check, its emulator instrumentation step was still in progress and no final test result or report artifact was available. The preceding attempt [49903124349](https://github.com/Vali1370/AppStudio-Android/actions/runs/49903124349) failed after the AAPT2 test; its instrumentation report showed that the manifest decode/rebuild test had started but had not completed. Do not claim the Apktool decode/rebuild gate is passed until a complete instrumentation report proves it.
+
+The separate AAPT2 runtime gate did pass on Android 14 in run [49740775138](https://github.com/Vali1370/AppStudio-Android/actions/runs/49740775138). The separate signing/alignment/install gate passed in run [49768194316](https://github.com/Vali1370/AppStudio-Android/actions/runs/49768194316). Neither substitutes for the missing Apktool decode/rebuild proof.
 
 ## Required proof before integration
 
@@ -191,7 +188,7 @@ The official Apktool FAQ explicitly states that running Apktool on Android is no
 | Build compatibility | Reproduce upstream JVM and API 30/API 34 instrumented tests | Partial; upstream unit tests passed here; physical/device integration remains pending |
 | AppStudio compile spike | Add AAR/runtime bundle in an isolated checkout and compile without changing product behavior | Passed in isolated CI run 49252335901; not committed to app |
 | Decode/rebuild proof | Decode Base Shell, edit label/version/package metadata and rebuild | Pending |
-| Signature proof | Align, sign, verify and install rebuilt APK on a physical Android device | Pending |
+| Signature proof | Align, sign, verify and install APK | Passed on Android 14 emulator (run 49768194316); physical ARM64/Poco F4 validation pending |
 | Offline acceptance | Install and launch generated project in airplane mode; verify bundled HTML/media | Pending |
 
 ## Planned controlled experiment
