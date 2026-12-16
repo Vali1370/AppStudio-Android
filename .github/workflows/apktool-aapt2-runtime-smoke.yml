@@ -171,10 +171,12 @@ jobs:
               }
 
               @Test
+              @Test(timeout = 1200000)
               public void decodesEditsAndRebuildsBaseShellManifest() throws Exception {
                   Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
                   File work = new File(context.getCacheDir(), "appstudio-apktool-e2e");
                   deleteRecursively(work);
+                  android.util.Log.i("AppStudioApktoolSmoke", "START create work directory");
                   assertTrue("Could not create APKTool work directory", work.mkdirs());
 
                   File input = new File(work, "base-shell.apk");
@@ -191,7 +193,9 @@ jobs:
                   config.setVerbose(true);
 
                   File decoded = new File(work, "decoded");
+                  android.util.Log.i("AppStudioApktoolSmoke", "START first decode");
                   new ApkDecoder(input, config).decode(decoded);
+                  android.util.Log.i("AppStudioApktoolSmoke", "DONE first decode");
                   File manifest = new File(decoded, "AndroidManifest.xml");
                   assertTrue("Decoded AndroidManifest.xml is missing", manifest.isFile());
 
@@ -222,7 +226,9 @@ jobs:
                   transformer.transform(new DOMSource(document), new StreamResult(manifest));
 
                   File rebuilt = new File(work, "rebuilt.apk");
+                  android.util.Log.i("AppStudioApktoolSmoke", "START rebuild");
                   new ApkBuilder(decoded, config).build(rebuilt);
+                  android.util.Log.i("AppStudioApktoolSmoke", "DONE rebuild bytes=" + rebuilt.length());
                   assertTrue("Apktool did not create rebuilt APK", rebuilt.isFile() && rebuilt.length() > 0);
                   try (ZipFile zip = new ZipFile(rebuilt)) {
                       assertTrue("Rebuilt APK is missing AndroidManifest.xml",
@@ -236,7 +242,9 @@ jobs:
                   File verifyTree = new File(work, "verify-decoded");
                   Config verifyConfig = ApktoolAndroid.configure(context);
                   verifyConfig.setDecodeSources(Config.DecodeSources.NONE);
+                  android.util.Log.i("AppStudioApktoolSmoke", "START verify decode");
                   new ApkDecoder(rebuilt, verifyConfig).decode(verifyTree);
+                  android.util.Log.i("AppStudioApktoolSmoke", "DONE verify decode");
                   File verifyManifest = new File(verifyTree, "AndroidManifest.xml");
                   Document verified;
                   try (InputStream manifestInput = new java.io.FileInputStream(verifyManifest)) {
@@ -272,7 +280,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
           disable-animations: true
