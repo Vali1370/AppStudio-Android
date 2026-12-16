@@ -196,6 +196,7 @@ jobs:
                   assertTrue("Decoded AndroidManifest.xml is missing", manifest.isFile());
 
                   DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+                  factory.setNamespaceAware(true);
                   factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
                   factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
                   factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
