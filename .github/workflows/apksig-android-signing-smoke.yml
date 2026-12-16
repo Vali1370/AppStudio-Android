@@ -118,6 +118,9 @@ jobs:
           package com.appstudio.mobile;
 
           import android.content.Context;
+          import android.content.ContentValues;
+          import android.net.Uri;
+          import android.provider.MediaStore;
           import androidx.test.ext.junit.runners.AndroidJUnit4;
           import androidx.test.platform.app.InstrumentationRegistry;
           import com.android.apksig.ApkSigner;
@@ -177,6 +180,29 @@ jobs:
                   ApkVerifier.Result result = new ApkVerifier.Builder(output).build().verify();
                   assertTrue("On-device ApkVerifier errors: " + result.getErrors(), result.isVerified());
                   assertTrue("Signed APK must be exportable for host verification", output.canRead());
+
+                  // Keep the result outside app-private storage: Android's test
+                  // harness uninstalls the target package after instrumentation.
+                  ContentValues values = new ContentValues();
+                  values.put(MediaStore.Downloads.DISPLAY_NAME, "appstudio-apksig-smoke.apk");
+                  values.put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");
+                  values.put(MediaStore.Downloads.RELATIVE_PATH, "Download/AppStudio");
+                  values.put(MediaStore.Downloads.IS_PENDING, 1);
+                  Uri exported = targetContext.getContentResolver().insert(
+                          MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                  assertTrue("Could not create shared APK export", exported != null);
+                  try (InputStream signed = new java.io.FileInputStream(output);
+                       java.io.OutputStream destination =
+                               targetContext.getContentResolver().openOutputStream(exported, "w")) {
+                      assertTrue("Could not open shared APK export", destination != null);
+                      byte[] buffer = new byte[64 * 1024];
+                      int count;
+                      while ((count = signed.read(buffer)) != -1) destination.write(buffer, 0, count);
+                  }
+                  ContentValues published = new ContentValues();
+                  published.put(MediaStore.Downloads.IS_PENDING, 0);
+                  targetContext.getContentResolver().update(exported, published, null, null);
+                  android.util.Log.i("AppStudioApkSigSmoke", "EXPORTED_URI=" + exported);
               }
           }
           JAVA
@@ -237,9 +263,8 @@ jobs:
             fi
             sleep 2
           done
-          echo "Exporting APK from target app-private files via run-as..."
-          adb -s emulator-5554 shell run-as com.appstudio.mobile ls -l files/appstudio-apksig-smoke.apk
-          adb -s emulator-5554 exec-out run-as com.appstudio.mobile cat files/appstudio-apksig-smoke.apk > "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
+          echo "Exporting APK from shared Downloads storage..."
+          adb -s emulator-5554 pull /sdcard/Download/AppStudio/appstudio-apksig-smoke.apk "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           test -s "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           file "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
           unzip -t "$RUNNER_TEMP/appstudio-apksig-smoke.apk"
