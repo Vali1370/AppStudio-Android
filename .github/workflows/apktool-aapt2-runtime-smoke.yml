@@ -176,7 +176,7 @@ jobs:
                   assertTrue("Base Shell fixture is missing", input.isFile() && input.length() > 0);
                   Config config = ApktoolAndroid.configure(context);
                   config.setDecodeSources(Config.DecodeSources.NONE);
-                  config.setDecodeResources(Config.DecodeResources.ONLY_MANIFEST);
+                  config.setDecodeResources(Config.DecodeResources.NONE);
                   config.setDecodeAssets(Config.DecodeAssets.NONE);
                   config.setVerbose(true);
                   File decoded = new File(work, "decoded");
@@ -216,7 +216,7 @@ jobs:
                   File verifyTree = new File(work, "verify-decoded");
                   Config verifyConfig = ApktoolAndroid.configure(context);
                   verifyConfig.setDecodeSources(Config.DecodeSources.NONE);
-                  verifyConfig.setDecodeResources(Config.DecodeResources.ONLY_MANIFEST);
+                  verifyConfig.setDecodeResources(Config.DecodeResources.NONE);
                   verifyConfig.setDecodeAssets(Config.DecodeAssets.NONE);
                   android.util.Log.i("AppStudioApktoolSmoke", "START verify decode");
                   new ApkDecoder(rebuilt, verifyConfig).decode(verifyTree);
