@@ -357,7 +357,7 @@ object ProjectPackageExporter {
         }
 
         require(appGradle.contains("compileSdk 35") &&
-            appGradle.contains("minSdk 24") &&
+            appGradle.contains("minSdk 29") &&
             appGradle.contains("targetSdk 35")
         ) { "تنظیمات SDK در فایل Gradle خروجی معتبر نیست." }
     }
