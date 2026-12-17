@@ -48,6 +48,8 @@ object AppStudioBuildEngine {
         val workspace = File(appContext.filesDir, "appstudio-builds/$projectId")
         val assetsDir = File(workspace, "src/main/assets")
         val resourcesDir = File(workspace, "src/main/res")
+        assetsDir.deleteRecursively()
+        resourcesDir.deleteRecursively()
         assetsDir.mkdirs()
         resourcesDir.mkdirs()
 
