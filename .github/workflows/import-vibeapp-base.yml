@@ -232,16 +232,16 @@ jobs:
           root = Path(sys.argv[1])
           p = root / "build.gradle.kts"
           source = p.read_text()
-          plugin = "        alias(libs.plugins.vanniktech.maven.publish) apply false\\n"
+          plugin = "        alias(libs.plugins.vanniktech.maven.publish) apply false\n"
           if plugin in source:
               source = source.replace(plugin, "", 1)
           hook = (
-              "    if (project.name in mavenProjects && JavaVersion.current().isJava11Compatible) {\\n"
-              "        apply(from = \\"\u0024{rootProject.projectDir}/gradle/scripts/publishing.gradle\\")\\n"
-              "    }\\n"
+              "    if (project.name in mavenProjects && JavaVersion.current().isJava11Compatible) {\n"
+              "        apply(from = \"${rootProject.projectDir}/gradle/scripts/publishing.gradle\")\n"
+              "    }\n"
           )
           if hook in source:
-              source = source.replace(hook, "    // Publication hook omitted in local CI runtime build.\\n", 1)
+              source = source.replace(hook, "    // Publication hook omitted in local CI runtime build.\n", 1)
           p.write_text(source)
           PY
           (cd "$SOURCE" && ./gradlew :brut.apktool:apktool-android:collectRuntimeJars --no-daemon --stacktrace)
