@@ -270,6 +270,11 @@ jobs:
         run: |
           set -euo pipefail
           gradle --no-daemon app:assembleDebug app:testDebugUnitTest :build-engine:test
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -q "lib/arm64-v8a/libaapt2.so"
+          unzip -l "$APK" | grep -q "lib/armeabi-v7a/libaapt2.so"
+          echo "Verified: packaged APK contains AAPT2 native libraries for ARM64 and ARMv7."
 
       - name: Upload APK and engine test reports
         if: always()
