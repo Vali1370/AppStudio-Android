@@ -160,6 +160,11 @@ jobs:
               }
           }
 
+          // Remove the legacy duplicate annotation jar pulled by sdklib 25.3.0.
+          configurations.configureEach {
+              exclude(group = "com.intellij", module = "annotations")
+          }
+
           dependencies {
               implementation("androidx.core:core-ktx:1.15.0")
               implementation(project(":build-tools:common"))
