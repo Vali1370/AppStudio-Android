@@ -137,7 +137,7 @@ object ProjectPackageExporter {
                         compileSdk 35
                         defaultConfig {
                             applicationId '$packageId'
-                            minSdk 24
+                            minSdk 29
                             targetSdk 35
                             versionCode ${versionCodeInput}
                             versionName '$versionName'
