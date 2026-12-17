@@ -203,8 +203,21 @@ jobs:
                   transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
                   transformer.setOutputProperty(OutputKeys.INDENT, "yes");
                   transformer.transform(new DOMSource(document), new StreamResult(manifest));
+                  // ApkBuilder copies a raw resources.arsc and returns before rebuilding an edited
+                  // text manifest. First preserve the resource table in its build output, then
+                  // remove only the decoded copy so a second pass compiles the edited manifest.
+                  File resourcePass = new File(work, "resource-pass.apk");
+                  android.util.Log.i("AppStudioApktoolSmoke", "START resource-table preservation pass");
+                  new ApkBuilder(decoded, config).build(resourcePass);
+                  assertTrue("Resource-table preservation pass failed", resourcePass.isFile() && resourcePass.length() > 0);
+                  assertTrue("Resource-table pass did not preserve resources.arsc",
+                      new ZipFile(resourcePass).getEntry("resources.arsc") != null);
+                  assertTrue("Unexpected manifest in resource-only pass",
+                      new ZipFile(resourcePass).getEntry("AndroidManifest.xml") == null);
+                  assertTrue("Could not remove decoded resources.arsc to enable manifest-only rebuild",
+                      new File(decoded, "resources.arsc").delete());
                   File rebuilt = new File(work, "rebuilt.apk");
-                  android.util.Log.i("AppStudioApktoolSmoke", "START rebuild");
+                  android.util.Log.i("AppStudioApktoolSmoke", "START manifest rebuild pass");
                   new ApkBuilder(decoded, config).build(rebuilt);
                   android.util.Log.i("AppStudioApktoolSmoke", "DONE rebuild bytes=" + rebuilt.length());
                   assertTrue("Apktool did not create rebuilt APK", rebuilt.isFile() && rebuilt.length() > 0);
