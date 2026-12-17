@@ -2,7 +2,6 @@ package com.appstudio.mobile.build
 
 import android.content.Context
 import android.os.Build
-import com.tyron.common.ApplicationProvider
 import com.vibe.build.engine.apk.AndroidApkBuilder
 import com.vibe.build.engine.compiler.JavacCompiler
 import com.vibe.build.engine.dex.D8DexConverter
@@ -28,6 +27,7 @@ object AppStudioBuildEngine {
         packageName: String,
         html: String,
         media: List<AppStudioBuildMedia> = emptyList(),
+        launcherIconPng: ByteArray? = null,
         versionCode: Int = 1,
         versionName: String = "1.0",
     ): BuildResult = withContext(Dispatchers.IO) {
@@ -40,25 +40,39 @@ object AppStudioBuildEngine {
         require(projectId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) {
             "شناسه پروژه نامعتبر است."
         }
+        require(appLabel.isNotBlank() && appLabel.length <= 40) { "نام برنامه باید بین ۱ تا ۴۰ نویسه باشد." }
         require(versionCode > 0) { "کد نسخه باید مثبت باشد." }
+        require(versionName.matches(Regex("[A-Za-z0-9.+-]{1,32}"))) { "نام نسخه معتبر نیست." }
 
         val appContext = context.applicationContext
-        ApplicationProvider.initialize(appContext)
-
         val workspace = File(appContext.filesDir, "appstudio-builds/$projectId")
         val assetsDir = File(workspace, "src/main/assets")
+        val resourcesDir = File(workspace, "src/main/res")
         assetsDir.mkdirs()
+        resourcesDir.mkdirs()
 
         val canonicalAssets = assetsDir.canonicalFile.toPath()
+        val seenPaths = mutableSetOf<String>()
+        var totalMediaBytes = 0L
         media.forEach { item ->
-            require(item.relativePath.isNotBlank()) { "مسیر رسانه خالی است." }
-            val target = File(assetsDir, item.relativePath).canonicalFile
-            require(target.toPath().startsWith(canonicalAssets)) {
-                "مسیر رسانه خارج از پوشه پروژه است."
-            }
+            require(item.relativePath.startsWith("assets/")) { "رسانه باید داخل پوشه assets باشد." }
+            require(seenPaths.add(item.relativePath)) { "مسیر رسانه تکراری است: ${item.relativePath}" }
+            val target = File(assetsDir, item.relativePath.removePrefix("assets/")).canonicalFile
+            require(target.toPath().startsWith(canonicalAssets)) { "مسیر رسانه خارج از پوشه پروژه است." }
             require(item.source.isFile) { "فایل رسانه پیدا نشد: ${item.relativePath}" }
+            require(item.source.length() in 1..(50L * 1024 * 1024)) { "هر فایل رسانه باید حداکثر ۵۰ مگابایت باشد." }
+            totalMediaBytes += item.source.length()
+            require(totalMediaBytes <= 200L * 1024 * 1024) { "حجم کل رسانه‌ها از ۲۰۰ مگابایت بیشتر است." }
             target.parentFile?.mkdirs()
             item.source.copyTo(target, overwrite = true)
+        }
+
+        if (launcherIconPng != null) {
+            require(launcherIconPng.isNotEmpty() && launcherIconPng.size <= 2 * 1024 * 1024) {
+                "فایل آیکون خالی یا بزرگ‌تر از ۲ مگابایت است."
+            }
+            val iconDir = File(resourcesDir, "mipmap-mdpi").apply { mkdirs() }
+            File(iconDir, "ic_launcher.png").writeBytes(launcherIconPng)
         }
 
         val safeLabel = appLabel
@@ -66,15 +80,17 @@ object AppStudioBuildEngine {
             .replace("<", "&lt;")
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
+            .replace("'", "&apos;")
+        val iconAttribute = if (launcherIconPng != null) "android:icon=\"@mipmap/ic_launcher\"" else ""
 
         val manifest = """
             <manifest xmlns:android="http://schemas.android.com/apk/res/android"
                 package="$packageName">
                 <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
-                <uses-permission android:name="android.permission.INTERNET" />
                 <application android:label="$safeLabel"
+                    $iconAttribute
                     android:allowBackup="false"
-                    android:usesCleartextTraffic="true"
+                    android:usesCleartextTraffic="false"
                     android:theme="@android:style/Theme.Material.Light.NoActionBar">
                     <activity android:name=".MainActivity" android:exported="true">
                         <intent-filter>
