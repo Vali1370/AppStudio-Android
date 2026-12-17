@@ -11,7 +11,8 @@ data class BuildRequirement(
     val path: String,
     val present: Boolean,
     val requiresExecutable: Boolean = false,
-    val executable: Boolean = true
+    val executable: Boolean = true,
+    val blocking: Boolean = true
 ) {
     val satisfied: Boolean
         get() = present && (!requiresExecutable || executable)
@@ -22,11 +23,11 @@ data class BuildEnvironmentReport(
     val availableBytes: Long
 ) {
     val readyByPresence: Boolean
-        get() = requirements.all { it.satisfied } &&
+        get() = requirements.filter { it.blocking }.all { it.satisfied } &&
             availableBytes >= BuildEnvironmentInspector.MIN_FREE_BYTES
 
     val missing: List<BuildRequirement>
-        get() = requirements.filterNot { it.satisfied }
+        get() = requirements.filter { it.blocking && !it.satisfied }
 
     val hasEnoughSpace: Boolean
         get() = availableBytes >= BuildEnvironmentInspector.MIN_FREE_BYTES
@@ -34,7 +35,10 @@ data class BuildEnvironmentReport(
     fun toPersianSummary(): String = buildString {
         appendLine("بررسی فایل‌های ابزار ساخت آفلاین")
         requirements.forEach { requirement ->
-            appendLine("${if (requirement.satisfied) "✓" else "✗"} ${requirement.label}")
+            appendLine("${if (requirement.satisfied) "✓" else if (!requirement.blocking) "?" else "✗"} ${requirement.label}")
+            if (!requirement.blocking && !requirement.present) {
+                appendLine("  نامزد اختیاری است؛ اجرای آن روی Android هنوز تأیید نشده.")
+            }
             if (requirement.present && requirement.requiresExecutable && !requirement.executable) {
                 appendLine("  مجوز اجرا وجود ندارد: ${requirement.path}")
             }
@@ -59,7 +63,8 @@ object BuildEnvironmentInspector {
             path = file.absolutePath,
             present = file.isFile || file.isDirectory,
             requiresExecutable = requiresExecutable,
-            executable = file.canExecute()
+            executable = file.canExecute(),
+            blocking = true
         )
 
     private fun moduleRequirement(label: String, releaseFile: File, moduleName: String): BuildRequirement {
@@ -82,18 +87,25 @@ object BuildEnvironmentInspector {
         val gradleHome = File(root, "gradle-user-home")
         val buildTools = File(sdk, "build-tools/35.0.0")
         val javaRuntime = File(nativeLibraryDir, "libappstudio_java.so")
+        val aapt2 = File(nativeLibraryDir, "libappstudio_aapt2.so")
+        val zipalign = File(nativeLibraryDir, "libappstudio_zipalign.so")
         val jdk = File(root, "jdk")
-        val gradle = File(root, "gradle/gradle-8.9/bin/gradle")
+        // Invoke Gradle's launcher through the Android/ARM64 JVM. Do not execute
+        // the Gradle shell script from app-private storage on Android 14.
+        val gradleLauncher = File(root, "gradle/gradle-8.9/lib/gradle-launcher-8.9.jar")
+        val d8 = File(buildTools, "lib/d8.jar")
+        val apksigner = File(buildTools, "lib/apksigner.jar")
         val checks = listOf(
             requirement("محیط اجرای Java مخصوص Android/ARM64", javaRuntime, requiresExecutable = true),
             requirement("فایل ماژول‌های Java محلی", File(jdk, "lib/modules")),
             moduleRequirement("ماژول کامپایلر Java (jdk.compiler)", File(jdk, "release"), "jdk.compiler"),
-            requirement("Gradle 8.9 محلی", gradle, requiresExecutable = true),
+            requirement("فایل ماژول کامپایلر Java", File(jdk, "jmods/jdk.compiler.jmod")),
+            requirement("راه‌انداز Gradle 8.9 برای اجرای JVM", gradleLauncher),
             requirement("Android SDK Platform 35", File(sdk, "platforms/android-35/android.jar")),
-            requirement("ابزار AAPT2", File(buildTools, "aapt2"), requiresExecutable = true),
-            requirement("ابزار D8", File(buildTools, "d8"), requiresExecutable = true),
-            requirement("ابزار امضای APK", File(buildTools, "apksigner"), requiresExecutable = true),
-            requirement("ابزار ZIP alignment", File(buildTools, "zipalign"), requiresExecutable = true),
+            requirement("ابزار بومی AAPT2 در مسیر nativeLibraryDir", aapt2, requiresExecutable = true),
+            requirement("کتابخانه D8 برای اجرای JVM", d8),
+            requirement("کتابخانه apksigner (نامزد؛ اجرای روی Android تأیید نشده)", apksigner).copy(blocking = false),
+            requirement("ابزار بومی ZIP alignment در مسیر nativeLibraryDir", zipalign, requiresExecutable = true),
             requirement("Android Gradle Plugin 8.7.3 cache", File(gradleHome, "caches/modules-2/files-2.1/com.android.tools.build/gradle/8.7.3"))
         )
         return BuildEnvironmentReport(checks, availableBytes)

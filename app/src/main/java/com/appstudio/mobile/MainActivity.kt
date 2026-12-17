@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.input.pointer.pointerInput
 
 private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
@@ -43,7 +45,8 @@ private data class CanvasBlock(
     val text: String,
     val textColor: String = "#172033",
     val backgroundColor: String = "#FFFFFF",
-    val fontSize: Int = 18
+    val fontSize: Int = 18,
+    val id: String = java.util.UUID.randomUUID().toString()
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -53,6 +56,56 @@ private fun colorFromHex(value: String): Color = try {
 private fun String.escapeHtml(): String = replace("&", "&amp;")
     .replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&#39;")
+
+internal fun htmlSnippetTemplates(): List<Pair<String, String>> = listOf(
+    "عنوان" to "<h1>عنوان جدید</h1>",
+    "متن" to "<p>متن خود را اینجا بنویسید.</p>",
+    "دکمه" to "<button type=\"button\">دکمه جدید</button>",
+    "کارت" to "<section class=\"card\"><h2>عنوان کارت</h2><p>توضیحات کارت</p></section>",
+    "فرم" to """<form class="contact-form" action="#" method="post">
+  <label for="full-name">نام</label>
+  <input id="full-name" name="name" type="text" required>
+  <label for="email">ایمیل</label>
+  <input id="email" name="email" type="email" required>
+  <label for="message">پیام</label>
+  <textarea id="message" name="message" rows="4"></textarea>
+  <button type="submit">ارسال</button>
+</form>""",
+    "جدول" to """<div class="table-wrap" style="overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse">
+    <thead><tr><th>عنوان</th><th>توضیحات</th><th>وضعیت</th></tr></thead>
+    <tbody><tr><td>مورد اول</td><td>شرح نمونه</td><td>فعال</td></tr></tbody>
+  </table>
+</div>""",
+    "منو" to """<nav aria-label="منوی اصلی">
+  <a href="#home">خانه</a>
+  <a href="#about">درباره ما</a>
+  <a href="#contact">تماس</a>
+</nav>"""
+)
+
+internal fun appendHtmlSnippet(document: String, snippet: String): String {
+    if (document.isBlank()) {
+        return """<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صفحه جدید</title>
+</head>
+<body>
+$snippet
+</body>
+</html>"""
+    }
+    val closingBody = Regex("</body\\s*>", RegexOption.IGNORE_CASE).find(document)
+    return if (closingBody != null) {
+        document.substring(0, closingBody.range.first) + snippet + "\n" +
+            document.substring(closingBody.range.first)
+    } else {
+        document.trimEnd() + "\n" + snippet
+    }
+}
 
 private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
     val safeTitle = title.escapeHtml()
@@ -97,7 +150,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optString("kind"), item.optString("text"),
                 item.optString("textColor", "#172033"),
                 item.optString("backgroundColor", "#FFFFFF"),
-                item.optInt("fontSize", 18).coerceIn(10, 48)
+                item.optInt("fontSize", 18).coerceIn(10, 48),
+                item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -109,7 +163,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
         array.put(JSONObject().put("kind", block.kind).put("text", block.text)
                 .put("textColor", block.textColor)
                 .put("backgroundColor", block.backgroundColor)
-                .put("fontSize", block.fontSize))
+                .put("fontSize", block.fontSize)
+                .put("id", block.id))
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .edit().putString("visual_canvas", array.toString()).apply()
@@ -118,7 +173,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
 private data class ManagedFile(
     val uri: String,
     val category: String,
-    val displayName: String
+    val displayName: String,
+    val projectId: String = ""
 )
 
 private fun loadManagedFiles(context: Context): List<ManagedFile> {
@@ -131,7 +187,8 @@ private fun loadManagedFiles(context: Context): List<ManagedFile> {
             ManagedFile(
                 item.getString("uri"),
                 item.optString("category", "سایر"),
-                item.optString("displayName", "فایل بدون نام")
+                item.optString("displayName", "فایل بدون نام"),
+                item.optString("projectId", "")
             )
         }
     } catch (_: Exception) {
@@ -147,6 +204,7 @@ private fun saveManagedFiles(context: Context, files: List<ManagedFile>) {
                 .put("uri", file.uri)
                 .put("category", file.category)
                 .put("displayName", file.displayName)
+                .put("projectId", file.projectId)
         )
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
@@ -228,13 +286,13 @@ private fun AppStudioApp() {
     val initialExportSettings = remember(exportSettingsStore) { exportSettingsStore.load() }
     var selectedTab by remember { mutableStateOf("ساخت") }
     var selectedFileType by remember { mutableStateOf("عکس") }
-    var files by remember { mutableStateOf(loadManagedFiles(context)) }
     var projects by remember {
         mutableStateOf(ProjectRepository.load(context).ifEmpty {
             listOf(ProjectRepository.create(context, "پروژه من"))
         })
     }
     var activeProjectId by remember { mutableStateOf(projects.firstOrNull()?.id) }
+    var files by remember { mutableStateOf(loadManagedFiles(context).filter { it.projectId == projects.firstOrNull()?.id }) }
     var projectName by remember { mutableStateOf("") }
     var showProjectDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -251,7 +309,7 @@ private fun AppStudioApp() {
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -260,10 +318,9 @@ private fun AppStudioApp() {
 
     fun persistWorkspace(updatedHtml: String = html, updatedBlocks: List<CanvasBlock> = canvasBlocks) {
         val current = projects.firstOrNull { it.id == activeProjectId } ?: return
-        val storedBlocks = updatedBlocks.mapIndexed { index, block ->
-            val oldId = current.blocks.getOrNull(index)?.id
+        val storedBlocks = updatedBlocks.map { block ->
             StudioBlock(
-                oldId ?: "block-$index-" + System.currentTimeMillis(),
+                block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize
             )
         }
@@ -273,9 +330,10 @@ private fun AppStudioApp() {
 
     fun openProject(project: StudioProject) {
         activeProjectId = project.id
+        files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
@@ -407,16 +465,20 @@ private fun AppStudioApp() {
             } catch (_: SecurityException) {
                 // Some document providers do not offer persistable grants.
             }
+            val projectId = activeProjectId ?: throw IllegalStateException("ابتدا یک پروژه انتخاب کنید.")
+            val displayName = queryDisplayName(context, selectedUri)
+            val assetRef = context.contentResolver.openInputStream(selectedUri)?.use { input ->
+                ProjectAssets.storeFile(context, projectId, displayName, context.contentResolver.getType(selectedUri), input)
+            } ?: throw IllegalStateException("خواندن فایل انتخاب‌شده ممکن نشد.")
             val newFile = ManagedFile(
-                uri = selectedUri.toString(),
+                uri = assetRef,
                 category = selectedFileType,
-                displayName = queryDisplayName(context, selectedUri)
+                displayName = displayName,
+                projectId = projectId
             )
-            if (files.none { it.uri == newFile.uri }) {
-                files = files + newFile
-                saveManagedFiles(context, files)
-            }
-            notice = "فایل به فهرست منابع اضافه شد."
+            files = files + newFile
+            saveManagedFiles(context, loadManagedFiles(context).filterNot { it.projectId == projectId } + files)
+            notice = "فایل در منابع داخلی همین پروژه ذخیره شد و برای بسته‌بندی آفلاین آماده است."
         }
     }
 
@@ -584,16 +646,25 @@ private fun AppStudioApp() {
                                         Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
                                             Text(file.displayName, fontSize = 12.sp, maxLines = 2, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                                             Text(file.category, fontSize = 10.sp, color = Color(0xFF8792A8))
+                                            Text(
+                                                ProjectAssets.relativePath(file.uri),
+                                                fontSize = 9.sp,
+                                                color = Color(0xFF64748B),
+                                                maxLines = 1
+                                            )
+                                        }
+                                        IconButton(onClick = {
+                                            val relativePath = ProjectAssets.relativePath(file.uri)
+                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("مسیر منبع پروژه", relativePath))
+                                            notice = "مسیر $relativePath کپی شد؛ آن را در src یا url فایل HTML/CSS قرار دهید."
+                                        }) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "کپی مسیر فایل", tint = Color(0xFF315FEA))
                                         }
                                         IconButton(onClick = {
                                             files = files.filterNot { it.uri == file.uri }
-                                            saveManagedFiles(context, files)
-                                            try {
-                                                context.contentResolver.releasePersistableUriPermission(
-                                                    Uri.parse(file.uri),
-                                                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                                )
-                                            } catch (_: Exception) { }
+                                            saveManagedFiles(context, loadManagedFiles(context).filterNot { it.projectId == file.projectId } + files)
+                                            ProjectAssets.deleteAsset(context, file.projectId, file.uri)
                                         }) {
                                             Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل", tint = Color(0xFFDC6470))
                                         }
@@ -891,6 +962,25 @@ private fun AppStudioApp() {
                                     }
                                     Text("${html.length} نویسه", color = Color(0xFF8792A8), fontSize = 11.sp)
                                 }
+                                Row(
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    htmlSnippetTemplates().forEach { (label, snippet) ->
+                                        TextButton(
+                                            onClick = {
+                                                val updatedHtml = appendHtmlSnippet(html, snippet)
+                                                html = updatedHtml
+                                                persistWorkspace(updatedHtml = updatedHtml)
+                                                notice = "بلوک «$label» به صفحه اضافه شد."
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                        ) {
+                                            Text("+ $label", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     color = Color(0xFF111827),
@@ -922,6 +1012,47 @@ private fun AppStudioApp() {
                                             unfocusedLabelColor = Color(0xFF9CA3AF)
                                         )
                                     )
+                                }
+                                val projectAssets = files.filter { it.projectId == activeProjectId }
+                                if (projectAssets.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Text("درج منبع در HTML", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                        Text("با انتخاب فایل، کد مناسب آن در انتهای بدنه صفحه قرار می‌گیرد.", color = Color(0xFF8792A8), fontSize = 11.sp)
+                                        Row(
+                                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            projectAssets.forEach { asset ->
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val relativePath = ProjectAssets.relativePath(asset.uri)
+                                                        val safeName = asset.displayName.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+                                                        val snippet = when (asset.displayName.substringAfterLast('.', "").lowercase()) {
+                                                            "jpg", "jpeg", "png", "webp", "gif" -> "<img src=\"$relativePath\" alt=\"$safeName\" style=\"max-width:100%;height:auto\">"
+                                                            "mp3", "m4a", "wav", "ogg" -> "<audio controls src=\"$relativePath\"></audio>"
+                                                            "mp4", "webm" -> "<video controls playsinline src=\"$relativePath\" style=\"max-width:100%\"></video>"
+                                                            "pdf" -> "<iframe src=\"$relativePath\" title=\"$safeName\" style=\"width:100%;height:70vh\"></iframe>"
+                                                            "css" -> "<link rel=\"stylesheet\" href=\"$relativePath\">"
+                                                            "js" -> "<script src=\"$relativePath\"></script>"
+                                                            "ttf", "otf", "woff", "woff2" -> "<style>@font-face{font-family:'ProjectFont';src:url('$relativePath')} body{font-family:'ProjectFont',sans-serif}</style>"
+                                                            else -> "<a href=\"$relativePath\">$safeName</a>"
+                                                        }
+                                                        val bodyEnd = html.indexOf("</body>", ignoreCase = true)
+                                                        val updatedHtml = if (bodyEnd >= 0) html.substring(0, bodyEnd) + "\n$snippet\n" + html.substring(bodyEnd) else html + "\n$snippet\n"
+                                                        html = updatedHtml
+                                                        persistWorkspace(updatedHtml = updatedHtml)
+                                                        notice = "کد ${asset.displayName} به HTML اضافه شد."
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Add, null, modifier = Modifier.size(15.dp))
+                                                    Spacer(Modifier.width(5.dp))
+                                                    Text(asset.displayName, fontSize = 11.sp, maxLines = 1)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                                 Button(
                                     onClick = { showPreview = true },
@@ -1331,6 +1462,7 @@ private fun VisualEditorScreen(
     onDelete: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
     Column(
         modifier.background(Color(0xFFF4F6FC)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1395,8 +1527,28 @@ private fun VisualEditorScreen(
                 }
                 blocks.forEachIndexed { index, block ->
                     val selected = selectedIndex == index
+                    var dragOffset by remember(index) { mutableFloatStateOf(0f) }
                     Card(
-                        modifier = Modifier.fillMaxWidth().clickable { onSelect(index) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(index, blocks.size) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragEnd = { dragOffset = 0f },
+                                    onDragCancel = { dragOffset = 0f }
+                                ) { change, dragAmount ->
+                                    change.consume()
+                                    dragOffset += dragAmount.y
+                                    val threshold = with(density) { 52.dp.toPx() }
+                                    if (dragOffset >= threshold && index < blocks.lastIndex) {
+                                        onMove(index, 1)
+                                        dragOffset = 0f
+                                    } else if (dragOffset <= -threshold && index > 0) {
+                                        onMove(index, -1)
+                                        dragOffset = 0f
+                                    }
+                                }
+                            }
+                            .clickable { onSelect(index) },
                         border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF315FEA)) else null,
                         colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFEAF0FF) else Color(0xFFF7F8FC)),
                         shape = RoundedCornerShape(15.dp)
@@ -1416,6 +1568,12 @@ private fun VisualEditorScreen(
                                     else -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                 }
                             }
+                            Icon(
+                                Icons.Default.DragHandle,
+                                contentDescription = "برای جابه‌جایی، لمس طولانی و بکشید",
+                                tint = Color(0xFF9AA8BD),
+                                modifier = Modifier.size(22.dp)
+                            )
                             if (selected) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF315FEA), modifier = Modifier.size(18.dp))
                         }
                     }

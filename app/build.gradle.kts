@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.Exec
 
 plugins {
@@ -52,6 +53,16 @@ tasks.configureEach {
     if (name == "mergeDebugJniLibFolders" || name == "mergeDebugNativeLibs") {
         dependsOn(buildNativeProbe)
     }
+}
+// Robolectric fetches instrumented Android SDK jars outside Gradle dependency resolution.
+// GitHub runners can receive HTTP 429 for the large android-all-instrumented artifacts on
+// Maven Central. Use Google's mirror, which Robolectric's own upstream CI also prioritizes
+// for these SDK jars, to avoid rate-limited downloads during unit tests.
+tasks.withType<Test>().configureEach {
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2"
+    )
 }
 android {
     namespace = "com.appstudio.mobile"

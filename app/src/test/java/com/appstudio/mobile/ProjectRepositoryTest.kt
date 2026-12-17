@@ -1,0 +1,122 @@
+package com.appstudio.mobile
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class ProjectRepositoryTest {
+
+
+    @Test
+    fun importedProjectAssetIsCopiedAndIncludedInOfflineBundle() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val payload = "offline-audio-fixture".toByteArray(Charsets.UTF_8)
+        val reference = ProjectAssets.storeFile(
+            context = context,
+            projectId = projectId,
+            displayName = "voice-sample.mp3",
+            mimeType = "audio/mpeg",
+            input = java.io.ByteArrayInputStream(payload)
+        )
+        try {
+            assertTrue(ProjectAssets.isStoredAsset(reference))
+            assertTrue(ProjectAssets.relativePath(reference).startsWith("assets/"))
+            val exported = ProjectAssets.exportEntries(context, projectId)
+            assertEquals(1, exported.size)
+            assertTrue(exported.single().first.endsWith(".mp3"))
+            assertTrue(exported.single().second.contentEquals(payload))
+        } finally {
+            ProjectAssets.deleteProject(context, projectId)
+        }
+    }
+
+    @Test
+    fun standaloneHtmlExportEmbedsReferencedAudioAndLeavesMissingAssetsUntouched() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val payload = "offline-audio-export".toByteArray(Charsets.UTF_8)
+        val reference = ProjectAssets.storeFile(
+            context = context,
+            projectId = projectId,
+            displayName = "voice.mp3",
+            mimeType = "audio/mpeg",
+            input = java.io.ByteArrayInputStream(payload)
+        )
+        val fontPayload = "offline-font-export".toByteArray(Charsets.UTF_8)
+        val fontReference = ProjectAssets.storeFile(
+            context = context,
+            projectId = projectId,
+            displayName = "sample.woff2",
+            mimeType = "font/woff2",
+            input = java.io.ByteArrayInputStream(fontPayload)
+        )
+        try {
+            val relativePath = ProjectAssets.relativePath(reference)
+            val fontRelativePath = ProjectAssets.relativePath(fontReference)
+            val html = """<html><head><style>@font-face{font-family:Sample;src:url('$fontRelativePath')}</style></head><body><audio controls src="$relativePath"></audio><img src="assets/missing.png"></body></html>"""
+            val exported = ProjectAssets.exportHtml(context, projectId, html)
+            val expected = android.util.Base64.encodeToString(payload, android.util.Base64.NO_WRAP)
+            val expectedFont = android.util.Base64.encodeToString(fontPayload, android.util.Base64.NO_WRAP)
+            assertTrue(exported.contains("src=\"data:audio/mpeg;base64,$expected\""))
+            assertTrue(exported.contains("url(\"data:font/woff2;base64,$expectedFont\")"))
+            assertTrue(exported.contains("src=\"assets/missing.png\""))
+            assertTrue(!exported.contains(relativePath))
+        } finally {
+            ProjectAssets.deleteProject(context, projectId)
+        }
+    }
+
+    @Test
+    fun projectBlockIdsSurviveLocalSaveAndReload() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val firstBlockId = java.util.UUID.randomUUID().toString()
+        val secondBlockId = java.util.UUID.randomUUID().toString()
+        val project = StudioProject(
+            id = projectId,
+            name = "شناسه‌های پایدار",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = ProjectRepository.defaultHtml(),
+            blocks = listOf(
+                StudioBlock(firstBlockId, "text", "اول"),
+                StudioBlock(secondBlockId, "button", "دوم")
+            )
+        )
+
+        ProjectRepository.save(context, listOf(project))
+
+        val restored = ProjectRepository.load(context).single { it.id == projectId }
+        assertEquals(listOf(firstBlockId, secondBlockId), restored.blocks.map { it.id })
+    }
+
+    @Test
+    fun defaultStarterPageIncludesResponsiveSectionsAndWorkingInteractionHooks() {
+        val html = ProjectRepository.defaultHtml("نمونه تست")
+
+        assertTrue(html.contains("<!doctype html>"))
+        assertTrue(html.contains("name=\"viewport\""))
+        assertTrue(html.contains("<nav aria-label=\"ناوبری اصلی\">"))
+        assertTrue(html.contains("id=\"features\""))
+        assertTrue(html.contains("id=\"contact\""))
+        assertTrue(html.contains("@media(max-width:560px)"))
+        assertTrue(html.contains("id=\"counterButton\""))
+        assertTrue(html.contains("addEventListener('click'"))
+        assertTrue(html.contains("addEventListener('input'"))
+        assertTrue(html.contains("<title>نمونه تست</title>"))
+    }
+
+    @Test
+    fun defaultStarterPageEscapesUserSuppliedTitle() {
+        val html = ProjectRepository.defaultHtml("<script>alert('x')</script>")
+
+        assertTrue(html.contains("&lt;script&gt;"))
+        assertTrue(!html.contains("<title><script>"))
+        assertTrue(!html.contains("<div class=\"brand\"><script>"))
+    }
+}

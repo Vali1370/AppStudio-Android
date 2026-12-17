@@ -1,0 +1,9 @@
+{
+  "format": "appstudio-base-shell-config",
+  "formatVersion": 1,
+  "appLabel": "AppStudio Base",
+  "applicationId": "com.appstudio.baseshell",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "entryPoint": "index.html"
+}

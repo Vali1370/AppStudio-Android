@@ -1,0 +1,346 @@
+name: Apktool Android decode and rebuild runtime smoke
+
+on:
+  push:
+    branches:
+      - work/jdk17-ndk29-toolchain-audit
+    paths:
+      - ".github/workflows/apktool-android-decode-build-smoke.yml"
+      - "base-shell/**"
+      - "app/build.gradle.kts"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  decode-rebuild:
+    name: Decode and rebuild Base Shell APK inside Android 14
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout AppStudio
+        uses: actions/checkout@v4
+
+      - name: Download pinned Apktool runtime bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 49250587886 \
+            --repo Vali1370/AppStudio-Android \
+            --name apktool-android-pinned-runtime-bundle \
+            --dir "$RUNNER_TEMP/apktool-bundle"
+          test -s "$RUNNER_TEMP/apktool-bundle/apktool-android-release.aar"
+          test -d "$RUNNER_TEMP/apktool-bundle/runtime"
+          test "$(find "$RUNNER_TEMP/apktool-bundle/runtime" -maxdepth 1 -name '*.jar' | wc -l)" -eq 29
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:?ANDROID_HOME is not set}"
+          echo "APPSTUDIO_ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: Set up JDK 17 and Gradle 8.9
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build Base Shell fixture
+        run: gradle :base-shell:assembleDebug --stacktrace
+
+      - name: Inject Apktool runtime and Android instrumentation test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs/apktool/runtime app/src/androidTest/assets \
+            app/src/androidTest/java/com/appstudio/mobile
+          cp "$RUNNER_TEMP/apktool-bundle/apktool-android-release.aar" app/libs/apktool/
+          cp "$RUNNER_TEMP/apktool-bundle/runtime/"*.jar app/libs/apktool/runtime/
+          cp base-shell/build/outputs/apk/debug/base-shell-debug.apk \
+            app/src/androidTest/assets/base-shell-fixture.apk
+
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("app/build.gradle.kts")
+          source = gradle.read_text()
+          android_anchor = "android {\n"
+          assert source.count(android_anchor) == 1
+          source = source.replace(
+              android_anchor,
+              android_anchor + "    packaging { jniLibs { useLegacyPackaging = true } }\n",
+              1,
+          )
+          dependency_anchor = "dependencies {\n"
+          source = source.replace(
+              dependency_anchor,
+              'configurations.configureEach { exclude(group = "com.google.guava", module = "listenablefuture") }\n' + dependency_anchor,
+              1,
+          )
+          assert source.count(dependency_anchor) == 1
+          source = source.replace(
+              dependency_anchor,
+              dependency_anchor
+              + '    implementation(files("libs/apktool/apktool-android-release.aar"))\n'
+              + '    implementation(fileTree("libs/apktool/runtime") {\n        include("*.jar")\n        exclude("listenablefuture-1.0.jar")\n    })\n'
+              + '    androidTestImplementation("androidx.test:runner:1.6.2")\n'
+              + '    androidTestImplementation("androidx.test.ext:junit:1.2.1")\n',
+              1,
+          )
+          source = source.replace(
+              "    defaultConfig {\n",
+              '    defaultConfig {\n'
+              '        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"\n',
+              1,
+          )
+          gradle.write_text(source)
+
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          anchor = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+          assert source.count(anchor) == 1
+          source = source.replace(
+              anchor,
+              '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+              'xmlns:tools="http://schemas.android.com/tools">\n'
+              '    <uses-sdk tools:overrideLibrary="brut.androlib.android" />',
+              1,
+          )
+          manifest.write_text(source)
+          PY
+
+          cat > app/src/androidTest/java/com/appstudio/mobile/ApktoolAndroidRuntimeSmokeTest.java <<'JAVA'
+          package com.appstudio.mobile;
+
+          import android.content.Context;
+          import android.util.Log;
+          import androidx.test.ext.junit.runners.AndroidJUnit4;
+          import androidx.test.platform.app.InstrumentationRegistry;
+          import brut.androlib.ApkBuilder;
+          import brut.androlib.ApkDecoder;
+          import brut.androlib.Config;
+          import brut.androlib.android.ApktoolAndroid;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.nio.charset.StandardCharsets;
+          import org.junit.Test;
+          import org.junit.runner.RunWith;
+          import static org.junit.Assert.assertTrue;
+
+          @RunWith(AndroidJUnit4.class)
+          public class ApktoolAndroidRuntimeSmokeTest {
+              private String replaceOnce(String source, String from, String to) {
+                  int first = source.indexOf(from);
+                  if (first < 0 || source.indexOf(from, first + from.length()) >= 0) {
+                      throw new AssertionError("Expected exactly one manifest token: " + from);
+                  }
+                  return source.substring(0, first) + to + source.substring(first + from.length());
+              }
+
+              private void copyFixture(Context context, File destination) throws Exception {
+                  try (InputStream input = InstrumentationRegistry.getInstrumentation()
+                          .getContext().getAssets().open("base-shell-fixture.apk");
+                       FileOutputStream output = new FileOutputStream(destination)) {
+                      byte[] buffer = new byte[64 * 1024];
+                      int count;
+                      while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                  }
+              }
+
+              private String readUtf8(File file) throws Exception {
+                  try (InputStream input = new java.io.FileInputStream(file);
+                       java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+                      byte[] buffer = new byte[8192];
+                      int count;
+                      while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                      return new String(output.toByteArray(), StandardCharsets.UTF_8);
+                  }
+              }
+
+              private void writeUtf8(File file, String value) throws Exception {
+                  try (FileOutputStream output = new FileOutputStream(file, false)) {
+                      output.write(value.getBytes(StandardCharsets.UTF_8));
+                      output.flush();
+                  }
+              }
+
+              @Test
+              public void decodesAndRebuildsBaseShellInsideAndroidProcess() throws Exception {
+                  Log.i("AppStudioApktoolSmoke", "PHASE 0: test entered");
+                  Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
+                  File work = new File(target.getCacheDir(), "apktool-runtime-smoke");
+                  assertTrue(work.mkdirs() || work.isDirectory());
+                  File input = new File(work, "input.apk");
+                  File decoded = new File(work, "decoded");
+                  File rebuilt = new File(target.getExternalFilesDir(null), "apktool-rebuilt.apk");
+                  copyFixture(target, input);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 1: fixture copied; bytes=" + input.length());
+
+                  Log.i("AppStudioApktoolSmoke", "PHASE 2: configuring ApktoolAndroid");
+                  Config config = ApktoolAndroid.configure(target);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 3: ApktoolAndroid configured");
+                  config.setForced(true);
+                  config.setJobs(2);
+                  // The Base Shell DEX is not being modified. Keep bytecode intact
+                  // instead of spending emulator time disassembling/reassembling Smali.
+                  config.setDecodeSources(Config.DecodeSources.NONE);
+                  config.setVerbose(true);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 3B: DEX decode disabled; raw DEX will be preserved");
+                  File aapt2 = new File(target.getApplicationInfo().nativeLibraryDir, "libaapt2.so");
+                  assertTrue("AAPT2 must be installed in nativeLibraryDir: " + aapt2,
+                      aapt2.canExecute());
+                  Log.i("AppStudioApktoolSmoke", "PHASE 4: AAPT2 executable=" + aapt2
+                      + " size=" + aapt2.length());
+
+                  Log.i("AppStudioApktoolSmoke", "PHASE 5: decoder starting");
+                  new ApkDecoder(input, config).decode(decoded);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 6: decoder completed");
+                  assertTrue("Decoded manifest must exist",
+                      new File(decoded, "AndroidManifest.xml").isFile());
+                  Log.i("AppStudioApktoolSmoke", "PHASE 7: decoded manifest exists");
+
+                  // Change the real binary-manifest identity fields before rebuilding.
+                  File decodedManifest = new File(decoded, "AndroidManifest.xml");
+                  String manifestText = readUtf8(decodedManifest);
+                  manifestText = replaceOnce(manifestText,
+                      "package=\"com.appstudio.baseshell\"",
+                      "package=\"com.example.offlineapp\"");
+                  manifestText = replaceOnce(manifestText,
+                      "android:versionCode=\"1\"",
+                      "android:versionCode=\"7\"");
+                  manifestText = replaceOnce(manifestText,
+                      "android:versionName=\"1.0.0\"",
+                      "android:versionName=\"2.5.0\"");
+                  manifestText = replaceOnce(manifestText,
+                      "android:label=\"AppStudio Base\"",
+                      "android:label=\"Offline Demo\"");
+                  assertTrue("Base Shell Activity class must remain in its original DEX namespace",
+                      manifestText.contains("android:name=\"com.appstudio.baseshell.MainActivity\""));
+                  writeUtf8(decodedManifest, manifestText);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 7B: manifest identity changed to "
+                      + "com.example.offlineapp / Offline Demo / 2.5.0");
+
+                  Log.i("AppStudioApktoolSmoke", "PHASE 8: builder starting");
+                  new ApkBuilder(decoded, config).build(rebuilt);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 9: builder completed");
+                  assertTrue("Rebuilt APK must be non-empty",
+                      rebuilt.isFile() && rebuilt.length() > 0);
+                  Log.i("AppStudioApktoolSmoke", "PHASE 10: rebuilt APK bytes=" + rebuilt.length());
+              }
+          }
+          JAVA
+
+      - name: Prepare emulator smoke script
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/run-apktool-smoke.sh" <<'BASH'
+          set -euo pipefail
+          timeout 3m adb -s emulator-5554 wait-for-device
+          timeout 3m adb -s emulator-5554 shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
+
+          # Wait for Binder services in one persistent Bash process.
+          system_services_ready=0
+          for attempt in $(seq 1 180); do
+            if adb -s emulator-5554 shell 'service check package' 2>&1 | grep -q 'found' \
+              && adb -s emulator-5554 shell 'service check activity' 2>&1 | grep -q 'found' \
+              && adb -s emulator-5554 shell 'cmd package list packages >/dev/null 2>&1' \
+              && adb -s emulator-5554 shell 'cmd activity get-current-user >/dev/null 2>&1'; then
+              system_services_ready=1
+              break
+            fi
+            if [ "$((attempt % 15))" -eq 0 ]; then
+              echo "Waiting for Android system services ($attempt/180)..."
+              adb -s emulator-5554 shell getprop sys.boot_completed || true
+            fi
+            sleep 2
+          done
+          if [ "$system_services_ready" -ne 1 ]; then
+            echo "Android system services did not become ready; collecting diagnostics."
+            adb -s emulator-5554 shell getprop | grep -E 'boot|init|zygote' || true
+            adb -s emulator-5554 shell service list || true
+            adb -s emulator-5554 logcat -d -t 1500 || true
+            exit 1
+          fi
+
+          set +e
+          ANDROID_SERIAL=emulator-5554 timeout 20m gradle connectedDebugAndroidTest --stacktrace --info
+          test_status=$?
+          adb -s emulator-5554 logcat -d -v time > "$RUNNER_TEMP/apktool-logcat.txt" || true
+          echo "----- Apktool instrumentation log markers -----"
+          grep -Ei "AppStudioApktoolSmoke|ApktoolAndroidRuntimeSmokeTest|AndroidRuntime|FATAL EXCEPTION|brut|aapt2" "$RUNNER_TEMP/apktool-logcat.txt" | tail -n 250 || true
+          if [ "$test_status" -ne 0 ]; then
+            echo "Android Apktool instrumentation failed or timed out (exit $test_status)."
+            exit "$test_status"
+          fi
+          set -e
+
+          adb -s emulator-5554 pull /sdcard/Android/data/com.appstudio.mobile/files/apktool-rebuilt.apk "$RUNNER_TEMP/apktool-rebuilt.apk"
+          test -s "$RUNNER_TEMP/apktool-rebuilt.apk"
+          BADGING="$(/usr/local/lib/android/sdk/build-tools/35.0.0/aapt dump badging "$RUNNER_TEMP/apktool-rebuilt.apk")"
+          echo "$BADGING"
+          echo "$BADGING" | grep -F "package: name='com.example.offlineapp' versionCode='7' versionName='2.5.0'"
+          echo "$BADGING" | grep -F "application-label:'Offline Demo'"
+          echo "$BADGING" | grep -F "launchable-activity: name='com.appstudio.baseshell.MainActivity'"
+
+          /usr/local/lib/android/sdk/build-tools/35.0.0/zipalign -f 4 "$RUNNER_TEMP/apktool-rebuilt.apk" "$RUNNER_TEMP/apktool-aligned.apk"
+          keytool -genkeypair -noprompt -storetype PKCS12 \
+            -keystore "$RUNNER_TEMP/apktool-smoke.p12" \
+            -storepass appstudio-smoke-only -keypass appstudio-smoke-only \
+            -alias appstudio-smoke -dname "CN=AppStudio Apktool Smoke,O=AppStudio,C=US" \
+            -keyalg RSA -keysize 2048 -validity 3650
+          /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner sign \
+            --ks "$RUNNER_TEMP/apktool-smoke.p12" \
+            --ks-pass pass:appstudio-smoke-only --key-pass pass:appstudio-smoke-only \
+            --out "$RUNNER_TEMP/apktool-signed.apk" "$RUNNER_TEMP/apktool-aligned.apk"
+          /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner verify --verbose "$RUNNER_TEMP/apktool-signed.apk"
+          adb -s emulator-5554 install "$RUNNER_TEMP/apktool-signed.apk"
+          adb -s emulator-5554 shell pm path com.example.offlineapp
+          adb -s emulator-5554 shell am start -W -n com.example.offlineapp/com.appstudio.baseshell.MainActivity
+          BASH
+          chmod +x "$RUNNER_TEMP/run-apktool-smoke.sh"
+
+      - name: Decode and rebuild APK in Android 14 emulator process
+        timeout-minutes: 35
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -accel off -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash "$RUNNER_TEMP/run-apktool-smoke.sh"
+
+      - name: Upload Android Apktool decode/rebuild evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apktool-android-decode-rebuild-smoke
+          path: |
+            ${{ runner.temp }}/apktool-rebuilt.apk
+            app/build/reports/androidTests/**
+            app/build/outputs/androidTest-results/**
+          if-no-files-found: warn
+          retention-days: 7

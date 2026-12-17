@@ -1,6 +1,7 @@
 package com.appstudio.mobile
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -19,6 +20,7 @@ object ProjectPackageExporter {
         versionNameInput: String = "1.0.0",
         versionCodeInput: Int = 1
     ): ByteArray {
+        launcherIconPng?.let(::validateLauncherIconPng)
         val packageId = packageIdInput.trim()
         require(isValidPackageId(packageId)) { "شناسه بسته معتبر نیست؛ نمونه: com.example.myapp" }
         val versionName = versionNameInput.trim()
@@ -26,6 +28,7 @@ object ProjectPackageExporter {
         require(versionCodeInput > 0) { "کد نسخه باید عدد صحیح مثبت باشد." }
         val safeLabel = appLabelInput.trim().ifBlank { project.name }.take(40)
         val html = ProjectAssets.exportHtml(context, project.id, project.html)
+        val assetEntries = ProjectAssets.exportEntries(context, project.id)
         val manifest = JSONObject()
             .put("format", "appstudio-android-project")
             .put("formatVersion", 1)
@@ -77,7 +80,11 @@ object ProjectPackageExporter {
                     pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
                     dependencyResolutionManagement {
                         repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-                        repositories { google(); mavenCentral() }
+                        repositories {
+                            maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+                            google()
+                            mavenCentral()
+                        }
                     }
                     rootProject.name = "${safeFileName(safeLabel)}"
                     include(":app")
@@ -146,6 +153,9 @@ object ProjectPackageExporter {
                             }
                         }
                     }
+                    dependencies {
+                        implementation 'androidx.webkit:webkit:1.12.1'
+                    }
                 """.trimIndent())
                 addText(zip, "app/src/main/AndroidManifest.xml", """
                     <?xml version="1.0" encoding="utf-8"?>
@@ -169,9 +179,11 @@ object ProjectPackageExporter {
                     package $packageId;
                     import android.app.Activity;
                     import android.os.Bundle;
+                    import android.webkit.WebResourceRequest;
                     import android.webkit.WebSettings;
                     import android.webkit.WebView;
                     import android.webkit.WebViewClient;
+                    import androidx.webkit.WebViewAssetLoader;
 
                     public class MainActivity extends Activity {
                         @Override
@@ -181,13 +193,28 @@ object ProjectPackageExporter {
                             WebSettings settings = webView.getSettings();
                             settings.setJavaScriptEnabled(true);
                             settings.setDomStorageEnabled(true);
-                            settings.setAllowFileAccess(true);
+                            settings.setAllowFileAccess(false);
                             settings.setAllowContentAccess(false);
                             settings.setAllowFileAccessFromFileURLs(false);
                             settings.setAllowUniversalAccessFromFileURLs(false);
-                            webView.setWebViewClient(new WebViewClient());
+
+                            WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                                .build();
+                            webView.setWebViewClient(new WebViewClient() {
+                                @Override
+                                public android.webkit.WebResourceResponse shouldInterceptRequest(
+                                        WebView view, WebResourceRequest request) {
+                                    return assetLoader.shouldInterceptRequest(request.getUrl());
+                                }
+
+                                @Override
+                                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                                    return !"appassets.androidplatform.net".equals(request.getUrl().getHost());
+                                }
+                            });
                             setContentView(webView);
-                            webView.loadUrl("file:///android_asset/index.html");
+                            webView.loadUrl("https://appassets.androidplatform.net/index.html");
                         }
                     }
                 """.trimIndent())
@@ -206,6 +233,7 @@ object ProjectPackageExporter {
                     """.trimIndent())
                 }
                 addText(zip, "app/src/main/assets/index.html", html)
+                assetEntries.forEach { (path, bytes) -> addBytes(zip, path, bytes) }
             }
             buffer.toByteArray().also { archive ->
                 validateArchive(archive, packageId, appLabel, versionName, versionCodeInput)
@@ -301,8 +329,11 @@ object ProjectPackageExporter {
         require(mainActivity.startsWith("package $packageId;")) {
             "package در MainActivity با شناسه بسته مطابقت ندارد."
         }
-        require(mainActivity.contains("file:///android_asset/index.html")) {
-            "مسیر بارگذاری HTML در MainActivity معتبر نیست."
+        require(mainActivity.contains("https://appassets.androidplatform.net/index.html") &&
+            mainActivity.contains("WebViewAssetLoader") &&
+            mainActivity.contains("setAllowFileAccess(false)")
+        ) {
+            "پوسته WebView باید از WebViewAssetLoader و مبدأ محلی امن استفاده کند."
         }
 
         val androidManifest = entries.getValue("app/src/main/AndroidManifest.xml")
@@ -328,6 +359,34 @@ object ProjectPackageExporter {
             appGradle.contains("minSdk 24") &&
             appGradle.contains("targetSdk 35")
         ) { "تنظیمات SDK در فایل Gradle خروجی معتبر نیست." }
+    }
+
+    /** Reject malformed, oversized, or implausibly small custom launcher icons before ZIP export. */
+    private fun validateLauncherIconPng(bytes: ByteArray) {
+        require(bytes.isNotEmpty() && bytes.size <= 4 * 1024 * 1024) {
+            "آیکون PNG باید حداکثر ۴ مگابایت باشد."
+        }
+        try {
+            val pngSignature = byteArrayOf(
+                0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+            )
+            require(bytes.size >= pngSignature.size &&
+                bytes.copyOfRange(0, pngSignature.size).contentEquals(pngSignature)
+            ) { "فایل آیکون باید امضای استاندارد PNG داشته باشد." }
+
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            require(options.outWidth in 48..1024 && options.outHeight in 48..1024) {
+                "ابعاد PNG آیکون باید بین ۴۸ تا ۱۰۲۴ پیکسل باشد."
+            }
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            require(decoded != null) { "داده‌های تصویر PNG ناقص یا خراب هستند." }
+            decoded.recycle()
+        } catch (error: IllegalArgumentException) {
+            throw error
+        } catch (error: Exception) {
+            throw IllegalArgumentException("داده‌های تصویر PNG ناقص یا خراب هستند.", error)
+        }
     }
 
     fun isValidVersionName(value: String): Boolean =

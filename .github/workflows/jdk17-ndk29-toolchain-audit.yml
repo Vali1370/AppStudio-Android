@@ -1,0 +1,113 @@
+name: JDK 17 NDK r29 toolchain audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "work/jdk17-ndk29-toolchain-audit"
+    paths:
+      - ".github/workflows/jdk17-ndk29-toolchain-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit-arm64-toolchain:
+    name: Audit NDK r29 ARM64/API 30 toolchain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Install host utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends unzip curl
+
+      - name: Download and verify Android NDK r29
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            https://dl.google.com/android/repository/android-ndk-r29-linux.zip \
+            --output "$RUNNER_TEMP/android-ndk-r29-linux.zip"
+          unzip -q "$RUNNER_TEMP/android-ndk-r29-linux.zip" -d "$RUNNER_TEMP"
+          NDK="$RUNNER_TEMP/android-ndk-r29"
+          test -f "$NDK/source.properties"
+          grep -qxF 'Pkg.Revision = 29.0.14206865' "$NDK/source.properties"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "NDK_TOOLCHAIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64" >> "$GITHUB_ENV"
+
+      - name: Verify required compiler and binutils tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN="$NDK_TOOLCHAIN/bin"
+          for tool in clang clang++ ld.lld llvm-ar llvm-ranlib llvm-objcopy llvm-strip llvm-readelf; do
+            test -x "$BIN/$tool"
+            printf '\n===== %s =====\n' "$tool"
+            "$BIN/$tool" --version | head -n 2 || true
+          done
+          test -x "$BIN/aarch64-linux-android30-clang"
+          test -x "$BIN/aarch64-linux-android30-clang++"
+
+      - name: Compile and inspect an Android ARM64 API 30 PIE
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/arm64-probe"
+          cd "$RUNNER_TEMP/arm64-probe"
+          cat > probe.c <<'EOF'
+          #include <stdio.h>
+          int main(void) {
+              puts("APPSTUDIO_NDK_R29_ARM64_API30_OK");
+              return 0;
+          }
+          EOF
+          CC="$NDK_TOOLCHAIN/bin/aarch64-linux-android30-clang"
+          "$CC" --target=aarch64-linux-android30 -fPIE -pie \
+            -Wl,-z,max-page-size=16384 \
+            -Wl,-z,common-page-size=16384 \
+            -Wl,--hash-style=both \
+            probe.c -o appstudio-arm64-probe
+
+          READELF="$NDK_TOOLCHAIN/bin/llvm-readelf"
+          "$READELF" --file-header appstudio-arm64-probe | tee elf-header.txt
+          "$READELF" --program-headers --wide appstudio-arm64-probe | tee elf-program-headers.txt
+          "$READELF" --dynamic appstudio-arm64-probe | tee elf-dynamic.txt
+
+          grep -q 'Class:.*ELF64' elf-header.txt
+          grep -q 'Machine:.*AArch64' elf-header.txt
+          grep -q 'Type:.*DYN' elf-header.txt
+          grep -q '/system/bin/linker64' elf-program-headers.txt
+          grep -q 'libc.so' elf-dynamic.txt
+
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          text = Path("elf-program-headers.txt").read_text()
+          loads = []
+          for line in text.splitlines():
+              fields = line.split()
+              if fields and fields[0] == "LOAD":
+                  match = re.fullmatch(r"0x[0-9a-fA-F]+", fields[-1])
+                  assert match, f"Could not parse PT_LOAD alignment: {line}"
+                  loads.append(int(fields[-1], 16))
+          assert loads, "No PT_LOAD segments found"
+          assert min(loads) >= 16384, f"ELF load alignment below 16 KiB: {loads}"
+          print(f"Verified PT_LOAD alignments: {[hex(x) for x in loads]}")
+          PY
+
+          cp elf-header.txt elf-program-headers.txt elf-dynamic.txt "$GITHUB_WORKSPACE/"
+          cp appstudio-arm64-probe "$GITHUB_WORKSPACE/"
+
+      - name: Upload toolchain audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ndk-r29-arm64-api30-audit
+          path: |
+            elf-header.txt
+            elf-program-headers.txt
+            elf-dynamic.txt
+            appstudio-arm64-probe
+          if-no-files-found: error
+          retention-days: 14

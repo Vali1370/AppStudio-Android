@@ -1,0 +1,67 @@
+name: Apktool AAPT2 ARM64 host execution smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - work/jdk17-ndk29-toolchain-audit
+    paths:
+      - ".github/workflows/apktool-aapt2-arm64-host-smoke.yml"
+      - "docs/APKTOOL_ANDROID_EVALUATION.md"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  aapt2-arm64-host:
+    name: Execute bundled AAPT2 on native ARM64 Linux
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - name: Confirm native ARM64 runner
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "aarch64"
+          uname -a
+
+      - name: Download pinned Apktool runtime artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/apktool-bundle"
+          gh run download 49250587886 \
+            --repo Vali1370/AppStudio-Android \
+            --name apktool-android-pinned-runtime-bundle \
+            --dir "$RUNNER_TEMP/apktool-bundle"
+          test -s "$RUNNER_TEMP/apktool-bundle/apktool-android-release.aar"
+
+      - name: Extract and inspect ARM64 AAPT2 executable
+        run: |
+          set -euo pipefail
+          unzip -p "$RUNNER_TEMP/apktool-bundle/apktool-android-release.aar" \
+            jni/arm64-v8a/libaapt2.so > "$RUNNER_TEMP/aapt2"
+          test -s "$RUNNER_TEMP/aapt2"
+          chmod 755 "$RUNNER_TEMP/aapt2"
+          file "$RUNNER_TEMP/aapt2"
+          readelf -h "$RUNNER_TEMP/aapt2" | tee "$RUNNER_TEMP/elf-header.txt"
+          grep -q "AArch64" "$RUNNER_TEMP/elf-header.txt"
+
+      - name: Execute AAPT2 version command natively
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/aapt2" version 2>&1 | tee "$RUNNER_TEMP/aapt2-version.txt"
+          test -s "$RUNNER_TEMP/aapt2-version.txt"
+          grep -Eiq "version|android asset packaging" "$RUNNER_TEMP/aapt2-version.txt"
+
+      - name: Upload ARM64 execution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apktool-aapt2-arm64-host-smoke-evidence
+          path: |
+            ${{ runner.temp }}/elf-header.txt
+            ${{ runner.temp }}/aapt2-version.txt
+          if-no-files-found: warn
+          retention-days: 7
