@@ -7,12 +7,6 @@ on:
     paths:
       - ".github/workflows/import-vibeapp-base.yml"
       - "app/**"
-  pull_request:
-    branches:
-      - work/jdk17-ndk29-toolchain-audit
-    paths:
-      - ".github/workflows/import-vibeapp-base.yml"
-      - "app/**"
   workflow_dispatch:
 
 permissions:
