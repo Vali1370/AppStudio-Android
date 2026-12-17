@@ -6,11 +6,13 @@ on:
       - migration/vibeapp-ondevice-builder
     paths:
       - ".github/workflows/import-vibeapp-base.yml"
+      - "app/**"
   pull_request:
     branches:
       - work/jdk17-ndk29-toolchain-audit
     paths:
       - ".github/workflows/import-vibeapp-base.yml"
+      - "app/**"
   workflow_dispatch:
 
 permissions:
@@ -186,23 +188,16 @@ jobs:
               'dependencies {\n    implementation(project(":build-engine"))\n',
           )
 
-          # The engine is API 29+; keep AppStudio's existing minSdk 24 but declare the
-          # guarded library override. The adapter rejects engine builds below API 29.
+          # AppStudio and its on-device build engine both require Android 10 / API 29+.
+          # No overrideLibrary is needed because the app minSdk matches the engine.
           manifest = Path("app/src/main/AndroidManifest.xml")
           manifest_text = manifest.read_text()
-          if 'xmlns:tools=' not in manifest_text:
-              manifest_text = manifest_text.replace(
-                  'xmlns:android="http://schemas.android.com/apk/res/android"',
-                  'xmlns:android="http://schemas.android.com/apk/res/android" '
-                  'xmlns:tools="http://schemas.android.com/tools"',
-                  1,
-              )
-          if 'tools:overrideLibrary="com.vibe.build.engine"' not in manifest_text:
-              manifest_text = manifest_text.replace(
-                  "<application",
-                  '<uses-sdk tools:overrideLibrary="com.vibe.build.engine" />\n    <application',
-                  1,
-              )
+          manifest_text = manifest_text.replace(
+              ' xmlns:tools="http://schemas.android.com/tools"', ''
+          )
+          manifest_text = manifest_text.replace(
+              '    <uses-sdk tools:overrideLibrary="com.vibe.build.engine" />\n', ''
+          )
           manifest.write_text(manifest_text)
 
           # Thin AppStudio-facing adapter: HTML + copied binary media become a real
@@ -213,7 +208,6 @@ jobs:
 
           import android.content.Context
           import android.os.Build
-          import com.tyron.common.ApplicationProvider
           import com.vibe.build.engine.apk.AndroidApkBuilder
           import com.vibe.build.engine.compiler.JavacCompiler
           import com.vibe.build.engine.dex.D8DexConverter
@@ -254,8 +248,6 @@ jobs:
                   require(versionCode > 0) { "کد نسخه باید مثبت باشد." }
 
                   val appContext = context.applicationContext
-                  ApplicationProvider.initialize(appContext)
-
                   val workspace = File(appContext.filesDir, "appstudio-builds/$projectId")
                   val assetsDir = File(workspace, "src/main/assets")
                   assetsDir.mkdirs()
