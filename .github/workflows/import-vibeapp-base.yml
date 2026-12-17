@@ -1,4 +1,4 @@
-name: Import VibeApp on-device builder foundation
+name: Import VibeApp on-device build engine
 
 on:
   push:
@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: appstudio-vibeapp-migration
+  group: appstudio-vibeapp-engine-import
   cancel-in-progress: false
 
 jobs:
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Checkout AppStudio migration branch
+      - name: Checkout AppStudio integration branch
         uses: actions/checkout@v4
         with:
           ref: migration/vibeapp-ondevice-builder
@@ -36,107 +36,332 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
 
-      - name: Replace project source with pinned VibeApp foundation
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Import only VibeApp build engine and its required toolchain
         shell: bash
         run: |
           set -euo pipefail
           UPSTREAM_SHA="4f1b516d61efe806b5cb8bdca68a2b8e08c3cd29"
           UPSTREAM_DIR="$RUNNER_TEMP/VibeApp"
-          git clone --depth 1 --branch main https://github.com/Skykai521/VibeApp.git "$UPSTREAM_DIR"
-          ACTUAL_SHA="$(git -C "$UPSTREAM_DIR" rev-parse HEAD)"
-          test "$ACTUAL_SHA" = "$UPSTREAM_SHA"
+          git init "$UPSTREAM_DIR"
+          git -C "$UPSTREAM_DIR" remote add origin https://github.com/Skykai521/VibeApp.git
+          git -C "$UPSTREAM_DIR" fetch --depth 1 origin "$UPSTREAM_SHA"
+          git -C "$UPSTREAM_DIR" checkout --detach FETCH_HEAD
+          test "$(git -C "$UPSTREAM_DIR" rev-parse HEAD)" = "$UPSTREAM_SHA"
 
-          rsync -a --delete \
-            --exclude='.git' \
-            --exclude='.github/workflows/import-vibeapp-base.yml' \
-            "$UPSTREAM_DIR/" "$GITHUB_WORKSPACE/"
+          # Import the engine and only the build-tools modules it directly requires.
+          # The AppStudio app module, UI, project model, workflows and Gradle wrapper stay intact.
+          for module in \
+            build-engine \
+            build-tools/android-stubs \
+            build-tools/common \
+            build-tools/build-logic \
+            build-tools/javac \
+            build-tools/jaxp \
+            build-tools/kotlinc \
+            build-tools/logging \
+            build-tools/manifmerger \
+            build-tools/project
+          do
+            mkdir -p "$GITHUB_WORKSPACE/$module"
+            rsync -a "$UPSTREAM_DIR/$module/" "$GITHUB_WORKSPACE/$module/"
+          done
+
+          mkdir -p third_party/vibeapp
+          cp "$UPSTREAM_DIR/LICENSE" third_party/vibeapp/LICENSE
+          cp "$UPSTREAM_DIR/docs/build-engine.md" third_party/vibeapp/BUILD-ENGINE.md
 
           python3 - <<'PY'
           from pathlib import Path
 
-          gradle = Path("app/build.gradle.kts")
-          text = gradle.read_text()
-          old = 'applicationId = "com.vibe.app"'
-          new = 'applicationId = "com.appstudio.mobile"'
-          if old not in text:
-              raise SystemExit("Expected upstream applicationId was not found")
-          gradle.write_text(text.replace(old, new, 1))
-
-          for path, label in [
-              (Path("app/src/main/res/values/strings.xml"), "AppStudio"),
-              (Path("app/src/main/res/values-fa/strings.xml"), "اپ‌استودیو"),
-          ]:
-              text = path.read_text()
-              old = '<string name="app_name">VibeApp</string>'
-              new = f'<string name="app_name">{label}</string>'
+          def replace_once(path: str, old: str, new: str) -> None:
+              p = Path(path)
+              text = p.read_text()
+              if new in text:
+                  return
               if old not in text:
-                  raise SystemExit(f"Expected app_name entry was not found in {path}")
-              path.write_text(text.replace(old, new, 1))
+                  raise SystemExit(f"Expected integration anchor not found in {path}: {old!r}")
+              p.write_text(text.replace(old, new, 1))
+
+          # Keep AppStudio's existing AGP/Kotlin versions; expose the plugins needed by
+          # the imported Android library and plain-Java/Kotlin build-tools modules.
+          replace_once(
+              "build.gradle.kts",
+              'plugins {\n',
+              'plugins {\n'
+              '    id("com.android.library") version "8.7.3" apply false\n'
+              '    id("org.jetbrains.kotlin.jvm") version "2.0.21" apply false\n',
+          )
+
+          # Add the engine and its transitive local modules without importing VibeApp's app/UI.
+          settings = Path("settings.gradle.kts")
+          settings_text = settings.read_text()
+          includes = [
+              'include(":build-engine")',
+              'include(":build-tools:android-stubs")',
+              'include(":build-tools:common")',
+              'include(":build-tools:build-logic")',
+              'include(":build-tools:javac")',
+              'include(":build-tools:jaxp:jaxp-internal")',
+              'include(":build-tools:jaxp:xml")',
+              'include(":build-tools:kotlinc")',
+              'include(":build-tools:logging")',
+              'include(":build-tools:manifmerger")',
+              'include(":build-tools:project")',
+          ]
+          for entry in includes:
+              if entry not in settings_text:
+                  settings_text += "\n" + entry
+          settings.write_text(settings_text.rstrip() + "\n")
+
+          # Adapt the upstream module to AppStudio's pinned AGP 8.7.3 / SDK 35 toolchain.
+          Path("build-engine/build.gradle.kts").write_text("""plugins {
+              id("com.android.library")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.vibe.build.engine"
+              compileSdk = 35
+
+              defaultConfig {
+                  minSdk = 29
+                  consumerProguardFiles("consumer-rules.pro")
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_11
+                  targetCompatibility = JavaVersion.VERSION_11
+              }
+
+              kotlinOptions {
+                  jvmTarget = "11"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.15.0")
+              implementation(project(":build-tools:common"))
+              implementation(project(":build-tools:build-logic"))
+              implementation(project(":build-tools:javac"))
+              implementation(project(":build-tools:logging"))
+              implementation("com.android.tools.build:apksig:8.7.3")
+
+              testImplementation("junit:junit:4.13.2")
+              androidTestImplementation("androidx.test.ext:junit:1.2.1")
+              androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+          }
+          """)
+
+          # Keep AppStudio's UI and app package; add only the reusable engine dependency.
+          replace_once(
+              "app/build.gradle.kts",
+              "dependencies {\n",
+              'dependencies {\n    implementation(project(":build-engine"))\n',
+          )
+
+          # The engine is API 29+; keep AppStudio's existing minSdk 24 but declare the
+          # guarded library override. The adapter rejects engine builds below API 29.
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          manifest_text = manifest.read_text()
+          if 'xmlns:tools=' not in manifest_text:
+              manifest_text = manifest_text.replace(
+                  'xmlns:android="http://schemas.android.com/apk/res/android"',
+                  'xmlns:android="http://schemas.android.com/apk/res/android" '
+                  'xmlns:tools="http://schemas.android.com/tools"',
+                  1,
+              )
+          if 'tools:overrideLibrary="com.vibe.build.engine"' not in manifest_text:
+              manifest_text = manifest_text.replace(
+                  "<application",
+                  '<uses-sdk tools:overrideLibrary="com.vibe.build.engine" />\n    <application',
+                  1,
+              )
+          manifest.write_text(manifest_text)
+
+          # Thin AppStudio-facing adapter: HTML + copied binary media become a real
+          # standalone WebView APK, while the existing visual editor remains unchanged.
+          adapter = Path("app/src/main/java/com/appstudio/mobile/build/AppStudioBuildEngine.kt")
+          adapter.parent.mkdir(parents=True, exist_ok=True)
+          adapter.write_text(r'''package com.appstudio.mobile.build
+
+          import android.content.Context
+          import android.os.Build
+          import com.tyron.common.ApplicationProvider
+          import com.vibe.build.engine.apk.AndroidApkBuilder
+          import com.vibe.build.engine.compiler.JavacCompiler
+          import com.vibe.build.engine.dex.D8DexConverter
+          import com.vibe.build.engine.model.BuildResult
+          import com.vibe.build.engine.model.CompileInput
+          import com.vibe.build.engine.pipeline.DefaultBuildPipeline
+          import com.vibe.build.engine.resource.Aapt2ResourceCompiler
+          import com.vibe.build.engine.sign.DebugApkSigner
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+          import java.io.File
+
+          data class AppStudioBuildMedia(
+              val relativePath: String,
+              val source: File,
+          )
+
+          object AppStudioBuildEngine {
+              suspend fun buildHtmlProject(
+                  context: Context,
+                  projectId: String,
+                  appLabel: String,
+                  packageName: String,
+                  html: String,
+                  media: List<AppStudioBuildMedia> = emptyList(),
+                  versionCode: Int = 1,
+                  versionName: String = "1.0",
+              ): BuildResult = withContext(Dispatchers.IO) {
+                  check(Build.VERSION.SDK_INT >= 29) {
+                      "ساخت APK با موتور فعلی به اندروید ۱۰ یا بالاتر نیاز دارد."
+                  }
+                  require(packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+"))) {
+                      "شناسه بسته معتبر نیست."
+                  }
+                  require(projectId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) {
+                      "شناسه پروژه نامعتبر است."
+                  }
+                  require(versionCode > 0) { "کد نسخه باید مثبت باشد." }
+
+                  val appContext = context.applicationContext
+                  ApplicationProvider.initialize(appContext)
+
+                  val workspace = File(appContext.filesDir, "appstudio-builds/$projectId")
+                  val assetsDir = File(workspace, "src/main/assets")
+                  assetsDir.mkdirs()
+
+                  val canonicalAssets = assetsDir.canonicalFile.toPath()
+                  media.forEach { item ->
+                      require(item.relativePath.isNotBlank()) { "مسیر رسانه خالی است." }
+                      val target = File(assetsDir, item.relativePath).canonicalFile
+                      require(target.toPath().startsWith(canonicalAssets)) {
+                          "مسیر رسانه خارج از پوشه پروژه است."
+                      }
+                      require(item.source.isFile) { "فایل رسانه پیدا نشد: ${item.relativePath}" }
+                      target.parentFile?.mkdirs()
+                      item.source.copyTo(target, overwrite = true)
+                  }
+
+                  val safeLabel = appLabel
+                      .replace("&", "&amp;")
+                      .replace("<", "&lt;")
+                      .replace(">", "&gt;")
+                      .replace("\"", "&quot;")
+
+                  val manifest = """
+                      <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                          package="$packageName">
+                          <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
+                          <uses-permission android:name="android.permission.INTERNET" />
+                          <application android:label="$safeLabel"
+                              android:allowBackup="false"
+                              android:usesCleartextTraffic="true"
+                              android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                              <activity android:name=".MainActivity" android:exported="true">
+                                  <intent-filter>
+                                      <action android:name="android.intent.action.MAIN" />
+                                      <category android:name="android.intent.category.LAUNCHER" />
+                                  </intent-filter>
+                              </activity>
+                          </application>
+                      </manifest>
+                  """.trimIndent()
+
+                  val javaSource = """
+                      package $packageName;
+
+                      import android.app.Activity;
+                      import android.os.Bundle;
+                      import android.webkit.WebView;
+                      import android.webkit.WebViewClient;
+
+                      public final class MainActivity extends Activity {
+                          @Override
+                          protected void onCreate(Bundle savedInstanceState) {
+                              super.onCreate(savedInstanceState);
+                              WebView webView = new WebView(this);
+                              webView.getSettings().setJavaScriptEnabled(true);
+                              webView.getSettings().setDomStorageEnabled(true);
+                              webView.setWebViewClient(new WebViewClient());
+                              setContentView(webView);
+                              webView.loadUrl("file:///android_asset/index.html");
+                          }
+                      }
+                  """.trimIndent()
+
+                  val pipeline = DefaultBuildPipeline(
+                      appContext,
+                      Aapt2ResourceCompiler(appContext),
+                      JavacCompiler(appContext),
+                      D8DexConverter(appContext),
+                      AndroidApkBuilder(appContext),
+                      DebugApkSigner(appContext),
+                  )
+                  pipeline.run(
+                      CompileInput(
+                          projectId = projectId,
+                          projectName = appLabel,
+                          packageName = packageName,
+                          workingDirectory = workspace.absolutePath,
+                          sourceFiles = mapOf("MainActivity.java" to javaSource),
+                          assetFiles = mapOf("index.html" to html),
+                          manifestContents = manifest,
+                          minSdk = 29,
+                          targetSdk = 35,
+                          versionCode = versionCode,
+                          versionName = versionName,
+                      ),
+                  )
+              }
+          }
+          ''')
           PY
 
-          cat > README.md <<'EOF'
-          # اپ‌استودیو | AppStudio
-
-          این شاخه، پایهٔ فنی AppStudio را با پروژهٔ متن‌باز VibeApp جایگزین می‌کند تا از موتور واقعی ساخت APK روی خود دستگاه استفاده شود.
-
-          ## پایهٔ فنی
-          - پروژهٔ مبنا: https://github.com/Skykai521/VibeApp
-          - نسخهٔ مبنا: 4f1b516d61efe806b5cb8bdca68a2b8e08c3cd29
-          - مجوز: GNU GPL v3؛ متن کامل در فایل LICENSE حفظ شده است.
-          - ساخت APK در دستگاه: AAPT2، کامپایل Java، D8، بسته‌بندی و امضا.
-          - شناسهٔ برنامه: com.appstudio.mobile
-          - حداقل نسخهٔ اندروید این پایه: API 29.
-
-          ## وضعیت این مهاجرت
-          این مرحله جایگزینی پایهٔ کد و موتور ساخت است؛ هنوز به معنی تکمیل همهٔ قابلیت‌های محصول نهایی AppStudio نیست. رابط فعلی پایهٔ VibeApp گفت‌وگومحور است. ویرایشگر بصری فارسی، مدیریت صفحات HTML/CSS/JS و پیش‌نمایش محتوایی AppStudio باید در مرحلهٔ بعد روی این معماری منتقل و آزمایش شوند.
-
-          تولید و امضای APK پروژه در موتور VibeApp روی گوشی انجام می‌شود؛ تولید محتوا با مدل هوش مصنوعی به ارائه‌دهندهٔ انتخابی یا سرویس مدل محلی نیاز دارد. ساخت ابری و Firebase برای این پروژه در نظر گرفته نشده است.
-
-          تمام اعلان‌های حق نشر و مجوزهای بالادستی باید حفظ شوند. تغییرات این شاخه نیز باید مطابق GPL-3.0 منتشر شوند.
-          EOF
-
-          mkdir -p docs
-          cat > docs/APPSTUDIO_MIGRATION.md <<'EOF'
-          # AppStudio migration record
-
-          - Upstream: https://github.com/Skykai521/VibeApp
-          - Pinned upstream commit: 4f1b516d61efe806b5cb8bdca68a2b8e08c3cd29
-          - License: GPL-3.0 (upstream LICENSE retained)
-          - App id changed to com.appstudio.mobile; internal Kotlin namespace remains com.vibe.app.
-          - Display name changed to AppStudio / اپ‌استودیو.
-          - Upstream source, build tools, tests, and notices are retained.
-
-          ## Important product gaps after source replacement
-
-          1. The upstream UI is conversational, not the AppStudio visual HTML page editor.
-          2. Persian translation coverage is partial upstream.
-          3. The on-device build engine documents Java/XML as its current native-app generation path; Kotlin/Compose output, AAR resource merging, and arbitrary transitive dependency resolution are not complete.
-          4. AI generation requires a configured model provider or compatible local endpoint; the APK compilation pipeline itself is local.
-          5. Device verification is still required on Android 14 / ARM64, including build memory and signing-key storage.
-
-          The previous AppStudio implementation remains intact on work/jdk17-ndk29-toolchain-audit; this migration is isolated on its own branch.
-          EOF
-
-          git add -A
+          git add build-engine build-tools third_party/vibeapp \
+            build.gradle.kts settings.gradle.kts app/build.gradle.kts \
+            app/src/main/AndroidManifest.xml \
+            app/src/main/java/com/appstudio/mobile/build/AppStudioBuildEngine.kt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Replace AppStudio base with VibeApp on-device builder"
+          git commit -m "Integrate VibeApp on-device APK build engine into AppStudio"
           git push origin "HEAD:migration/vibeapp-ondevice-builder"
 
-      - name: Build AppStudio debug APK and run tests
+      - name: Build AppStudio and test imported engine
         shell: bash
         run: |
           set -euo pipefail
-          chmod +x ./gradlew
-          ./gradlew --no-daemon app:assembleDebug app:testDebugUnitTest :build-engine:test
+          gradle --no-daemon app:assembleDebug app:testDebugUnitTest :build-engine:test
 
-      - name: Upload debug APK and test reports
+      - name: Upload APK and engine test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: appstudio-vibeapp-migration-validation
+          name: appstudio-vibeapp-engine-integration
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/reports/tests/**
