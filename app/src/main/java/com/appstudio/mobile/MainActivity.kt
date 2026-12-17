@@ -35,6 +35,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
+import com.appstudio.mobile.build.AppStudioBuildEngine
+import com.appstudio.mobile.build.AppStudioBuildMedia
+import com.vibe.build.engine.model.BuildStage
+import com.vibe.build.engine.model.BuildStatus
 
 private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
@@ -282,6 +287,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppStudioApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val buildScope = rememberCoroutineScope()
     val exportSettingsStore = remember(context) { ExportSettingsStore(context) }
     val initialExportSettings = remember(exportSettingsStore) { exportSettingsStore.load() }
     var selectedTab by remember { mutableStateOf("ساخت") }
@@ -432,6 +438,55 @@ private fun AppStudioApp() {
                 notice = "پروژه Android Studio به‌صورت ZIP ذخیره شد. برای ساخت APK، آن را در Android Studio باز و Build APK را اجرا کنید."
             } catch (error: Exception) {
                 notice = "ساخت بسته پروژه ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+            }
+        }
+    }
+
+    val apkOutputPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+    ) { uri ->
+        if (uri != null) {
+            val projectId = activeProjectId
+            val label = exportAppLabel.trim()
+            val packageId = exportPackageId.trim()
+            val versionName = exportVersionName.trim()
+            val versionCode = exportVersionCode.toIntOrNull() ?: 1
+            if (projectId == null) {
+                notice = "ابتدا یک پروژه را انتخاب کنید."
+            } else {
+                val htmlSnapshot = html
+                val mediaSnapshot = ProjectAssets.listBuildMedia(context, projectId)
+                    .map { (path, file) -> AppStudioBuildMedia(path, file) }
+                val iconSnapshot = exportLauncherIcon?.copyOf()
+                buildScope.launch {
+                    notice = "ساخت APK روی گوشی آغاز شد؛ ممکن است چند دقیقه طول بکشد."
+                    try {
+                        val result = AppStudioBuildEngine.buildHtmlProject(
+                            context = context,
+                            projectId = projectId,
+                            appLabel = label,
+                            packageName = packageId,
+                            html = htmlSnapshot,
+                            media = mediaSnapshot,
+                            launcherIconPng = iconSnapshot,
+                            versionCode = versionCode,
+                            versionName = versionName
+                        )
+                        check(result.status == BuildStatus.SUCCESS) {
+                            result.errorMessage ?: result.logs.lastOrNull()?.message ?: "ساخت APK ناموفق بود."
+                        }
+                        val signedApk = result.artifacts.firstOrNull { it.stage == BuildStage.SIGN }
+                            ?: throw IllegalStateException("فایل APK امضاشده در خروجی موتور پیدا نشد.")
+                        val apkFile = java.io.File(signedApk.path)
+                        check(apkFile.isFile && apkFile.length() > 0) { "فایل APK خروجی معتبر نیست." }
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            apkFile.inputStream().use { input -> input.copyTo(output) }
+                        } ?: throw IllegalStateException("ذخیره فایل APK ممکن نشد.")
+                        notice = "APK با موفقیت ساخته و ذخیره شد. این نسخه با کلید آزمایشی امضا شده است."
+                    } catch (error: Exception) {
+                        notice = "ساخت APK ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                    }
+                }
             }
         }
     }
@@ -1352,14 +1407,28 @@ private fun AppStudioApp() {
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = exportAppLabel.isNotBlank() && ProjectPackageExporter.isValidPackageId(exportPackageId.trim()) && ProjectPackageExporter.isValidVersionName(exportVersionName) && exportVersionCode.toIntOrNull()?.let { it > 0 } == true,
-                    onClick = {
-                        val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".zip"
-                        showExportDialog = false
-                        projectZipPicker.launch(fileName)
-                    }
-                ) { Text("ساخت فایل ZIP") }
+                val validExportSettings = exportAppLabel.isNotBlank() &&
+                    ProjectPackageExporter.isValidPackageId(exportPackageId.trim()) &&
+                    ProjectPackageExporter.isValidVersionName(exportVersionName) &&
+                    exportVersionCode.toIntOrNull()?.let { it > 0 } == true
+                Column(horizontalAlignment = Alignment.End) {
+                    Button(
+                        enabled = validExportSettings,
+                        onClick = {
+                            val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".apk"
+                            showExportDialog = false
+                            apkOutputPicker.launch(fileName)
+                        }
+                    ) { Text("ساخت APK روی گوشی") }
+                    TextButton(
+                        enabled = validExportSettings,
+                        onClick = {
+                            val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".zip"
+                            showExportDialog = false
+                            projectZipPicker.launch(fileName)
+                        }
+                    ) { Text("دریافت پروژه Android (ZIP)") }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showExportDialog = false }) { Text("انصراف") }
