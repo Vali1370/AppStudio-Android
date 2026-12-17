@@ -22,6 +22,13 @@ android {
     }
 }
 
+// VibeApp's legacy sdklib 25.3.0 brings com.intellij:annotations:12.0,
+// while manifest-merger already supplies org.jetbrains:annotations:23.0.0.
+// Both jars contain the same annotation classes and break Android duplicate-class checks.
+configurations.configureEach {
+    exclude(group = "com.intellij", module = "annotations")
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation(project(":build-tools:common"))
