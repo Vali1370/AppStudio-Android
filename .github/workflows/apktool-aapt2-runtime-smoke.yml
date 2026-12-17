@@ -176,7 +176,7 @@ jobs:
                   assertTrue("Base Shell fixture is missing", input.isFile() && input.length() > 0);
                   Config config = ApktoolAndroid.configure(context);
                   config.setDecodeSources(Config.DecodeSources.NONE);
-                  config.setDecodeResources(Config.DecodeResources.NONE);
+                  config.setDecodeResources(Config.DecodeResources.ONLY_MANIFEST);
                   config.setDecodeAssets(Config.DecodeAssets.NONE);
                   config.setVerbose(true);
                   File decoded = new File(work, "decoded");
