@@ -1,0 +1,140 @@
+name: Import VibeApp on-device builder foundation
+
+on:
+  push:
+    branches:
+      - migration/vibeapp-ondevice-builder
+    paths:
+      - ".github/workflows/import-vibeapp-base.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appstudio-vibeapp-migration
+  cancel-in-progress: false
+
+jobs:
+  import-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout AppStudio migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: migration/vibeapp-ondevice-builder
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Replace project source with pinned VibeApp foundation
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPSTREAM_SHA="4f1b516d61efe806b5cb8bdca68a2b8e08c3cd29"
+          UPSTREAM_DIR="$RUNNER_TEMP/VibeApp"
+          git clone --depth 1 --branch main https://github.com/Skykai521/VibeApp.git "$UPSTREAM_DIR"
+          ACTUAL_SHA="$(git -C "$UPSTREAM_DIR" rev-parse HEAD)"
+          test "$ACTUAL_SHA" = "$UPSTREAM_SHA"
+
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.github/workflows/import-vibeapp-base.yml' \
+            "$UPSTREAM_DIR/" "$GITHUB_WORKSPACE/"
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path("app/build.gradle.kts")
+          text = gradle.read_text()
+          old = 'applicationId = "com.vibe.app"'
+          new = 'applicationId = "com.appstudio.mobile"'
+          if old not in text:
+              raise SystemExit("Expected upstream applicationId was not found")
+          gradle.write_text(text.replace(old, new, 1))
+
+          for path, label in [
+              (Path("app/src/main/res/values/strings.xml"), "AppStudio"),
+              (Path("app/src/main/res/values-fa/strings.xml"), "اپ‌استودیو"),
+          ]:
+              text = path.read_text()
+              old = '<string name="app_name">VibeApp</string>'
+              new = f'<string name="app_name">{label}</string>'
+              if old not in text:
+                  raise SystemExit(f"Expected app_name entry was not found in {path}")
+              path.write_text(text.replace(old, new, 1))
+          PY
+
+          cat > README.md <<'EOF'
+          # اپ‌استودیو | AppStudio
+
+          این شاخه، پایهٔ فنی AppStudio را با پروژهٔ متن‌باز VibeApp جایگزین می‌کند تا از موتور واقعی ساخت APK روی خود دستگاه استفاده شود.
+
+          ## پایهٔ فنی
+          - پروژهٔ مبنا: https://github.com/Skykai521/VibeApp
+          - نسخهٔ مبنا: 4f1b516d61efe806b5cb8bdca68a2b8e08c3cd29
+          - مجوز: GNU GPL v3؛ متن کامل در فایل LICENSE حفظ شده است.
+          - ساخت APK در دستگاه: AAPT2، کامپایل Java، D8، بسته‌بندی و امضا.
+          - شناسهٔ برنامه: com.appstudio.mobile
+          - حداقل نسخهٔ اندروید این پایه: API 29.
+
+          ## وضعیت این مهاجرت
+          این مرحله جایگزینی پایهٔ کد و موتور ساخت است؛ هنوز به معنی تکمیل همهٔ قابلیت‌های محصول نهایی AppStudio نیست. رابط فعلی پایهٔ VibeApp گفت‌وگومحور است. ویرایشگر بصری فارسی، مدیریت صفحات HTML/CSS/JS و پیش‌نمایش محتوایی AppStudio باید در مرحلهٔ بعد روی این معماری منتقل و آزمایش شوند.
+
+          تولید و امضای APK پروژه در موتور VibeApp روی گوشی انجام می‌شود؛ تولید محتوا با مدل هوش مصنوعی به ارائه‌دهندهٔ انتخابی یا سرویس مدل محلی نیاز دارد. ساخت ابری و Firebase برای این پروژه در نظر گرفته نشده است.
+
+          تمام اعلان‌های حق نشر و مجوزهای بالادستی باید حفظ شوند. تغییرات این شاخه نیز باید مطابق GPL-3.0 منتشر شوند.
+          EOF
+
+          mkdir -p docs
+          cat > docs/APPSTUDIO_MIGRATION.md <<'EOF'
+          # AppStudio migration record
+
+          - Upstream: https://github.com/Skykai521/VibeApp
+          - Pinned upstream commit: 4f1b516d61efe806b5cb8bdca68a2b8e08c3cd29
+          - License: GPL-3.0 (upstream LICENSE retained)
+          - App id changed to com.appstudio.mobile; internal Kotlin namespace remains com.vibe.app.
+          - Display name changed to AppStudio / اپ‌استودیو.
+          - Upstream source, build tools, tests, and notices are retained.
+
+          ## Important product gaps after source replacement
+
+          1. The upstream UI is conversational, not the AppStudio visual HTML page editor.
+          2. Persian translation coverage is partial upstream.
+          3. The on-device build engine documents Java/XML as its current native-app generation path; Kotlin/Compose output, AAR resource merging, and arbitrary transitive dependency resolution are not complete.
+          4. AI generation requires a configured model provider or compatible local endpoint; the APK compilation pipeline itself is local.
+          5. Device verification is still required on Android 14 / ARM64, including build memory and signing-key storage.
+
+          The previous AppStudio implementation remains intact on work/jdk17-ndk29-toolchain-audit; this migration is isolated on its own branch.
+          EOF
+
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Replace AppStudio base with VibeApp on-device builder"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Build AppStudio debug APK and run tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon app:assembleDebug app:testDebugUnitTest :build-engine:test
+
+      - name: Upload debug APK and test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appstudio-vibeapp-migration-validation
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/reports/tests/**
+            build-engine/build/reports/tests/**
+          if-no-files-found: warn
+          retention-days: 7
