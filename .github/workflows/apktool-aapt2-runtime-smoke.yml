@@ -244,11 +244,9 @@ jobs:
                   }
                   DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
                   factory.setNamespaceAware(true);
-                  // Android's built-in Harmony parser does not implement these SAX feature URIs.
+                  // Android's built-in Harmony parser does not implement XInclude configuration.
                   // The complete manifest is pre-scanned above and DTD/entity declarations are rejected
-                  // before the parser is created, so do not configure unsupported parser features here.
-                  factory.setXIncludeAware(false);
-                  factory.setExpandEntityReferences(false);
+                  // before parsing, so leave unsupported optional parser settings untouched.
                   return factory;
               }
 
