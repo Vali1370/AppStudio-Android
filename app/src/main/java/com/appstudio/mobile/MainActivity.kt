@@ -455,12 +455,12 @@ private fun AppStudioApp() {
                 notice = "ابتدا یک پروژه را انتخاب کنید."
             } else {
                 val htmlSnapshot = html
-                val mediaSnapshot = ProjectAssets.listBuildMedia(context, projectId)
-                    .map { (path, file) -> AppStudioBuildMedia(path, file) }
                 val iconSnapshot = exportLauncherIcon?.copyOf()
                 buildScope.launch {
                     notice = "ساخت APK روی گوشی آغاز شد؛ ممکن است چند دقیقه طول بکشد."
                     try {
+                        val mediaSnapshot = ProjectAssets.listBuildMedia(context, projectId)
+                            .map { (path, file) -> AppStudioBuildMedia(path, file) }
                         val result = AppStudioBuildEngine.buildHtmlProject(
                             context = context,
                             projectId = projectId,
