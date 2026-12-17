@@ -87,7 +87,9 @@ object AppStudioBuildEngine {
 
         val manifest = """
             <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-                package="$packageName">
+                package="$packageName"
+                android:versionCode="$versionCode"
+                android:versionName="$versionName">
                 <uses-permission android:name="android.permission.INTERNET" />
                 <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
                 <application android:label="$safeLabel"
