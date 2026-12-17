@@ -6,6 +6,11 @@ on:
       - migration/vibeapp-ondevice-builder
     paths:
       - ".github/workflows/import-vibeapp-base.yml"
+  pull_request:
+    branches:
+      - work/jdk17-ndk29-toolchain-audit
+    paths:
+      - ".github/workflows/import-vibeapp-base.yml"
   workflow_dispatch:
 
 permissions:
@@ -118,7 +123,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Replace AppStudio base with VibeApp on-device builder"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "HEAD:migration/vibeapp-ondevice-builder"
 
       - name: Build AppStudio debug APK and run tests
         shell: bash
