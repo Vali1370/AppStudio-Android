@@ -13,6 +13,7 @@ import com.vibe.build.engine.sign.DebugApkSigner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.zip.ZipFile
 
 data class AppStudioBuildMedia(
     val relativePath: String,
@@ -137,14 +138,15 @@ object AppStudioBuildEngine {
             AndroidApkBuilder(appContext),
             DebugApkSigner(appContext),
         )
-        pipeline.run(
+        val generatedHtml = BuildHtmlMediaGallery.append(html, media.map { it.relativePath })
+        val result = pipeline.run(
             CompileInput(
                 projectId = projectId,
                 projectName = appLabel,
                 packageName = packageName,
                 workingDirectory = workspace.absolutePath,
                 sourceFiles = mapOf("MainActivity.java" to javaSource),
-                assetFiles = mapOf("index.html" to html),
+                assetFiles = mapOf("index.html" to generatedHtml),
                 manifestContents = manifest,
                 minSdk = 29,
                 targetSdk = 35,
@@ -152,5 +154,19 @@ object AppStudioBuildEngine {
                 versionName = versionName,
             ),
         )
+
+        if (result.status == com.vibe.build.engine.model.BuildStatus.SUCCESS && media.isNotEmpty()) {
+            val signedApk = result.artifacts.firstOrNull { it.stage == com.vibe.build.engine.model.BuildStage.SIGN }
+                ?: throw IllegalStateException("APK امضاشده برای بررسی منابع پیدا نشد.")
+            val apkFile = File(signedApk.path)
+            check(apkFile.isFile && apkFile.length() > 0) { "فایل APK خروجی برای بررسی منابع موجود نیست." }
+            ZipFile(apkFile).use { zip ->
+                val missing = media.map { it.relativePath }.filter { zip.getEntry("assets/$it".removePrefix("assets/assets/")) == null }
+                check(missing.isEmpty()) {
+                    "فایل‌های زیر داخل APK نهایی بسته‌بندی نشده‌اند: ${missing.joinToString()}"
+                }
+            }
+        }
+        result
     }
 }
