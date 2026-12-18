@@ -1,0 +1,47 @@
+package com.appstudio.mobile.build
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BuildHtmlMediaGalleryTest {
+    @Test
+    fun addsOfflineViewersForImagesVideoAudioAndPdf() {
+        val html = "<html><body><h1>درس</h1></body></html>"
+        val generated = BuildHtmlMediaGallery.append(
+            html,
+            listOf(
+                "assets/cover.png",
+                "assets/lesson.mp4",
+                "assets/voice.mp3",
+                "assets/manual.pdf",
+            ),
+        )
+
+        assertTrue(generated.contains("<img src=\"assets/cover.png\""))
+        assertTrue(generated.contains("<video controls"))
+        assertTrue(generated.contains("<audio controls"))
+        assertTrue(generated.contains("<object data=\"assets/manual.pdf\""))
+        assertTrue(generated.contains("appstudio-media-library"))
+        assertTrue(generated.indexOf("appstudio-media-library") < generated.indexOf("</body>"))
+    }
+
+    @Test
+    fun doesNotDuplicateMediaAlreadyReferencedByUserHtml() {
+        val html = """<html><body><img src="assets/cover.png"></body></html>"""
+        val generated = BuildHtmlMediaGallery.append(html, listOf("assets/cover.png"))
+
+        assertFalse(generated.contains("appstudio-media-library"))
+        assertTrue(generated.contains("<img src=\"assets/cover.png\">"))
+    }
+
+    @Test
+    fun ignoresUnsafeAndUnsupportedPaths() {
+        val generated = BuildHtmlMediaGallery.append(
+            "<html><body>صفحه</body></html>",
+            listOf("../secret.png", "assets/file.exe", "assets/subfolder/video.mp4"),
+        )
+
+        assertFalse(generated.contains("appstudio-media-library"))
+    }
+}
