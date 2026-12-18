@@ -1,0 +1,289 @@
+name: Import VibeApp on-device build engine
+# Android 10+ integration validation; CI validates only and does not ship user APKs.
+
+on:
+  push:
+    branches:
+      - migration/vibeapp-ondevice-builder
+    paths:
+      - ".github/workflows/import-vibeapp-base.yml"
+      - "app/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appstudio-vibeapp-engine-import
+  cancel-in-progress: false
+
+jobs:
+  import-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout AppStudio integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: migration/vibeapp-ondevice-builder
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Import only VibeApp build engine and its required toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPSTREAM_SHA="4f1b516d61efe806b5cb8bdca68a2b8e08c3cd29"
+          UPSTREAM_DIR="$RUNNER_TEMP/VibeApp"
+          git init "$UPSTREAM_DIR"
+          git -C "$UPSTREAM_DIR" remote add origin https://github.com/Skykai521/VibeApp.git
+          git -C "$UPSTREAM_DIR" fetch --depth 1 origin "$UPSTREAM_SHA"
+          git -C "$UPSTREAM_DIR" checkout --detach FETCH_HEAD
+          test "$(git -C "$UPSTREAM_DIR" rev-parse HEAD)" = "$UPSTREAM_SHA"
+
+          # Import the engine and only the build-tools modules it directly requires.
+          # The AppStudio app module, UI, project model, workflows and Gradle wrapper stay intact.
+          for module in \
+            build-engine \
+            build-tools/android-stubs \
+            build-tools/common \
+            build-tools/build-logic \
+            build-tools/javac \
+            build-tools/jaxp \
+            build-tools/kotlinc \
+            build-tools/logging \
+            build-tools/manifmerger \
+            build-tools/project
+          do
+            mkdir -p "$GITHUB_WORKSPACE/$module"
+            rsync -a "$UPSTREAM_DIR/$module/" "$GITHUB_WORKSPACE/$module/"
+          done
+
+          mkdir -p third_party/vibeapp
+          cp "$UPSTREAM_DIR/LICENSE" third_party/vibeapp/LICENSE
+          cp "$UPSTREAM_DIR/docs/build-engine.md" third_party/vibeapp/BUILD-ENGINE.md
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path: str, old: str, new: str) -> None:
+              p = Path(path)
+              text = p.read_text()
+              if new in text:
+                  return
+              if old not in text:
+                  raise SystemExit(f"Expected integration anchor not found in {path}: {old!r}")
+              p.write_text(text.replace(old, new, 1))
+
+          # Keep AppStudio's existing AGP/Kotlin versions; expose the plugins needed by
+          # the imported Android library and plain-Java/Kotlin build-tools modules.
+          replace_once(
+              "build.gradle.kts",
+              'plugins {\n',
+              'plugins {\n'
+              '    id("com.android.library") version "8.7.3" apply false\n'
+              '    id("org.jetbrains.kotlin.jvm") version "2.0.21" apply false\n',
+          )
+
+          # Add the engine and its transitive local modules without importing VibeApp's app/UI.
+          settings = Path("settings.gradle.kts")
+          settings_text = settings.read_text()
+          includes = [
+              'include(":build-engine")',
+              'include(":build-tools:android-stubs")',
+              'include(":build-tools:common")',
+              'include(":build-tools:build-logic")',
+              'include(":build-tools:javac")',
+              'include(":build-tools:jaxp:jaxp-internal")',
+              'include(":build-tools:jaxp:xml")',
+              'include(":build-tools:kotlinc")',
+              'include(":build-tools:logging")',
+              'include(":build-tools:manifmerger")',
+              'include(":build-tools:project")',
+          ]
+          for entry in includes:
+              if entry not in settings_text:
+                  settings_text += "\n" + entry
+          settings.write_text(settings_text.rstrip() + "\n")
+
+          # Adapt the upstream module to AppStudio's pinned AGP 8.7.3 / SDK 35 toolchain.
+          Path("build-engine/build.gradle.kts").write_text("""plugins {
+              id("com.android.library")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.vibe.build.engine"
+              compileSdk = 35
+
+              defaultConfig {
+                  minSdk = 29
+                  consumerProguardFiles("consumer-rules.pro")
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_11
+                  targetCompatibility = JavaVersion.VERSION_11
+              }
+
+              kotlinOptions {
+                  jvmTarget = "11"
+              }
+          }
+
+          // Remove the legacy duplicate annotation jar pulled by sdklib 25.3.0.
+          configurations.configureEach {
+              exclude(group = "com.intellij", module = "annotations")
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.15.0")
+              implementation(project(":build-tools:common"))
+              implementation(project(":build-tools:build-logic"))
+              implementation(project(":build-tools:javac"))
+              implementation(project(":build-tools:logging"))
+              implementation("com.android.tools.build:apksig:8.7.3")
+
+              testImplementation("junit:junit:4.13.2")
+              androidTestImplementation("androidx.test.ext:junit:1.2.1")
+              androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+          }
+          """)
+
+          # Keep AppStudio's UI and app package; add only the reusable engine dependency.
+          replace_once(
+              "app/build.gradle.kts",
+              "dependencies {\n",
+              'dependencies {\n    implementation(project(":build-engine"))\n',
+          )
+
+          # AppStudio and its on-device build engine both require Android 10 / API 29+.
+          # No overrideLibrary is needed because the app minSdk matches the engine.
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          manifest_text = manifest.read_text()
+          manifest_text = manifest_text.replace(
+              ' xmlns:tools="http://schemas.android.com/tools"', ''
+          )
+          manifest_text = manifest_text.replace(
+              '    <uses-sdk tools:overrideLibrary="com.vibe.build.engine" />\n', ''
+          )
+          manifest.write_text(manifest_text)
+
+          # Thin AppStudio-facing adapter: HTML + copied binary media become a real
+          # standalone WebView APK, while the existing visual editor remains unchanged.
+          adapter = Path("app/src/main/java/com/appstudio/mobile/build/AppStudioBuildEngine.kt")
+          if not adapter.exists():
+              raise SystemExit("AppStudio build adapter must be tracked in the repository.")
+
+          PY
+
+          git add build-engine build-tools third_party/vibeapp \
+            build.gradle.kts settings.gradle.kts app/build.gradle.kts \
+            app/src/main/AndroidManifest.xml \
+            app/src/main/java/com/appstudio/mobile/build/AppStudioBuildEngine.kt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "Integrate VibeApp on-device APK build engine into AppStudio"
+            git push origin "HEAD:migration/vibeapp-ondevice-builder"
+          else
+            echo "Imported engine is already up to date; no import commit is needed."
+          fi
+
+      - name: Build pinned Android AAPT2 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="$RUNNER_TEMP/apktool-android"
+          git init "$SOURCE"
+          git -C "$SOURCE" remote add origin https://github.com/anirudhmalik/apktool-android.git
+          git -C "$SOURCE" fetch --depth 1 origin f0ed422f89f37276a55e464d208b0eeb91d1ca0b
+          git -C "$SOURCE" checkout --detach FETCH_HEAD
+          test "$(git -C "$SOURCE" rev-parse HEAD)" = "f0ed422f89f37276a55e464d208b0eeb91d1ca0b"
+          python3 - "$SOURCE" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+          p = root / "build.gradle.kts"
+          source = p.read_text()
+          plugin = "        alias(libs.plugins.vanniktech.maven.publish) apply false\n"
+          if plugin in source:
+              source = source.replace(plugin, "", 1)
+          hook = (
+              "    if (project.name in mavenProjects && JavaVersion.current().isJava11Compatible) {\n"
+              "        apply(from = \"${rootProject.projectDir}/gradle/scripts/publishing.gradle\")\n"
+              "    }\n"
+          )
+          if hook in source:
+              source = source.replace(hook, "    // Publication hook omitted in local CI runtime build.\n", 1)
+          p.write_text(source)
+          PY
+          (cd "$SOURCE" && ./gradlew :brut.apktool:apktool-android:collectRuntimeJars --no-daemon --stacktrace)
+          AAR="$SOURCE/brut.apktool/apktool-android/build/outputs/aar/apktool-android-release.aar"
+          test -s "$AAR"
+          mkdir -p app/libs/apktool
+          cp "$AAR" app/libs/apktool/apktool-android-release.aar
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle.kts")
+          source = p.read_text()
+          packaging = '    packaging { jniLibs { useLegacyPackaging = true } }\n'
+          if packaging not in source:
+              source = source.replace("android {\n", "android {\n" + packaging, 1)
+          dependency = '    implementation(files("libs/apktool/apktool-android-release.aar"))\n'
+          if dependency not in source:
+              source = source.replace("dependencies {\n", "dependencies {\n" + dependency, 1)
+          p.write_text(source)
+          PY
+          unzip -l app/libs/apktool/apktool-android-release.aar | grep -q 'jni/arm64-v8a/libaapt2.so'
+          unzip -l app/libs/apktool/apktool-android-release.aar | grep -q 'jni/armeabi-v7a/libaapt2.so'
+          echo "Pinned AAPT2 Android runtime AAR is present for ARM64 and ARMv7."
+
+      - name: Build AppStudio and test imported engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon app:assembleDebug app:testDebugUnitTest :build-engine:test
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -q "lib/arm64-v8a/libaapt2.so"
+          unzip -l "$APK" | grep -q "lib/armeabi-v7a/libaapt2.so"
+          echo "Verified: packaged APK contains AAPT2 native libraries for ARM64 and ARMv7."
+
+      - name: Upload APK and engine test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appstudio-vibeapp-engine-integration
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/reports/tests/**
+            build-engine/build/reports/tests/**
+          if-no-files-found: warn
+          retention-days: 7

@@ -144,6 +144,25 @@ object ProjectAssets {
         }
     }
 
+    /** Returns project-owned binary assets for the on-device APK builder. */
+    fun listBuildMedia(context: Context, projectId: String): List<Pair<String, File>> {
+        val assetsDir = File(projectDir(context, projectId), "assets")
+        if (!assetsDir.exists()) return emptyList()
+        require(assetsDir.isDirectory) { "مسیر منابع پروژه پوشه معتبر نیست." }
+        val allowed = Regex("[A-Za-z0-9-]+\\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)")
+        val files = assetsDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name }
+            ?: throw IllegalStateException("خواندن فهرست منابع پروژه ممکن نشد.")
+        var totalBytes = 0L
+        return files.map { file ->
+            require(allowed.matches(file.name)) { "نام فایل منبع پروژه پشتیبانی نمی‌شود: ${file.name}" }
+            require(file.canonicalFile.parentFile == assetsDir.canonicalFile) { "مسیر منبع پروژه خارج از پوشه مجاز است." }
+            require(file.length() in 1..(50L * 1024 * 1024)) { "هر منبع باید بین ۱ بایت تا ۵۰ مگابایت باشد: ${file.name}" }
+            totalBytes += file.length()
+            require(totalBytes <= 200L * 1024 * 1024) { "حجم کل منابع پروژه از ۲۰۰ مگابایت بیشتر است." }
+            "assets/${file.name}" to file
+        }
+    }
+
     fun exportHtml(context: Context, projectId: String, html: String): String {
         val assetsDir = File(projectDir(context, projectId), "assets")
         val allowedExtensions = "jpg|jpeg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2"
