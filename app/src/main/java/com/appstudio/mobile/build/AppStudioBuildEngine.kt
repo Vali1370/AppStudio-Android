@@ -161,7 +161,7 @@ object AppStudioBuildEngine {
             val apkFile = File(signedApk.path)
             check(apkFile.isFile && apkFile.length() > 0) { "فایل APK خروجی برای بررسی منابع موجود نیست." }
             ZipFile(apkFile).use { zip ->
-                val missing = media.map { it.relativePath }.filter { zip.getEntry("assets/$it".removePrefix("assets/assets/")) == null }
+                val missing = media.map { it.relativePath }.filter { zip.getEntry(it) == null }
                 check(missing.isEmpty()) {
                     "فایل‌های زیر داخل APK نهایی بسته‌بندی نشده‌اند: ${missing.joinToString()}"
                 }
