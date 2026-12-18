@@ -1,0 +1,38 @@
+package com.appstudio.mobile.build
+
+internal object BuildHtmlMediaGallery {
+    fun append(html: String, mediaPaths: List<String>): String {
+        val cards = mediaPaths.distinct().sorted().mapNotNull { path ->
+            val name = path.removePrefix("assets/")
+            if (path != "assets/$name" || !name.matches(Regex("[A-Za-z0-9-]+\\.(jpg|jpeg|png|webp|gif|mp4|webm|mp3|m4a|wav|ogg|pdf)"))) return@mapNotNull null
+            if (html.contains(name, ignoreCase = true)) return@mapNotNull null
+            val safeName = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\\\"", "&quot;")
+            val content = when (name.substringAfterLast('.').lowercase()) {
+                "jpg", "jpeg", "png", "webp", "gif" -> """<img src="assets/$safeName" alt="$safeName" loading="lazy">"""
+                "mp4", "webm" -> """<video controls playsinline preload="metadata"><source src="assets/$safeName"></video>"""
+                "mp3", "m4a", "wav", "ogg" -> """<audio controls preload="metadata"><source src="assets/$safeName"></audio>"""
+                "pdf" -> """<object data="assets/$safeName" type="application/pdf"><a href="assets/$safeName" target="_blank" rel="noopener">مشاهده یا دریافت PDF: $safeName</a></object>"""
+                else -> return@mapNotNull null
+            }
+            """<article class="appstudio-media-card"><h3>$safeName</h3>$content</article>"""
+        }
+        if (cards.isEmpty()) return html
+        val section = """
+            <section class="appstudio-media-library" aria-label="رسانه‌های پروژه">
+              <h2>تصاویر، ویدیوها، صوت‌ها و اسناد</h2>
+              <div class="appstudio-media-grid">${cards.joinToString("\\n")}</div>
+            </section>
+            <style>
+              .appstudio-media-library{margin:28px auto;max-width:900px}
+              .appstudio-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+              .appstudio-media-card{min-width:0;padding:14px;border:1px solid #dbe3ee;border-radius:14px;background:#fff;overflow:hidden}
+              .appstudio-media-card h3{font-size:14px;overflow-wrap:anywhere}
+              .appstudio-media-card img,.appstudio-media-card video,.appstudio-media-card object{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:10px}
+              .appstudio-media-card audio{width:100%}
+              .appstudio-media-card object{height:420px}
+            </style>
+        """.trimIndent()
+        val bodyClose = Regex("</body\\\\s*>", RegexOption.IGNORE_CASE).find(html)
+        return if (bodyClose != null) html.substring(0, bodyClose.range.first) + section + "\\n" + html.substring(bodyClose.range.first) else html + "\\n" + section
+    }
+}
