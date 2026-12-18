@@ -6,7 +6,7 @@ internal object BuildHtmlMediaGallery {
             val name = path.removePrefix("assets/")
             if (path != "assets/$name" || !name.matches(Regex("[A-Za-z0-9-]+\\.(jpg|jpeg|png|webp|gif|mp4|webm|mp3|m4a|wav|ogg|pdf)"))) return@mapNotNull null
             if (html.contains(name, ignoreCase = true)) return@mapNotNull null
-            val safeName = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\\\"", "&quot;")
+            val safeName = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
             val content = when (name.substringAfterLast('.').lowercase()) {
                 "jpg", "jpeg", "png", "webp", "gif" -> """<img src="assets/$safeName" alt="$safeName" loading="lazy">"""
                 "mp4", "webm" -> """<video controls playsinline preload="metadata"><source src="assets/$safeName"></video>"""
@@ -20,7 +20,7 @@ internal object BuildHtmlMediaGallery {
         val section = """
             <section class="appstudio-media-library" aria-label="رسانه‌های پروژه">
               <h2>تصاویر، ویدیوها، صوت‌ها و اسناد</h2>
-              <div class="appstudio-media-grid">${cards.joinToString("\\n")}</div>
+              <div class="appstudio-media-grid">\${cards.joinToString("\n")}</div>
             </section>
             <style>
               .appstudio-media-library{margin:28px auto;max-width:900px}
@@ -32,7 +32,7 @@ internal object BuildHtmlMediaGallery {
               .appstudio-media-card object{height:420px}
             </style>
         """.trimIndent()
-        val bodyClose = Regex("</body\\\\s*>", RegexOption.IGNORE_CASE).find(html)
-        return if (bodyClose != null) html.substring(0, bodyClose.range.first) + section + "\\n" + html.substring(bodyClose.range.first) else html + "\\n" + section
+        val bodyClose = Regex("</body\\s*>", RegexOption.IGNORE_CASE).find(html)
+        return if (bodyClose != null) html.substring(0, bodyClose.range.first) + section + "\n" + html.substring(bodyClose.range.first) else html + "\n" + section
     }
 }
