@@ -20,7 +20,7 @@ internal object BuildHtmlMediaGallery {
         val section = """
             <section class="appstudio-media-library" aria-label="رسانه‌های پروژه">
               <h2>تصاویر، ویدیوها، صوت‌ها و اسناد</h2>
-              <div class="appstudio-media-grid">\${cards.joinToString("\n")}</div>
+              <div class="appstudio-media-grid">%%CARDS%%</div>
             </section>
             <style>
               .appstudio-media-library{margin:28px auto;max-width:900px}
@@ -31,7 +31,7 @@ internal object BuildHtmlMediaGallery {
               .appstudio-media-card audio{width:100%}
               .appstudio-media-card object{height:420px}
             </style>
-        """.trimIndent()
+        """.trimIndent().replace("%%CARDS%%", cards.joinToString("\n"))
         val bodyClose = Regex("</body\\s*>", RegexOption.IGNORE_CASE).find(html)
         return if (bodyClose != null) html.substring(0, bodyClose.range.first) + section + "\n" + html.substring(bodyClose.range.first) else html + "\n" + section
     }
