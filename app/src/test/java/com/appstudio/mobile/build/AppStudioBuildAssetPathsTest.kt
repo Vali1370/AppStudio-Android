@@ -6,9 +6,9 @@ import org.junit.Test
 
 class AppStudioBuildAssetPathsTest {
     @Test
-    fun stripsExactlyOneAssetsPrefixForAapt2InputDirectory() {
+    fun keepsAssetsDirectoryForRelativeHtmlUrls() {
         assertEquals(
-            "lesson.pdf",
+            "assets/lesson.pdf",
             AppStudioBuildAssetPaths.toAssetsDirectoryPath("assets/lesson.pdf"),
         )
     }
