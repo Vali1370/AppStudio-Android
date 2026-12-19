@@ -13,7 +13,7 @@ class AppStudioApkMediaVerifierTest {
         try {
             AppStudioApkMediaVerifier.verify(
                 apk,
-                listOf("assets/assets/photo.png", "assets/assets/lesson.mp4", "assets/assets/manual.pdf"),
+                listOf("assets/photo.png", "assets/lesson.mp4", "assets/manual.pdf"),
             )
         } finally {
             apk.delete()
@@ -43,7 +43,7 @@ class AppStudioApkMediaVerifierTest {
             val error = try {
                 AppStudioApkMediaVerifier.verify(
                     apk,
-                    listOf("assets/assets/photo.png", "assets/assets/lesson.mp4", "assets/assets/manual.pdf"),
+                    listOf("assets/photo.png", "assets/lesson.mp4", "assets/manual.pdf"),
                 )
                 throw AssertionError("Expected missing-asset verification to fail")
             } catch (expected: IllegalStateException) {
