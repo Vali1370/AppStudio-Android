@@ -9,7 +9,7 @@ import org.junit.Test
 class AppStudioApkMediaVerifierTest {
     @Test
     fun acceptsApkWhenEveryProjectAssetIsPresent() {
-        val apk = createApk("assets/assets/photo.png", "assets/assets/lesson.mp4", "assets/assets/manual.pdf")
+        val apk = createApk("assets/photo.png", "assets/lesson.mp4", "assets/manual.pdf")
         try {
             AppStudioApkMediaVerifier.verify(
                 apk,
@@ -22,7 +22,7 @@ class AppStudioApkMediaVerifierTest {
 
     @Test
     fun reportsEveryMissingProjectAsset() {
-        val apk = createApk("assets/assets/photo.png")
+        val apk = createApk("assets/photo.png")
         try {
             val error = try {
                 AppStudioApkMediaVerifier.verify(
@@ -34,8 +34,8 @@ class AppStudioApkMediaVerifierTest {
                 expected
             }
 
-            assertTrue(error.message.orEmpty().contains("assets/assets/lesson.mp4"))
-            assertTrue(error.message.orEmpty().contains("assets/assets/manual.pdf"))
+            assertTrue(error.message.orEmpty().contains("assets/lesson.mp4"))
+            assertTrue(error.message.orEmpty().contains("assets/manual.pdf"))
         } finally {
             apk.delete()
         }
