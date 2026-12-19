@@ -6,9 +6,9 @@ import java.util.zip.ZipFile
 /**
  * Verifies project-relative asset paths against their APK ZIP entries.
  *
- * AAPT2's -A option adds its own top-level "assets/" directory in the APK.
- * Since project paths already start with "assets/", the ZIP entry is
- * "assets/assets/<file>" while WebView resolves it as "assets/<file>".
+ * AAPT2's -A option maps files relative to the supplied assets directory
+ * directly into the APK's top-level "assets/" directory. Project paths are
+ * already APK-relative, so verify them without adding another prefix.
  */
 internal object AppStudioApkMediaVerifier {
     fun verify(apkFile: File, mediaPaths: List<String>) {
@@ -23,7 +23,6 @@ internal object AppStudioApkMediaVerifier {
         }
         ZipFile(apkFile).use { zip ->
             val missing = mediaPaths.distinct()
-                .map { "assets/$it" }
                 .filter { zip.getEntry(it) == null }
             check(missing.isEmpty()) {
                 "فایل‌های زیر داخل APK نهایی بسته‌بندی نشده‌اند: ${missing.joinToString()}"
