@@ -33,6 +33,26 @@ class ProjectAssetsBuildMediaTest {
         }
     }
 
+
+    @Test
+    fun includesWebAssetsAndFontsInBuildMediaList() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = "ci-build-web-assets"
+        val projectDir = File(File(context.filesDir, "projects"), projectId)
+        val assetsDir = File(projectDir, "assets")
+        assetsDir.mkdirs()
+        val expectedNames = listOf("theme.css", "app.js", "regular.ttf", "display.woff2", "notes.txt")
+        expectedNames.forEach { File(assetsDir, it).writeBytes(byteArrayOf(1, 2, 3)) }
+
+        try {
+            val media = ProjectAssets.listBuildMedia(context, projectId)
+            assertEquals(expectedNames.sorted().map { "assets/$it" }, media.map { it.first })
+            assertEquals(expectedNames.sorted(), media.map { it.second.name })
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
     @Test
     fun rejectsUnsupportedFilesBeforeBuild() {
         val context = RuntimeEnvironment.getApplication()
