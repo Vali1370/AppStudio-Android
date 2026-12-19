@@ -14,7 +14,11 @@ internal object AppStudioApkMediaVerifier {
             "فایل APK خروجی برای بررسی منابع موجود نیست."
         }
         ZipFile(apkFile).use { zip ->
-            val missing = mediaPaths.distinct().filter { zip.getEntry(it) == null }
+            val missing = mediaPaths.distinct().filter { projectPath ->
+                !projectPath.startsWith("assets/") ||
+                    projectPath.removePrefix("assets/").isBlank() ||
+                    zip.getEntry("assets/" + projectPath) == null
+            }
             check(missing.isEmpty()) {
                 "فایل‌های زیر داخل APK نهایی بسته‌بندی نشده‌اند: ${missing.joinToString()}"
             }
