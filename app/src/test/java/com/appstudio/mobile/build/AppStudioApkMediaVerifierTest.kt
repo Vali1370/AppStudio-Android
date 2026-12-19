@@ -50,8 +50,8 @@ class AppStudioApkMediaVerifierTest {
                 expected
             }
 
-            assertTrue(error.message.orEmpty().contains("assets/lesson.mp4"))
-            assertTrue(error.message.orEmpty().contains("assets/manual.pdf"))
+            assertTrue(error.message.orEmpty().contains("assets/assets/lesson.mp4"))
+            assertTrue(error.message.orEmpty().contains("assets/assets/manual.pdf"))
         } finally {
             apk.delete()
         }
