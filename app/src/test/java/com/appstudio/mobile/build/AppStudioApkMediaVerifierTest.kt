@@ -21,6 +21,22 @@ class AppStudioApkMediaVerifierTest {
     }
 
     @Test
+    fun rejectsAssetsAccidentallyNestedUnderAnExtraAssetsDirectory() {
+        val apk = createApk("assets/assets/photo.png")
+        try {
+            val error = try {
+                AppStudioApkMediaVerifier.verify(apk, listOf("assets/photo.png"))
+                throw AssertionError("Expected nested asset path to be rejected")
+            } catch (expected: IllegalStateException) {
+                expected
+            }
+            assertTrue(error.message.orEmpty().contains("assets/photo.png"))
+        } finally {
+            apk.delete()
+        }
+    }
+
+    @Test
     fun reportsEveryMissingProjectAsset() {
         val apk = createApk("assets/photo.png")
         try {
