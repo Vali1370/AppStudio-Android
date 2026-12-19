@@ -10,6 +10,6 @@ internal object AppStudioBuildAssetPaths {
         require(projectAssetPath.matches(projectPath)) {
             "مسیر رسانه پروژه معتبر نیست: $projectPath"
         }
-        return projectPath.removePrefix("assets/")
+        return projectPath
     }
 }
