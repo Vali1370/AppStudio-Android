@@ -59,7 +59,7 @@ object AppStudioBuildEngine {
         media.forEach { item ->
             require(item.relativePath.startsWith("assets/")) { "رسانه باید داخل پوشه assets باشد." }
             require(seenPaths.add(item.relativePath)) { "مسیر رسانه تکراری است: ${item.relativePath}" }
-            val target = File(assetsDir, item.relativePath.removePrefix("assets/")).canonicalFile
+            val target = File(assetsDir, item.relativePath).canonicalFile
             require(target.toPath().startsWith(canonicalAssets)) { "مسیر رسانه خارج از پوشه پروژه است." }
             require(item.source.isFile) { "فایل رسانه پیدا نشد: ${item.relativePath}" }
             require(item.source.length() in 1..(50L * 1024 * 1024)) { "هر فایل رسانه باید حداکثر ۵۰ مگابایت باشد." }
