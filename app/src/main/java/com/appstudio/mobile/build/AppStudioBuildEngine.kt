@@ -123,6 +123,11 @@ object AppStudioBuildEngine {
                     WebView webView = new WebView(this);
                     webView.getSettings().setJavaScriptEnabled(true);
                     webView.getSettings().setDomStorageEnabled(true);
+                    // The generated page and its bundled media share the app's local asset origin.
+                    webView.getSettings().setAllowFileAccess(true);
+                    webView.getSettings().setAllowFileAccessFromFileURLs(true);
+                    webView.getSettings().setAllowUniversalAccessFromFileURLs(false);
+                    webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
                     webView.setWebViewClient(new WebViewClient());
                     setContentView(webView);
                     webView.loadUrl("file:///android_asset/index.html");
