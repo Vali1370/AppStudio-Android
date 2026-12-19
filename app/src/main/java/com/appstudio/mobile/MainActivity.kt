@@ -1086,7 +1086,7 @@ private fun AppStudioApp() {
                                                             "jpg", "jpeg", "png", "webp", "gif" -> "<img src=\"$relativePath\" alt=\"$safeName\" style=\"max-width:100%;height:auto\">"
                                                             "mp3", "m4a", "wav", "ogg" -> "<audio controls src=\"$relativePath\"></audio>"
                                                             "mp4", "webm" -> "<video controls playsinline src=\"$relativePath\" style=\"max-width:100%\"></video>"
-                                                            "pdf" -> "<iframe src=\"$relativePath\" title=\"$safeName\" style=\"width:100%;height:70vh\"></iframe>"
+                                                            "pdf" -> "<a href=\"appstudio-pdf://open/$relativePath\" class=\"pdf-document-link\">مشاهده فایل PDF: $safeName</a>"
                                                             "css" -> "<link rel=\"stylesheet\" href=\"$relativePath\">"
                                                             "js" -> "<script src=\"$relativePath\"></script>"
                                                             "ttf", "otf", "woff", "woff2" -> "<style>@font-face{font-family:'ProjectFont';src:url('$relativePath')} body{font-family:'ProjectFont',sans-serif}</style>"
