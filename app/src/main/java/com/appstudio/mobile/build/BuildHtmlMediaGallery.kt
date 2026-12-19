@@ -11,7 +11,7 @@ internal object BuildHtmlMediaGallery {
                 "jpg", "jpeg", "png", "webp", "gif" -> """<img src="assets/$safeName" alt="$safeName" loading="lazy">"""
                 "mp4", "webm" -> """<video controls playsinline preload="metadata"><source src="assets/$safeName"></video>"""
                 "mp3", "m4a", "wav", "ogg" -> """<audio controls preload="metadata"><source src="assets/$safeName"></audio>"""
-                "pdf" -> """<object data="assets/$safeName" type="application/pdf"><a href="assets/$safeName" target="_blank" rel="noopener">مشاهده یا دریافت PDF: $safeName</a></object>"""
+                "pdf" -> """<a class="appstudio-pdf-link" href="appstudio-pdf://open/assets/$safeName">📄 مشاهده فایل PDF: $safeName</a>"""
                 else -> return@mapNotNull null
             }
             """<article class="appstudio-media-card"><h3>$safeName</h3>$content</article>"""
@@ -29,7 +29,7 @@ internal object BuildHtmlMediaGallery {
               .appstudio-media-card h3{font-size:14px;overflow-wrap:anywhere}
               .appstudio-media-card img,.appstudio-media-card video,.appstudio-media-card object{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:10px}
               .appstudio-media-card audio{width:100%}
-              .appstudio-media-card object{height:420px}
+              .appstudio-pdf-link{display:block;padding:18px;border-radius:10px;background:#eef4ff;color:#174b91;text-decoration:none;font-weight:600}
             </style>
         """.trimIndent().replace("%%CARDS%%", cards.joinToString("\n"))
         val bodyClose = Regex("</body\\s*>", RegexOption.IGNORE_CASE).find(html)
