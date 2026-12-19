@@ -6,8 +6,16 @@ internal object BuildHtmlMediaGallery {
             val name = path.removePrefix("assets/")
             if (path != "assets/$name" || !name.matches(Regex("[A-Za-z0-9-]+\\.(jpg|jpeg|png|webp|gif|mp4|webm|mp3|m4a|wav|ogg|pdf)"))) return@mapNotNull null
             val isPdf = name.substringAfterLast('.').equals("pdf", ignoreCase = true)
-            if (html.contains(name, ignoreCase = true) &&
-                (!isPdf || html.contains("appstudio-pdf://open/assets/$name", ignoreCase = true))
+            val escapedName = Regex.escape(name)
+            val referencedByMarkup = Regex(
+                """(?is)(?:src|href)\\s*=\\s*(['"])(?:\\./)?assets/$escapedName\\1"""
+            ).containsMatchIn(html)
+            val referencedByCss = Regex(
+                """(?is)url\\(\\s*(['"]?)(?:\\./)?assets/$escapedName\\1\\s*\\)"""
+            ).containsMatchIn(html)
+            val hasNativePdfLink = html.contains("appstudio-pdf://open/assets/$name", ignoreCase = true)
+            if ((referencedByMarkup || referencedByCss) &&
+                (!isPdf || hasNativePdfLink)
             ) return@mapNotNull null
             val safeName = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
             val content = when (name.substringAfterLast('.').lowercase()) {
