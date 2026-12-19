@@ -28,6 +28,14 @@ class BuildHtmlMediaGalleryTest {
     }
 
     @Test
+    fun addsNativePdfViewerLinkWhenUserHtmlContainsUnsupportedIframe() {
+        val html = """<html><body><iframe src="assets/manual.pdf"></iframe></body></html>"""
+        val generated = BuildHtmlMediaGallery.append(html, listOf("assets/manual.pdf"))
+
+        assertTrue(generated.contains("appstudio-pdf://open/assets/manual.pdf"))
+    }
+
+    @Test
     fun doesNotDuplicateMediaAlreadyReferencedByUserHtml() {
         val html = """<html><body><img src="assets/cover.png"></body></html>"""
         val generated = BuildHtmlMediaGallery.append(html, listOf("assets/cover.png"))
