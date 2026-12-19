@@ -57,9 +57,8 @@ object AppStudioBuildEngine {
         val seenPaths = mutableSetOf<String>()
         var totalMediaBytes = 0L
         media.forEach { item ->
-            require(item.relativePath.startsWith("assets/")) { "رسانه باید داخل پوشه assets باشد." }
             require(seenPaths.add(item.relativePath)) { "مسیر رسانه تکراری است: ${item.relativePath}" }
-            val assetName = item.relativePath.removePrefix("assets/")
+            val assetName = AppStudioBuildAssetPaths.toAssetsDirectoryPath(item.relativePath)
             val target = File(assetsDir, assetName).canonicalFile
             require(target.toPath().startsWith(canonicalAssets)) { "مسیر رسانه خارج از پوشه پروژه است." }
             require(item.source.isFile) { "فایل رسانه پیدا نشد: ${item.relativePath}" }
