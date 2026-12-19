@@ -21,7 +21,8 @@ class BuildHtmlMediaGalleryTest {
         assertTrue(generated.contains("<img src=\"assets/cover.png\""))
         assertTrue(generated.contains("<video controls"))
         assertTrue(generated.contains("<audio controls"))
-        assertTrue(generated.contains("<object data=\"assets/manual.pdf\""))
+        assertTrue(generated.contains("appstudio-pdf://open/assets/manual.pdf"))
+        assertTrue(generated.contains("مشاهده فایل PDF"))
         assertTrue(generated.contains("appstudio-media-library"))
         assertTrue(generated.indexOf("appstudio-media-library") < generated.indexOf("</body>"))
     }
