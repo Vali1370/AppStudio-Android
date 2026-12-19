@@ -6,9 +6,9 @@ import org.junit.Test
 
 class AppStudioBuildAssetPathsTest {
     @Test
-    fun preservesProjectAssetsSubdirectoryForWebViewAndPdfViewer() {
+    fun stripsExactlyOneAssetsPrefixForAapt2InputDirectory() {
         assertEquals(
-            "assets/lesson.pdf",
+            "lesson.pdf",
             AppStudioBuildAssetPaths.toAssetsDirectoryPath("assets/lesson.pdf"),
         )
     }
