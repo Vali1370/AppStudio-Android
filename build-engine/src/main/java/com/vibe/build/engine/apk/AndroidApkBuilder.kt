@@ -53,6 +53,10 @@ class AndroidApkBuilder(
             if (workspace.nativeLibsDir.exists()) {
                 builder.addNativeLibraries(workspace.nativeLibsDir)
             }
+            // Package app-owned files under assets/ so WebView can load offline media.
+            if (workspace.assetsDir.exists()) {
+                builder.addSourceFolder(workspace.assetsDir)
+            }
             if (workspace.javaResourcesDir.exists()) {
                 builder.addSourceFolder(workspace.javaResourcesDir)
             }
