@@ -13,7 +13,6 @@ import com.vibe.build.engine.sign.DebugApkSigner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.zip.ZipFile
 
 data class AppStudioBuildMedia(
     val relativePath: String,
@@ -297,14 +296,10 @@ object AppStudioBuildEngine {
         if (result.status == com.vibe.build.engine.model.BuildStatus.SUCCESS && media.isNotEmpty()) {
             val signedApk = result.artifacts.firstOrNull { it.stage == com.vibe.build.engine.model.BuildStage.SIGN }
                 ?: throw IllegalStateException("APK امضاشده برای بررسی منابع پیدا نشد.")
-            val apkFile = File(signedApk.path)
-            check(apkFile.isFile && apkFile.length() > 0) { "فایل APK خروجی برای بررسی منابع موجود نیست." }
-            ZipFile(apkFile).use { zip ->
-                val missing = media.map { it.relativePath }.filter { zip.getEntry(it) == null }
-                check(missing.isEmpty()) {
-                    "فایل‌های زیر داخل APK نهایی بسته‌بندی نشده‌اند: ${missing.joinToString()}"
-                }
-            }
+            AppStudioApkMediaVerifier.verify(
+                File(signedApk.path),
+                media.map { it.relativePath },
+            )
         }
         result
     }
