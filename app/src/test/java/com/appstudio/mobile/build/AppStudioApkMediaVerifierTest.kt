@@ -21,8 +21,8 @@ class AppStudioApkMediaVerifierTest {
     }
 
     @Test
-    fun rejectsAssetsAccidentallyNestedUnderAnExtraAssetsDirectory() {
-        val apk = createApk("assets/assets/photo.png")
+    fun rejectsApkThatOmitsTheProjectAssetsSubdirectory() {
+        val apk = createApk("assets/photo.png")
         try {
             val error = try {
                 AppStudioApkMediaVerifier.verify(apk, listOf("assets/photo.png"))
@@ -30,7 +30,7 @@ class AppStudioApkMediaVerifierTest {
             } catch (expected: IllegalStateException) {
                 expected
             }
-            assertTrue(error.message.orEmpty().contains("assets/photo.png"))
+            assertTrue(error.message.orEmpty().contains("assets/assets/photo.png"))
         } finally {
             apk.delete()
         }
