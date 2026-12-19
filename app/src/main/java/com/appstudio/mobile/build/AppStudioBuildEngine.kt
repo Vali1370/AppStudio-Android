@@ -98,6 +98,7 @@ object AppStudioBuildEngine {
                     android:allowBackup="false"
                     android:usesCleartextTraffic="false"
                     android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                    <activity android:name=".PdfViewerActivity" android:exported="false" />
                     <activity android:name=".MainActivity" android:exported="true">
                         <intent-filter>
                             <action android:name="android.intent.action.MAIN" />
@@ -113,6 +114,9 @@ object AppStudioBuildEngine {
 
             import android.app.Activity;
             import android.os.Bundle;
+            import android.content.Intent;
+            import android.net.Uri;
+            import android.webkit.WebResourceRequest;
             import android.webkit.WebView;
             import android.webkit.WebViewClient;
 
@@ -123,14 +127,141 @@ object AppStudioBuildEngine {
                     WebView webView = new WebView(this);
                     webView.getSettings().setJavaScriptEnabled(true);
                     webView.getSettings().setDomStorageEnabled(true);
-                    // The generated page and its bundled media share the app's local asset origin.
                     webView.getSettings().setAllowFileAccess(true);
                     webView.getSettings().setAllowFileAccessFromFileURLs(true);
                     webView.getSettings().setAllowUniversalAccessFromFileURLs(false);
                     webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
-                    webView.setWebViewClient(new WebViewClient());
+                    webView.setWebViewClient(new WebViewClient() {
+                        private boolean openPdf(String url) {
+                            if (url == null || !url.startsWith("appstudio-pdf://open/")) return false;
+                            String path = Uri.decode(url.substring("appstudio-pdf://open/".length()));
+                            if (!path.startsWith("assets/") || path.contains("..") || path.contains("\\\\")) return true;
+                            Intent intent = new Intent(MainActivity.this, PdfViewerActivity.class);
+                            intent.putExtra("asset_path", path);
+                            startActivity(intent);
+                            return true;
+                        }
+                        @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                            return openPdf(url) || super.shouldOverrideUrlLoading(view, url);
+                        }
+                        @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                            return openPdf(request.getUrl().toString()) || super.shouldOverrideUrlLoading(view, request);
+                        }
+                    });
                     setContentView(webView);
                     webView.loadUrl("file:///android_asset/index.html");
+                }
+            }
+        """.trimIndent()
+
+        val pdfViewerSource = """
+            package $packageName;
+
+            import android.app.Activity;
+            import android.graphics.Bitmap;
+            import android.graphics.Canvas;
+            import android.graphics.Color;
+            import android.graphics.Paint;
+            import android.graphics.pdf.PdfRenderer;
+            import android.os.Bundle;
+            import android.os.ParcelFileDescriptor;
+            import android.view.View;
+            import android.widget.LinearLayout;
+            import android.widget.ScrollView;
+            import android.widget.TextView;
+            import java.io.File;
+            import java.io.FileOutputStream;
+            import java.io.InputStream;
+
+            public final class PdfViewerActivity extends Activity {
+                private ParcelFileDescriptor descriptor;
+                private PdfRenderer renderer;
+
+                @Override protected void onCreate(Bundle state) {
+                    super.onCreate(state);
+                    String path = getIntent().getStringExtra("asset_path");
+                    if (path == null || !path.startsWith("assets/") || path.contains("..") || path.contains("\\\\")) {
+                        finish();
+                        return;
+                    }
+                    try {
+                        File cached = new File(getCacheDir(), "appstudio-document.pdf");
+                        try (InputStream input = getAssets().open(path);
+                             FileOutputStream output = new FileOutputStream(cached)) {
+                            byte[] buffer = new byte[8192];
+                            int count;
+                            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                        }
+                        descriptor = ParcelFileDescriptor.open(cached, ParcelFileDescriptor.MODE_READ_ONLY);
+                        renderer = new PdfRenderer(descriptor);
+                        LinearLayout root = new LinearLayout(this);
+                        root.setOrientation(LinearLayout.VERTICAL);
+                        root.setBackgroundColor(Color.rgb(242, 245, 250));
+                        TextView heading = new TextView(this);
+                        heading.setText("نمایش سند PDF  •  " + renderer.getPageCount() + " صفحه");
+                        heading.setTextColor(Color.rgb(25, 45, 75));
+                        heading.setTextSize(16);
+                        heading.setPadding(16, 16, 16, 16);
+                        root.addView(heading);
+                        ScrollView scroll = new ScrollView(this);
+                        LinearLayout pages = new LinearLayout(this);
+                        pages.setOrientation(LinearLayout.VERTICAL);
+                        int gap = (int)(12 * getResources().getDisplayMetrics().density);
+                        for (int i = 0; i < renderer.getPageCount(); i++) {
+                            PdfPageView page = new PdfPageView(i);
+                            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                            params.setMargins(gap, gap / 2, gap, gap / 2);
+                            pages.addView(page, params);
+                        }
+                        scroll.addView(pages);
+                        root.addView(scroll, new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+                        setContentView(root);
+                    } catch (Exception error) {
+                        TextView message = new TextView(this);
+                        message.setText("باز کردن فایل PDF ناموفق بود: " + error.getMessage());
+                        message.setPadding(24, 24, 24, 24);
+                        setContentView(message);
+                    }
+                }
+
+                private final class PdfPageView extends View {
+                    private final int pageIndex;
+                    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                    PdfPageView(int index) { super(PdfViewerActivity.this); pageIndex = index; setBackgroundColor(Color.WHITE); }
+                    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                        int width = MeasureSpec.getSize(widthSpec);
+                        int height = width;
+                        if (renderer != null && pageIndex < renderer.getPageCount()) {
+                            PdfRenderer.Page page = renderer.openPage(pageIndex);
+                            height = Math.max(1, (int)((float)(width - getPaddingLeft() - getPaddingRight()) *
+                                page.getHeight() / page.getWidth())) + getPaddingTop() + getPaddingBottom();
+                            page.close();
+                        }
+                        setMeasuredDimension(width, resolveSize(height, heightSpec));
+                    }
+                    @Override protected void onDraw(Canvas canvas) {
+                        super.onDraw(canvas);
+                        if (renderer == null || pageIndex >= renderer.getPageCount()) return;
+                        PdfRenderer.Page page = renderer.openPage(pageIndex);
+                        int available = Math.max(1, getWidth() - getPaddingLeft() - getPaddingRight());
+                        float scale = Math.min(1.5f, (float)available / page.getWidth());
+                        int bitmapWidth = Math.max(1, (int)(page.getWidth() * scale));
+                        int bitmapHeight = Math.max(1, (int)(page.getHeight() * scale));
+                        Bitmap bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
+                        bitmap.eraseColor(Color.WHITE);
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                        canvas.drawBitmap(bitmap, getPaddingLeft(), getPaddingTop(), paint);
+                        bitmap.recycle();
+                        page.close();
+                    }
+                }
+
+                @Override protected void onDestroy() {
+                    if (renderer != null) renderer.close();
+                    if (descriptor != null) try { descriptor.close(); } catch (Exception ignored) {}
+                    super.onDestroy();
                 }
             }
         """.trimIndent()
@@ -150,7 +281,10 @@ object AppStudioBuildEngine {
                 projectName = appLabel,
                 packageName = packageName,
                 workingDirectory = workspace.absolutePath,
-                sourceFiles = mapOf("MainActivity.java" to javaSource),
+                sourceFiles = mapOf(
+                    "MainActivity.java" to javaSource,
+                    "PdfViewerActivity.java" to pdfViewerSource,
+                ),
                 assetFiles = mapOf("index.html" to generatedHtml),
                 manifestContents = manifest,
                 minSdk = 29,
