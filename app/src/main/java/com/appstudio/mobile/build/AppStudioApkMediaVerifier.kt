@@ -16,8 +16,7 @@ internal object AppStudioApkMediaVerifier {
             "فایل APK خروجی برای بررسی منابع موجود نیست."
         }
         val invalidPaths = mediaPaths.distinct().filterNot {
-            it.startsWith("assets/") && !it.removePrefix("assets/").contains("..") &&
-                !it.contains('\\')
+            Regex("""assets/[A-Za-z0-9-]+\\.[A-Za-z0-9]+""").matches(it)
         }
         check(invalidPaths.isEmpty()) {
             "مسیر رسانه برای بررسی APK معتبر نیست: ${invalidPaths.joinToString()}"
