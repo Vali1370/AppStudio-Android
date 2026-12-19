@@ -8,8 +8,12 @@ import org.junit.Test
 
 class AppStudioApkMediaVerifierTest {
     @Test
-    fun acceptsApkWhenEveryProjectAssetIsPresent() {
-        val apk = createApk("assets/photo.png", "assets/lesson.mp4", "assets/manual.pdf")
+    fun acceptsApkWhenEveryProjectAssetMatchesItsHtmlRelativePath() {
+        val apk = createApk(
+            "assets/assets/photo.png",
+            "assets/assets/lesson.mp4",
+            "assets/assets/manual.pdf",
+        )
         try {
             AppStudioApkMediaVerifier.verify(
                 apk,
@@ -21,12 +25,12 @@ class AppStudioApkMediaVerifierTest {
     }
 
     @Test
-    fun rejectsAssetsAccidentallyNestedUnderAnExtraAssetsDirectory() {
-        val apk = createApk("assets/assets/photo.png")
+    fun rejectsAssetsFlattenedAwayFromTheirHtmlRelativeDirectory() {
+        val apk = createApk("assets/photo.png")
         try {
             val error = try {
                 AppStudioApkMediaVerifier.verify(apk, listOf("assets/photo.png"))
-                throw AssertionError("Expected nested asset path to be rejected")
+                throw AssertionError("Expected flattened asset path to be rejected")
             } catch (expected: IllegalStateException) {
                 expected
             }
@@ -38,7 +42,7 @@ class AppStudioApkMediaVerifierTest {
 
     @Test
     fun reportsEveryMissingProjectAsset() {
-        val apk = createApk("assets/photo.png")
+        val apk = createApk("assets/assets/photo.png")
         try {
             val error = try {
                 AppStudioApkMediaVerifier.verify(
