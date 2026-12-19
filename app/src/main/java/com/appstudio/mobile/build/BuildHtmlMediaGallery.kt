@@ -11,7 +11,7 @@ internal object BuildHtmlMediaGallery {
                 """(?is)(?:src|href)\s*=\s*(['"])(?:\./)?assets/$escapedName\1"""
             ).containsMatchIn(html)
             val referencedByCss = Regex(
-                """(?is)url\\(\s*(['"]?)(?:\./)?assets/$escapedName\1\s*\\)"""
+                """(?is)url\(\s*(['"]?)(?:\./)?assets/$escapedName\1\s*\)"""
             ).containsMatchIn(html)
             val hasNativePdfLink = html.contains("appstudio-pdf://open/assets/$name", ignoreCase = true)
             if ((referencedByMarkup || referencedByCss) &&
