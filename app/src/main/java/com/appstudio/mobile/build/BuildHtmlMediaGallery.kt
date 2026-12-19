@@ -4,14 +4,14 @@ internal object BuildHtmlMediaGallery {
     fun append(html: String, mediaPaths: List<String>): String {
         val cards = mediaPaths.distinct().sorted().mapNotNull { path ->
             val name = path.removePrefix("assets/")
-            if (path != "assets/$name" || !name.matches(Regex("[A-Za-z0-9-]+\\.(jpg|jpeg|png|webp|gif|mp4|webm|mp3|m4a|wav|ogg|pdf)"))) return@mapNotNull null
+            if (path != "assets/$name" || !name.matches(Regex("[A-Za-z0-9-]+\.(jpg|jpeg|png|webp|gif|mp4|webm|mp3|m4a|wav|ogg|pdf)"))) return@mapNotNull null
             val isPdf = name.substringAfterLast('.').equals("pdf", ignoreCase = true)
             val escapedName = Regex.escape(name)
             val referencedByMarkup = Regex(
-                """(?is)(?:src|href)\\s*=\\s*(['"])(?:\\./)?assets/$escapedName\\1"""
+                """(?is)(?:src|href)\s*=\s*(['"])(?:\./)?assets/$escapedName\1"""
             ).containsMatchIn(html)
             val referencedByCss = Regex(
-                """(?is)url\\(\\s*(['"]?)(?:\\./)?assets/$escapedName\\1\\s*\\)"""
+                """(?is)url\\(\s*(['"]?)(?:\./)?assets/$escapedName\1\s*\\)"""
             ).containsMatchIn(html)
             val hasNativePdfLink = html.contains("appstudio-pdf://open/assets/$name", ignoreCase = true)
             if ((referencedByMarkup || referencedByCss) &&
@@ -43,7 +43,7 @@ internal object BuildHtmlMediaGallery {
               .appstudio-pdf-link{display:block;padding:18px;border-radius:10px;background:#eef4ff;color:#174b91;text-decoration:none;font-weight:600}
             </style>
         """.trimIndent().replace("%%CARDS%%", cards.joinToString("\n"))
-        val bodyClose = Regex("</body\\s*>", RegexOption.IGNORE_CASE).find(html)
+        val bodyClose = Regex("</body\s*>", RegexOption.IGNORE_CASE).find(html)
         return if (bodyClose != null) html.substring(0, bodyClose.range.first) + section + "\n" + html.substring(bodyClose.range.first) else html + "\n" + section
     }
 }
