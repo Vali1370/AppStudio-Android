@@ -5,7 +5,10 @@ internal object BuildHtmlMediaGallery {
         val cards = mediaPaths.distinct().sorted().mapNotNull { path ->
             val name = path.removePrefix("assets/")
             if (path != "assets/$name" || !name.matches(Regex("[A-Za-z0-9-]+\\.(jpg|jpeg|png|webp|gif|mp4|webm|mp3|m4a|wav|ogg|pdf)"))) return@mapNotNull null
-            if (html.contains(name, ignoreCase = true)) return@mapNotNull null
+            val isPdf = name.substringAfterLast('.').equals("pdf", ignoreCase = true)
+            if (html.contains(name, ignoreCase = true) &&
+                (!isPdf || html.contains("appstudio-pdf://open/assets/$name", ignoreCase = true))
+            ) return@mapNotNull null
             val safeName = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
             val content = when (name.substringAfterLast('.').lowercase()) {
                 "jpg", "jpeg", "png", "webp", "gif" -> """<img src="assets/$safeName" alt="$safeName" loading="lazy">"""
