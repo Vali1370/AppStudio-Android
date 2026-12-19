@@ -45,6 +45,24 @@ class BuildHtmlMediaGalleryTest {
     }
 
     @Test
+    fun doesNotTreatPlainTextFilenameAsAnExistingMediaReference() {
+        val html = "<html><body><p>نام فایل cover.png در این درس آمده است.</p></body></html>"
+        val generated = BuildHtmlMediaGallery.append(html, listOf("assets/cover.png"))
+
+        assertTrue(generated.contains("<img src=\"assets/cover.png\""))
+        assertTrue(generated.contains("appstudio-media-library"))
+    }
+
+    @Test
+    fun recognizesMediaReferencedByCssUrl() {
+        val html = """<html><head><style>.hero{background-image:url('assets/cover.png')}</style></head><body></body></html>"""
+        val generated = BuildHtmlMediaGallery.append(html, listOf("assets/cover.png"))
+
+        assertTrue(generated.contains("background-image:url('assets/cover.png')"))
+        assertFalse(generated.contains("appstudio-media-library"))
+    }
+
+    @Test
     fun ignoresUnsafeAndUnsupportedPaths() {
         val generated = BuildHtmlMediaGallery.append(
             "<html><body>صفحه</body></html>",
