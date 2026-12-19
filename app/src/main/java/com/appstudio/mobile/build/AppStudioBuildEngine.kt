@@ -185,7 +185,8 @@ object AppStudioBuildEngine {
                     }
                     try {
                         File cached = new File(getCacheDir(), "appstudio-document.pdf");
-                        try (InputStream input = getAssets().open(path);
+                        String assetName = path.substring("assets/".length());
+                        try (InputStream input = getAssets().open(assetName);
                              FileOutputStream output = new FileOutputStream(cached)) {
                             byte[] buffer = new byte[8192];
                             int count;
