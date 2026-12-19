@@ -8,6 +8,8 @@ on:
     paths:
       - ".github/workflows/import-vibeapp-base.yml"
       - "app/**"
+      - "build-engine/**"
+      - "build-tools/**"
   workflow_dispatch:
 
 permissions:
