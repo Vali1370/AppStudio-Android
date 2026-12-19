@@ -9,11 +9,11 @@ import org.junit.Test
 class AppStudioApkMediaVerifierTest {
     @Test
     fun acceptsApkWhenEveryProjectAssetIsPresent() {
-        val apk = createApk("assets/photo.png", "assets/lesson.mp4", "assets/manual.pdf")
+        val apk = createApk("assets/assets/photo.png", "assets/assets/lesson.mp4", "assets/assets/manual.pdf")
         try {
             AppStudioApkMediaVerifier.verify(
                 apk,
-                listOf("assets/photo.png", "assets/lesson.mp4", "assets/manual.pdf"),
+                listOf("assets/assets/photo.png", "assets/assets/lesson.mp4", "assets/assets/manual.pdf"),
             )
         } finally {
             apk.delete()
@@ -25,12 +25,12 @@ class AppStudioApkMediaVerifierTest {
         val apk = createApk("assets/assets/photo.png")
         try {
             val error = try {
-                AppStudioApkMediaVerifier.verify(apk, listOf("assets/photo.png"))
+                AppStudioApkMediaVerifier.verify(apk, listOf("assets/assets/photo.png"))
                 throw AssertionError("Expected nested asset path to be rejected")
             } catch (expected: IllegalStateException) {
                 expected
             }
-            assertTrue(error.message.orEmpty().contains("assets/photo.png"))
+            assertTrue(error.message.orEmpty().contains("assets/assets/photo.png"))
         } finally {
             apk.delete()
         }
@@ -38,20 +38,20 @@ class AppStudioApkMediaVerifierTest {
 
     @Test
     fun reportsEveryMissingProjectAsset() {
-        val apk = createApk("assets/photo.png")
+        val apk = createApk("assets/assets/photo.png")
         try {
             val error = try {
                 AppStudioApkMediaVerifier.verify(
                     apk,
-                    listOf("assets/photo.png", "assets/lesson.mp4", "assets/manual.pdf"),
+                    listOf("assets/assets/photo.png", "assets/assets/lesson.mp4", "assets/assets/manual.pdf"),
                 )
                 throw AssertionError("Expected missing-asset verification to fail")
             } catch (expected: IllegalStateException) {
                 expected
             }
 
-            assertTrue(error.message.orEmpty().contains("assets/lesson.mp4"))
-            assertTrue(error.message.orEmpty().contains("assets/manual.pdf"))
+            assertTrue(error.message.orEmpty().contains("assets/assets/lesson.mp4"))
+            assertTrue(error.message.orEmpty().contains("assets/assets/manual.pdf"))
         } finally {
             apk.delete()
         }
