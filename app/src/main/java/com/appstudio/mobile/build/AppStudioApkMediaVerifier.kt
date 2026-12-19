@@ -6,9 +6,9 @@ import java.util.zip.ZipFile
 /**
  * Verifies project-relative asset paths against their APK ZIP entries.
  *
- * Project paths include the APK's top-level "assets/" prefix. AAPT2's -A
- * option adds that prefix to paths relative to its input directory, so the
- * resulting ZIP entry must match the project path exactly.
+ * The HTML document is stored at the APK assets root and refers to media as
+ * "assets/name.ext". Therefore the corresponding APK ZIP entry is
+ * "assets/assets/name.ext".
  */
 internal object AppStudioApkMediaVerifier {
     fun verify(apkFile: File, mediaPaths: List<String>) {
@@ -23,7 +23,7 @@ internal object AppStudioApkMediaVerifier {
         }
         ZipFile(apkFile).use { zip ->
             val missing = mediaPaths.distinct()
-                .filter { zip.getEntry(it) == null }
+                .filter { path -> zip.getEntry("assets/$path") == null }
             check(missing.isEmpty()) {
                 "فایل‌های زیر داخل APK نهایی بسته‌بندی نشده‌اند: ${missing.joinToString()}"
             }
