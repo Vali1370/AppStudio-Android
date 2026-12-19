@@ -1276,7 +1276,7 @@ private fun AppStudioApp() {
                         Icon(Icons.Default.Info, null, tint = Color(0xFF315FEA))
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("درباره ساخت APK", color = Color(0xFF2446B8), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                            Text("AppStudio پروژه Android Studio را به‌صورت ZIP آماده می‌کند. برای ساخت APK و امضای نسخه انتشار، ZIP را در Android Studio باز کنید. ساخت مستقیم APK روی گوشی هنوز در دسترس نیست.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 19.sp)
+                            Text("ساخت APK به‌صورت محلی روی همین گوشی (اندروید ۱۰ یا بالاتر) انجام می‌شود و خروجی فعلی با کلید آزمایشی امضا می‌شود. برای نسخه انتشار و امضای اختصاصی، می‌توانید پروژه Android Studio را نیز به‌صورت ZIP دریافت کنید.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 19.sp)
                         }
                     }
                 }
