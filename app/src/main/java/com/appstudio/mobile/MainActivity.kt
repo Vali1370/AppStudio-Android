@@ -963,7 +963,7 @@ private fun AppStudioApp() {
                                         settings.displayZoomControls = false
                                         settings.allowFileAccess = true
                                         settings.allowContentAccess = false
-                                        settings.allowFileAccessFromFileURLs = false
+                                        settings.allowFileAccessFromFileURLs = true
                                         settings.allowUniversalAccessFromFileURLs = false
                                         isVerticalScrollBarEnabled = true
                                         isHorizontalScrollBarEnabled = true
