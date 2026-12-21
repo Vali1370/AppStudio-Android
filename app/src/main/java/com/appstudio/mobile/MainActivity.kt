@@ -1210,12 +1210,12 @@ private fun AppStudioApp() {
                     Text("ابزارهای اصلی", color = Color(0xFF9AA4B6), fontSize = 11.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeAction("پروژه‌ها", "مدیریت و ادامه کار", Icons.Default.Apps) { selectedTab = "پروژه‌ها" }
-                    HomeAction("فایل‌ها", "رسانه و منابع", Icons.Default.FolderOpen) { selectedTab = "فایل‌ها" }
+                    HomeAction("پروژه‌ها", "مدیریت و ادامه کار", Icons.Default.Apps, Modifier.weight(1f)) { selectedTab = "پروژه‌ها" }
+                    HomeAction("فایل‌ها", "رسانه و منابع", Icons.Default.FolderOpen, Modifier.weight(1f)) { selectedTab = "فایل‌ها" }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeAction("ویرایشگر", "طراحی بصری صفحه", Icons.Default.Widgets) { selectedTab = "ویرایشگر" }
-                    HomeAction("ساخت و کد", "HTML و پیش‌نمایش", Icons.Default.Code) { selectedTab = "ساخت" }
+                    HomeAction("ویرایشگر", "طراحی بصری صفحه", Icons.Default.Widgets, Modifier.weight(1f)) { selectedTab = "ویرایشگر" }
+                    HomeAction("ساخت و کد", "HTML و پیش‌نمایش", Icons.Default.Code, Modifier.weight(1f)) { selectedTab = "ساخت" }
                 }
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { selectedTab = "تنظیمات" },
@@ -1506,9 +1506,9 @@ private fun HomeStatCard(title: String, value: String, icon: androidx.compose.ui
 }
 
 @Composable
-private fun HomeAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun HomeAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
