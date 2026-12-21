@@ -27,7 +27,18 @@ internal object BuildHtmlMediaGallery {
             }
             """<article class="appstudio-media-card"><h3>$safeName</h3>$content</article>"""
         }
-        if (cards.isEmpty()) return html
+        val responsiveVideoStyle = """
+            <style id="appstudio-video-defaults">
+              video,.appstudio-video{display:block;width:100%;max-width:420px;max-height:65vh;height:auto;object-fit:contain;margin:16px auto;background:#000;border-radius:12px}
+              @media(min-width:700px){video,.appstudio-video{max-width:560px;max-height:72vh}}
+            </style>
+        """.trimIndent()
+        val styledHtml = if (html.contains("appstudio-video-defaults")) html else {
+            val headClose = Regex("""</head\s*>""", RegexOption.IGNORE_CASE).find(html)
+            if (headClose != null) html.substring(0, headClose.range.first) + responsiveVideoStyle + "\n" + html.substring(headClose.range.first)
+            else responsiveVideoStyle + "\n" + html
+        }
+        if (cards.isEmpty()) return styledHtml
         val section = """
             <section class="appstudio-media-library" aria-label="رسانه‌های پروژه">
               <h2>تصاویر، ویدیوها، صوت‌ها و اسناد</h2>
@@ -38,12 +49,13 @@ internal object BuildHtmlMediaGallery {
               .appstudio-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
               .appstudio-media-card{min-width:0;padding:14px;border:1px solid #dbe3ee;border-radius:14px;background:#fff;overflow:hidden}
               .appstudio-media-card h3{font-size:14px;overflow-wrap:anywhere}
-              .appstudio-media-card img,.appstudio-media-card video,.appstudio-media-card object{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:10px}
+              .appstudio-media-card img,.appstudio-media-card object{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:10px}
+              .appstudio-media-card video{display:block;width:100%;max-width:420px;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px;background:#000}
               .appstudio-media-card audio{width:100%}
               .appstudio-pdf-link{display:block;padding:18px;border-radius:10px;background:#eef4ff;color:#174b91;text-decoration:none;font-weight:600}
             </style>
         """.trimIndent().replace("%%CARDS%%", cards.joinToString("\n"))
-        val bodyClose = Regex("""</body\s*>""", RegexOption.IGNORE_CASE).find(html)
-        return if (bodyClose != null) html.substring(0, bodyClose.range.first) + section + "\n" + html.substring(bodyClose.range.first) else html + "\n" + section
+        val bodyClose = Regex("""</body\s*>""", RegexOption.IGNORE_CASE).find(styledHtml)
+        return if (bodyClose != null) styledHtml.substring(0, bodyClose.range.first) + section + "\n" + styledHtml.substring(bodyClose.range.first) else styledHtml + "\n" + section
     }
 }
