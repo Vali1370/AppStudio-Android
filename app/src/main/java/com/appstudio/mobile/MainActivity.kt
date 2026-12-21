@@ -457,7 +457,8 @@ private fun AppStudioApp() {
                 val htmlSnapshot = html
                 val iconSnapshot = exportLauncherIcon?.copyOf()
                 buildScope.launch {
-                    notice = "ساخت APK روی گوشی آغاز شد؛ ممکن است چند دقیقه طول بکشد."
+                    val buildStartedAt = android.os.SystemClock.elapsedRealtime()
+                    notice = "ساخت APK روی گوشی آغاز شد؛ زمان مراحل ساخت در گزارش ثبت می‌شود."
                     try {
                         val mediaSnapshot = ProjectAssets.listBuildMedia(context, projectId)
                             .map { (path, file) -> AppStudioBuildMedia(path, file) }
@@ -482,7 +483,8 @@ private fun AppStudioApp() {
                         context.contentResolver.openOutputStream(uri)?.use { output ->
                             apkFile.inputStream().use { input -> input.copyTo(output) }
                         } ?: throw IllegalStateException("ذخیره فایل APK ممکن نشد.")
-                        notice = "APK با موفقیت ساخته و ذخیره شد. این نسخه با کلید آزمایشی امضا شده است."
+                        val elapsedSeconds = (android.os.SystemClock.elapsedRealtime() - buildStartedAt) / 1000
+                        notice = "APK در ${elapsedSeconds} ثانیه ساخته و ذخیره شد. این نسخه با کلید آزمایشی امضا شده است."
                     } catch (error: Exception) {
                         notice = "ساخت APK ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
                     }
@@ -1085,7 +1087,7 @@ private fun AppStudioApp() {
                                                         val snippet = when (asset.displayName.substringAfterLast('.', "").lowercase()) {
                                                             "jpg", "jpeg", "png", "webp", "gif" -> "<img src=\"$relativePath\" alt=\"$safeName\" style=\"max-width:100%;height:auto\">"
                                                             "mp3", "m4a", "wav", "ogg" -> "<audio controls src=\"$relativePath\"></audio>"
-                                                            "mp4", "webm" -> "<video controls playsinline src=\"$relativePath\" style=\"max-width:100%\"></video>"
+                                                            "mp4", "webm" -> "<video class=\"appstudio-video\" controls playsinline preload=\"metadata\" src=\"$relativePath\" style=\"display:block;width:100%;max-width:420px;max-height:65vh;height:auto;object-fit:contain;margin:16px auto;background:#000;border-radius:12px\"></video>"
                                                             "pdf" -> "<a href=\"appstudio-pdf://open/$relativePath\" class=\"pdf-document-link\">مشاهده فایل PDF: $safeName</a>"
                                                             "css" -> "<link rel=\"stylesheet\" href=\"$relativePath\">"
                                                             "js" -> "<script src=\"$relativePath\"></script>"
