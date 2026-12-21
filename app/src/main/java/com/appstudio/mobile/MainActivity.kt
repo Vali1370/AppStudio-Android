@@ -577,23 +577,38 @@ private fun AppStudioApp() {
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf("فایل‌ها", "برنامه", "ویرایشگر", "پرداخت", "تبلیغات", "ساخت").forEach { tab ->
                         val active = selectedTab == tab
+                        val tabIcon = when (tab) {
+                            "فایل‌ها" -> Icons.Default.FolderOpen
+                            "برنامه" -> Icons.Default.Apps
+                            "ویرایشگر" -> Icons.Default.Widgets
+                            "پرداخت" -> Icons.Default.AccountBalanceWallet
+                            "تبلیغات" -> Icons.Default.Campaign
+                            else -> Icons.Default.Code
+                        }
                         Surface(
                             onClick = { selectedTab = tab },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (active) Color(0xFF315FEA) else Color.Transparent
+                            shape = RoundedCornerShape(15.dp),
+                            color = if (active) Color(0xFF315FEA) else Color(0xFFF3F5FA),
+                            border = if (active) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE9EDF5))
                         ) {
-                            Text(
-                                tab,
-                                color = if (active) Color.White else Color(0xFF69758D),
-                                fontSize = 13.sp,
-                                fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
-                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(tabIcon, contentDescription = tab, tint = if (active) Color.White else Color(0xFF71809A), modifier = Modifier.size(17.dp))
+                                Text(
+                                    tab,
+                                    color = if (active) Color.White else Color(0xFF53627B),
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
@@ -1141,50 +1156,82 @@ private fun AppStudioApp() {
             }
 
             "خانه" -> Column(
-                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC))
-                    .verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC))
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Box(
-                    Modifier.fillMaxWidth().background(
-                        Brush.linearGradient(listOf(Color(0xFF243FBA), Color(0xFF4779F5), Color(0xFF16A69B))),
-                        RoundedCornerShape(26.dp)
-                    ).padding(22.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("سلام، خوش آمدی 👋", color = Color(0xFF8792A8), fontSize = 12.sp)
+                        Text("فضای ساخت تو", color = Color(0xFF17233C), fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Surface(color = Color.White, shape = CircleShape, shadowElevation = 2.dp) {
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "AppStudio", tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
+                        }
+                    }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF233FBA)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("وقت ساختن چیزهای تازه‌ست ✨", color = Color.White, fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text("ایده‌ات را به یک اپلیکیشن تبدیل کن؛ از طراحی صفحه تا پیش‌نمایش و خروجی اندروید.", color = Color(0xFFE7EEFF), fontSize = 13.sp, lineHeight = 21.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                onClick = { showProjectDialog = true },
-                                color = Color.White,
-                                shape = RoundedCornerShape(13.dp)
-                            ) {
-                                Row(Modifier.padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF315FEA), modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("شروع پروژه جدید", color = Color(0xFF315FEA), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 13.sp)
+                    Box(
+                        Modifier.fillMaxWidth().background(
+                            Brush.linearGradient(listOf(Color(0xFF233FBA), Color(0xFF456EF0), Color(0xFF12A69C)))
+                        ).padding(20.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(color = Color.White.copy(alpha = 0.16f), shape = RoundedCornerShape(30.dp)) {
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Text("ایده‌ات را بساز", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                }
+                            }
+                            Text("از یک ایده تا یک اپلیکیشن", color = Color.White, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("پروژه بساز، فایل‌هایت را اضافه کن و نتیجه را همان‌جا پیش‌نمایش بگیر.", color = Color(0xFFE7EEFF), fontSize = 12.sp, lineHeight = 19.sp)
+                            Surface(onClick = { showProjectDialog = true }, color = Color.White, shape = RoundedCornerShape(14.dp)) {
+                                Row(Modifier.padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Icon(Icons.Default.Add, null, tint = Color(0xFF315FEA), modifier = Modifier.size(18.dp))
+                                    Text("پروژه جدید", color = Color(0xFF315FEA), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 }
                             }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeStatCard("پروژه‌ها", projects.size.toString(), Icons.Default.Folder, Modifier.weight(1f))
-                    HomeStatCard("فایل‌ها", files.size.toString(), Icons.Default.PermMedia, Modifier.weight(1f))
+                    HomeStatCard("پروژه‌های من", projects.size.toString(), Icons.Default.Folder, Modifier.weight(1f))
+                    HomeStatCard("فایل‌های رسانه", files.size.toString(), Icons.Default.PermMedia, Modifier.weight(1f))
                 }
-                Text("ابزارهای سریع", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                HomeAction("مدیریت پروژه‌ها", "همه پروژه‌ها، نام‌ها و وضعیت ویرایش", Icons.Default.Apps) {
-                    selectedTab = "پروژه‌ها"
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("دسترسی سریع", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text("ابزارهای اصلی", color = Color(0xFF9AA4B6), fontSize = 11.sp)
                 }
-                HomeAction("مدیریت فایل‌ها", "عکس، موسیقی، ویدیو، PDF و فونت", Icons.Default.FolderOpen) {
-                    selectedTab = "فایل‌ها"
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeAction("پروژه‌ها", "مدیریت و ادامه کار", Icons.Default.Apps) { selectedTab = "پروژه‌ها" }
+                    HomeAction("فایل‌ها", "رسانه و منابع", Icons.Default.FolderOpen) { selectedTab = "فایل‌ها" }
                 }
-                HomeAction("ویرایشگر بصری", "ساخت صفحه با متن، تصویر و دکمه", Icons.Default.Widgets) {
-                    selectedTab = "ویرایشگر"
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeAction("ویرایشگر", "طراحی بصری صفحه", Icons.Default.Widgets) { selectedTab = "ویرایشگر" }
+                    HomeAction("ساخت و کد", "HTML و پیش‌نمایش", Icons.Default.Code) { selectedTab = "ساخت" }
                 }
-                HomeAction("کدنویسی و پیش‌نمایش", "ویرایش HTML و مشاهده نتیجه", Icons.Default.Code) {
-                    selectedTab = "ساخت"
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { selectedTab = "تنظیمات" },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Box(Modifier.size(40.dp).background(Color(0xFFEAF7F5), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Tune, null, tint = Color(0xFF159887))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("تنظیمات و شخصی‌سازی", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Text("مدیریت فضای کاری و ترجیحات برنامه", color = Color(0xFF8792A8), fontSize = 11.sp)
+                        }
+                        Icon(Icons.Default.ChevronLeft, null, tint = Color(0xFFAAB3C4))
+                    }
                 }
             }
 
