@@ -20,6 +20,9 @@ class BuildHtmlMediaGalleryTest {
 
         assertTrue(generated.contains("<img src=\"assets/cover.png\""))
         assertTrue(generated.contains("<video controls"))
+        assertTrue(generated.contains("max-height:65vh !important"))
+        assertTrue(generated.contains("width:min(100%,420px) !important"))
+        assertTrue(generated.contains("object-fit:contain !important"))
         assertTrue(generated.contains("<audio controls"))
         assertTrue(generated.contains("appstudio-pdf://open/assets/manual.pdf"))
         assertTrue(generated.contains("مشاهده فایل PDF"))
@@ -42,6 +45,7 @@ class BuildHtmlMediaGalleryTest {
 
         assertFalse(generated.contains("appstudio-media-library"))
         assertTrue(generated.contains("<img src=\"assets/cover.png\">"))
+        assertTrue(generated.contains("max-height:65vh !important"))
     }
 
     @Test
