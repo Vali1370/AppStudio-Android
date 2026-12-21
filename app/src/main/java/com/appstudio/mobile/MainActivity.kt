@@ -634,12 +634,21 @@ private fun AppStudioApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            "فایل‌ها" -> Row(
-                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC))
+            "فایل‌ها" -> Column(
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC)).padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Column(
-                    Modifier.width(92.dp).fillMaxHeight().background(Color.White).padding(horizontal = 5.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("کتابخانه رسانه", fontSize = 22.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("فایل‌های مورد استفاده در پروژه", fontSize = 12.sp, color = Color(0xFF8792A8))
+                    }
+                    Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(11.dp).size(21.dp))
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 15.dp, bottom = 13.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     fileTypes.keys.forEach { type ->
                         val icon = when (type) {
@@ -650,96 +659,97 @@ private fun AppStudioApp() {
                             else -> Icons.Default.FontDownload
                         }
                         val active = selectedFileType == type
-                        Column(
-                            Modifier.fillMaxWidth().clickable { selectedFileType = type }
-                                .background(if (active) Color(0xFFEAF0FF) else Color.Transparent, RoundedCornerShape(14.dp))
-                                .padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        Surface(
+                            onClick = { selectedFileType = type },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (active) Color(0xFF315FEA) else Color.White,
+                            border = if (active) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8ECF4))
                         ) {
-                            Icon(icon, contentDescription = type, tint = if (active) Color(0xFF315FEA) else Color(0xFF8792A8), modifier = Modifier.size(25.dp))
-                            Text(type, fontSize = 11.sp, color = if (active) Color(0xFF315FEA) else Color(0xFF64748B), fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
+                            Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Icon(icon, null, tint = if (active) Color.White else Color(0xFF71809A), modifier = Modifier.size(17.dp))
+                                Text(type, fontSize = 12.sp, color = if (active) Color.White else Color(0xFF53627B), fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium)
+                            }
                         }
                     }
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 14.dp)) {
-                    val visibleFiles = files.filter { it.category == selectedFileType }
-                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("منابع پروژه", fontSize = 20.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                            Text("$selectedFileType · ${visibleFiles.size} فایل", fontSize = 11.sp, color = Color(0xFF8792A8))
-                        }
-                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFEAF0FF)) {
-                            Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(10.dp).size(20.dp))
-                        }
+                val visibleFiles = files.filter { it.category == selectedFileType }
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(selectedFileType, fontSize = 15.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text("${visibleFiles.size} فایل", fontSize = 11.sp, color = Color(0xFF8792A8))
                     }
-                    if (visibleFiles.isEmpty()) {
-                        Card(
-                            Modifier.fillMaxWidth().padding(top = 8.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 28.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.Inventory2, null, tint = Color(0xFF315FEA), modifier = Modifier.size(38.dp))
-                                Text("هنوز فایلی اضافه نشده", color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                Text("منابعی مثل تصویر، ویدیو و فونت را از دستگاه انتخاب کنید.", color = Color(0xFF8792A8), fontSize = 11.sp)
-                                OutlinedButton(onClick = { filePicker.launch(arrayOf(fileTypes[selectedFileType] ?: "*/*")) }, shape = RoundedCornerShape(12.dp)) {
-                                    Icon(Icons.Default.Add, null)
-                                    Text("افزودن فایل")
-                                }
+                    FilledTonalButton(
+                        onClick = { filePicker.launch(arrayOf(fileTypes[selectedFileType] ?: "*/*")) },
+                        shape = RoundedCornerShape(13.dp),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("افزودن فایل", fontSize = 12.sp)
+                    }
+                }
+                if (visibleFiles.isEmpty()) {
+                    Card(
+                        Modifier.fillMaxWidth().weight(1f),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(68.dp).background(Color(0xFFEFF3FF), CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Inventory2, null, tint = Color(0xFF315FEA), modifier = Modifier.size(31.dp))
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Text("کتابخانه خالی است", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Text("برای استفاده در اپلیکیشن، فایل‌های خود را اضافه کنید.", color = Color(0xFF8792A8), fontSize = 12.sp)
+                            Spacer(Modifier.height(13.dp))
+                            OutlinedButton(onClick = { filePicker.launch(arrayOf(fileTypes[selectedFileType] ?: "*/*")) }, shape = RoundedCornerShape(12.dp)) {
+                                Icon(Icons.Default.UploadFile, null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("انتخاب فایل")
                             }
                         }
-                    } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
-                            items(visibleFiles, key = { it.uri }) { file ->
-                                Card(
-                                    Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(Modifier.size(40.dp).background(Color(0xFFF0F4FA), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                            Icon(when (file.category) {
-                                                "عکس" -> Icons.Default.Image
-                                                "موسیقی" -> Icons.Default.MusicNote
-                                                "ویدیو" -> Icons.Default.VideoFile
-                                                "پی‌دی‌اف" -> Icons.Default.PictureAsPdf
-                                                else -> Icons.Default.InsertDriveFile
-                                            }, null, tint = Color(0xFF315FEA))
-                                        }
-                                        Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                            Text(file.displayName, fontSize = 12.sp, maxLines = 2, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                                            Text(file.category, fontSize = 10.sp, color = Color(0xFF8792A8))
-                                            Text(
-                                                ProjectAssets.relativePath(file.uri),
-                                                fontSize = 9.sp,
-                                                color = Color(0xFF64748B),
-                                                maxLines = 1
-                                            )
-                                        }
-                                        IconButton(onClick = {
-                                            val relativePath = ProjectAssets.relativePath(file.uri)
-                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("مسیر منبع پروژه", relativePath))
-                                            notice = "مسیر $relativePath کپی شد؛ آن را در src یا url فایل HTML/CSS قرار دهید."
-                                        }) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = "کپی مسیر فایل", tint = Color(0xFF315FEA))
-                                        }
-                                        IconButton(onClick = {
-                                            files = files.filterNot { it.uri == file.uri }
-                                            saveManagedFiles(context, loadManagedFiles(context).filterNot { it.projectId == file.projectId } + files)
-                                            ProjectAssets.deleteAsset(context, file.projectId, file.uri)
-                                        }) {
-                                            Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل", tint = Color(0xFFDC6470))
-                                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
+                        items(visibleFiles, key = { it.uri }) { file ->
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(17.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 5.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(46.dp).background(Color(0xFFF0F4FF), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                                        Icon(when (file.category) {
+                                            "عکس" -> Icons.Default.Image
+                                            "موسیقی" -> Icons.Default.MusicNote
+                                            "ویدیو" -> Icons.Default.VideoFile
+                                            "پی‌دی‌اف" -> Icons.Default.PictureAsPdf
+                                            else -> Icons.Default.InsertDriveFile
+                                        }, null, tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
+                                    }
+                                    Column(Modifier.weight(1f).padding(horizontal = 11.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(file.displayName, fontSize = 12.sp, maxLines = 1, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                        Text(ProjectAssets.relativePath(file.uri), fontSize = 10.sp, color = Color(0xFF8792A8), maxLines = 1)
+                                    }
+                                    IconButton(onClick = {
+                                        val relativePath = ProjectAssets.relativePath(file.uri)
+                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("مسیر منبع پروژه", relativePath))
+                                        notice = "مسیر $relativePath کپی شد؛ آن را در src یا url فایل HTML/CSS قرار دهید."
+                                    }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "کپی مسیر فایل", tint = Color(0xFF64748B), modifier = Modifier.size(19.dp))
+                                    }
+                                    IconButton(onClick = {
+                                        files = files.filterNot { it.uri == file.uri }
+                                        saveManagedFiles(context, loadManagedFiles(context).filterNot { it.projectId == file.projectId } + files)
+                                        ProjectAssets.deleteAsset(context, file.projectId, file.uri)
+                                    }) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل", tint = Color(0xFFDC6470), modifier = Modifier.size(19.dp))
                                     }
                                 }
                             }
