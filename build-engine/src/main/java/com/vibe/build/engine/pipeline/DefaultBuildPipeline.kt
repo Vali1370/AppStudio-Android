@@ -50,7 +50,10 @@ class DefaultBuildPipeline(
                     state = BuildProgressState.STARTED,
                 ),
             )
+            val stageStartedAt = System.currentTimeMillis()
             val result = step()
+            val stageElapsedMs = System.currentTimeMillis() - stageStartedAt
+            Log.i(tag, "Stage ${stage.name} completed in ${stageElapsedMs}ms")
             stepResults += result
             Log.d(
                 tag,
