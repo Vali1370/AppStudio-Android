@@ -759,14 +759,14 @@ private fun AppStudioApp() {
             }
 
             "برنامه", "پروژه‌ها" -> Column(
-                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).padding(18.dp)
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC)).padding(horizontal = 16.dp, vertical = 15.dp)
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("پروژه‌های من", color = Color(0xFF17233C), fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("فضای پروژه‌ها", color = Color(0xFF17233C), fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         Text("${projects.size} پروژه ذخیره‌شده روی دستگاه", color = Color(0xFF8792A8), fontSize = 12.sp)
                     }
                     Button(
@@ -803,13 +803,14 @@ private fun AppStudioApp() {
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(11.dp),
                         contentPadding = PaddingValues(bottom = 20.dp)
                     ) {
                         items(projects, key = { it.id }) { project ->
                             Card(
                                 Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
@@ -826,10 +827,10 @@ private fun AppStudioApp() {
                                     },
                                     leadingContent = {
                                         Box(
-                                            Modifier.size(44.dp).background(Color(0xFFEEF2FF), RoundedCornerShape(14.dp)),
+                                            Modifier.size(48.dp).background(if (project.id == activeProjectId) Color(0xFFE7F7F3) else Color(0xFFEEF2FF), RoundedCornerShape(15.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Default.Android, null, tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
+                                            Icon(Icons.Default.Apps, null, tint = if (project.id == activeProjectId) Color(0xFF159887) else Color(0xFF315FEA), modifier = Modifier.size(24.dp))
                                         }
                                     },
                                     trailingContent = {
