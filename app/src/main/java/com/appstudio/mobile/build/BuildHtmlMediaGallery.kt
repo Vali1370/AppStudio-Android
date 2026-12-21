@@ -27,10 +27,12 @@ internal object BuildHtmlMediaGallery {
             }
             """<article class="appstudio-media-card"><h3>$safeName</h3>$content</article>"""
         }
+        // !important prevents user-authored full-screen rules from making videos
+        // overflow the mobile viewport. Intrinsic aspect ratio is preserved.
         val responsiveVideoStyle = """
             <style id="appstudio-video-defaults">
-              video,.appstudio-video{display:block;width:100%;max-width:420px;max-height:65vh;height:auto;object-fit:contain;margin:16px auto;background:#000;border-radius:12px}
-              @media(min-width:700px){video,.appstudio-video{max-width:560px;max-height:72vh}}
+              video,.appstudio-video{display:block !important;width:min(100%,420px) !important;max-width:420px !important;max-height:65vh !important;height:auto !important;object-fit:contain !important;margin:16px auto !important;background:#000;border-radius:12px}
+              @media(min-width:700px){video,.appstudio-video{width:min(100%,560px) !important;max-width:560px !important;max-height:72vh !important}}
             </style>
         """.trimIndent()
         val styledHtml = if (html.contains("appstudio-video-defaults")) html else {
@@ -50,7 +52,7 @@ internal object BuildHtmlMediaGallery {
               .appstudio-media-card{min-width:0;padding:14px;border:1px solid #dbe3ee;border-radius:14px;background:#fff;overflow:hidden}
               .appstudio-media-card h3{font-size:14px;overflow-wrap:anywhere}
               .appstudio-media-card img,.appstudio-media-card object{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:10px}
-              .appstudio-media-card video{display:block;width:100%;max-width:420px;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px;background:#000}
+              .appstudio-media-card video{display:block;width:min(100%,420px) !important;max-width:420px !important;max-height:65vh !important;height:auto !important;object-fit:contain !important;margin:12px auto;border-radius:10px;background:#000}
               .appstudio-media-card audio{width:100%}
               .appstudio-pdf-link{display:block;padding:18px;border-radius:10px;background:#eef4ff;color:#174b91;text-decoration:none;font-weight:600}
             </style>
