@@ -1060,6 +1060,7 @@ private fun AppStudioApp() {
                                     WebView(viewContext).apply {
                                         webViewClient = WebViewClient()
                                         webChromeClient = android.webkit.WebChromeClient()
+                                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                                         settings.javaScriptEnabled = true
                                         settings.mediaPlaybackRequiresUserGesture = false
                                         settings.domStorageEnabled = true
