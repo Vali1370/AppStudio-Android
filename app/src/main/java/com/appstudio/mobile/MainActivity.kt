@@ -639,7 +639,7 @@ private fun AppStudioApp() {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White)
                         }
                         Column {
-                            Text("اپ‌استودیو", fontSize = 20.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("اندروید من", fontSize = 20.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Text("سازنده اپلیکیشن آفلاین", fontSize = 11.sp, color = Color(0xFF8792A8))
                         }
                     }
@@ -1259,7 +1259,7 @@ private fun AppStudioApp() {
                     }
                     Surface(color = Color.White, shape = CircleShape, shadowElevation = 2.dp) {
                         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = "AppStudio", tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "اندروید من", tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
                         }
                     }
                 }
@@ -1342,7 +1342,7 @@ private fun AppStudioApp() {
                             Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(26.dp))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("اپ‌استودیو", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("اندروید من", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Text("نسخه محلی · بدون نیاز به حساب کاربری", color = Color(0xFF8792A8), fontSize = 11.sp)
                         }
                         Surface(color = Color(0xFFE8F7F2), shape = RoundedCornerShape(20.dp)) {
@@ -1375,7 +1375,7 @@ private fun AppStudioApp() {
                     }
                 }
                 Text("اطلاعات نسخه", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Text("AppStudio · نسخه 0.1.0", color = Color(0xFF8792A8), fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+                Text("اندروید من · نسخه 0.1.0", color = Color(0xFF8792A8), fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
             }
 
             else -> Column(
@@ -1484,7 +1484,7 @@ private fun AppStudioApp() {
                         }
                     }
                     Text(
-                        if (exportLauncherIcon == null) "آیکون پیش‌فرض AppStudio استفاده می‌شود."
+                        if (exportLauncherIcon == null) "آیکون پیش‌فرض اندروید من استفاده می‌شود."
                         else "آیکون سفارشی انتخاب شده و به PNG مربعی ۵۱۲ پیکسل تبدیل می‌شود.",
                         fontSize = 12.sp,
                         color = Color.Gray
