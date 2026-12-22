@@ -1668,6 +1668,7 @@ private fun VideoPreview(source: String) {
                     val controller = android.widget.MediaController(viewContext)
                     controller.setAnchorView(this)
                     setMediaController(controller)
+                    tag = source
                     setVideoURI(Uri.parse(source))
                     setOnPreparedListener { player -> player.isLooping = false; start() }
                     setOnCompletionListener { playing = false }
