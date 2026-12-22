@@ -1787,8 +1787,14 @@ private fun VisualEditorScreen(
                                                 settings.allowFileAccess = true
                                                 settings.mediaPlaybackRequiresUserGesture = false
                                                 setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-                                                val videoHtml = "<html><body style='margin:0;background:#101827'><video controls playsinline preload='metadata' style='width:100%;height:180px;object-fit:contain'><source src='" + ProjectAssets.relativePath(block.text) + "'></video></body></html>"
-                                                loadDataWithBaseURL(previewBaseUrl, videoHtml, "text/html", "UTF-8", null)
+                                            } },
+                                            update = { view ->
+                                                if (view.tag != block.text) {
+                                                    view.tag = block.text
+                                                    val videoHtml = "<html><body style='margin:0;background:#101827'><video controls playsinline preload='metadata' style='width:100%;height:180px;object-fit:contain'><source src='" + ProjectAssets.relativePath(block.text) + "'></video></body></html>"
+                                                    view.loadDataWithBaseURL(previewBaseUrl, videoHtml, "text/html", "UTF-8", null)
+                                                }
+                                            }
                                             } },
                                             update = { view -> view.tag = block.id }
                                         )
