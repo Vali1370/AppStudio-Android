@@ -1795,8 +1795,6 @@ private fun VisualEditorScreen(
                                                     view.loadDataWithBaseURL(previewBaseUrl, videoHtml, "text/html", "UTF-8", null)
                                                 }
                                             }
-                                            } },
-                                            update = { view -> view.tag = block.id }
                                         )
                                     } else Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "صوت" -> Text(if (ProjectAssets.isStoredAsset(block.text)) "فایل صوتی ذخیره‌شده · پخش در پیش‌نمایش" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
