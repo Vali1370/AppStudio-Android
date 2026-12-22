@@ -130,7 +130,7 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
             "دکمه" -> {
                 val target = block.buttonTarget.escapeJsString().escapeHtml()
                 val action = when (block.buttonAction) {
-                    "url" -> "if('$target')window.open('$target','_blank','noopener')"
+                    "url" -> if (block.buttonTarget.startsWith("https://") || block.buttonTarget.startsWith("http://")) "window.open(\'$target\',\'_blank\',\'noopener\')" else ""
                     "file" -> {
                         val path = if (ProjectAssets.isStoredAsset(block.buttonTarget)) ProjectAssets.relativePath(block.buttonTarget).escapeHtml() else ""
                         if (path.isNotBlank()) "window.open('$path','_blank','noopener')" else ""
