@@ -14,6 +14,7 @@ import com.vibe.build.engine.model.CompileInput
 import java.io.File
 import java.io.IOException
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.Locale
 import javax.tools.Diagnostic
 import javax.tools.JavaFileObject
@@ -66,8 +67,28 @@ open class JavacCompiler(
         }
 
         if (userSources.isNotEmpty()) {
-            Log.d(tag, "Phase 2: Compiling ${userSources.size} user source files")
-            compileFiles(userSources, workspace, input, logger)
+            val fingerprint = userCompileFingerprint(userSources, rJavaFiles, workspace, input)
+            val cacheRoot = File(workspace.rootDir, ".appstudio-cache/javac-user")
+            val cacheDir = File(cacheRoot, fingerprint)
+            val cachedClasses = cacheDir.exists() && cacheDir.walkTopDown().any { it.isFile && it.extension == "class" }
+
+            if (cachedClasses) {
+                Log.d(tag, "User bytecode cache hit ($fingerprint); skipping Javac for ${userSources.size} source files")
+                copyClassFiles(cacheDir, workspace.classesDir)
+            } else {
+                Log.d(tag, "User bytecode cache miss; compiling ${userSources.size} source files")
+                cacheRoot.mkdirs()
+                val temporaryClasses = File(cacheRoot, "$fingerprint.tmp")
+                temporaryClasses.deleteRecursively()
+                temporaryClasses.mkdirs()
+                compileFiles(userSources, workspace, input, logger, temporaryClasses)
+                copyClassFiles(temporaryClasses, workspace.classesDir)
+                cacheDir.deleteRecursively()
+                check(temporaryClasses.renameTo(cacheDir)) {
+                    "Could not finalize cached Java bytecode at ${cacheDir.absolutePath}"
+                }
+                cacheRoot.listFiles()?.filter { it != cacheDir }?.forEach { it.deleteRecursively() }
+            }
         }
 
         return BuildResult.success(
@@ -87,7 +108,9 @@ open class JavacCompiler(
         workspace: BuildWorkspace,
         input: CompileInput,
         logger: RecordingLogger,
+        outputDir: File = workspace.classesDir,
     ) {
+        outputDir.mkdirs()
         var hasErrors = false
         val tool = JavacTool.create()
         val diagnosticListener = javax.tools.DiagnosticListener<JavaFileObject> { diagnostic ->
@@ -119,7 +142,7 @@ open class JavacCompiler(
             listOfNotNull(workspace.shadowRuntimeJar) +
             listOfNotNull(workspace.jsoupJar) +
             workspace.classesDir
-        fileManager.setLocation(StandardLocation.CLASS_OUTPUT, listOf(workspace.classesDir))
+        fileManager.setLocation(StandardLocation.CLASS_OUTPUT, listOf(outputDir))
         fileManager.setLocation(
             StandardLocation.PLATFORM_CLASS_PATH,
             listOf(workspace.bootstrapJar, workspace.lambdaStubsJar),
@@ -159,6 +182,53 @@ open class JavacCompiler(
         check(success && !hasErrors) {
             "JavacTool compilation failed. See logcat tag $tag for source list and diagnostics."
         }
+    }
+
+    private fun userCompileFingerprint(
+        userSources: List<File>,
+        rJavaFiles: List<File>,
+        workspace: BuildWorkspace,
+        input: CompileInput,
+    ): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        fun add(value: String) {
+            digest.update(value.toByteArray(StandardCharsets.UTF_8))
+            digest.update(0)
+        }
+        fun addFile(file: File) {
+            add(file.name)
+            add(file.length().toString())
+            file.inputStream().buffered().use { stream ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+        }
+
+        add("appstudio-javac-user-cache-v1")
+        add("-source=1.8;-target=1.8;-encoding=UTF-8")
+        (userSources + rJavaFiles).distinct().sortedBy { it.absolutePath }.forEach { addFile(it) }
+        val classpath = (
+            input.classpathEntries.map(::File) +
+                listOfNotNull(workspace.androidxClassesJar, workspace.shadowRuntimeJar, workspace.jsoupJar) +
+                listOf(workspace.bootstrapJar, workspace.lambdaStubsJar)
+            ).filter { it.isFile }.distinct().sortedBy { it.absolutePath }
+        classpath.forEach { addFile(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun copyClassFiles(sourceDir: File, targetDir: File) {
+        sourceDir.walkTopDown()
+            .filter { it.isFile && it.extension == "class" }
+            .forEach { source ->
+                val relative = source.relativeTo(sourceDir)
+                val target = File(targetDir, relative.path)
+                target.parentFile?.mkdirs()
+                source.copyTo(target, overwrite = true)
+            }
     }
 
     private fun closeQuietly(fileManager: javax.tools.StandardJavaFileManager) {
