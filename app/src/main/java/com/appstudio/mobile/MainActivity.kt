@@ -942,6 +942,8 @@ private fun AppStudioApp() {
                 },
                 blocks = canvasBlocks,
                 selectedIndex = selectedBlock,
+                previewBaseUrl = activeProjectId?.let { ProjectAssets.previewBaseUrl(context, it) } ?: "",
+                buttonMedia = activeProjectId?.let { id -> ProjectAssets.listBuildMedia(context, id).map { (_, file) -> file.name to ("appstudio-asset:" + file.name) } } ?: emptyList(),
                 onPickImage = { visualImagePicker.launch("image/*") },
                 onPickVideo = { visualVideoPicker.launch("video/*") },
                 onPickAudio = { visualAudioPicker.launch("audio/*") },
@@ -1645,6 +1647,8 @@ private fun VisualEditorScreen(
     onSyncHtml: () -> Unit,
     blocks: List<CanvasBlock>,
     selectedIndex: Int,
+    previewBaseUrl: String,
+    buttonMedia: List<Pair<String, String>>,
     onPickImage: () -> Unit,
     onPickVideo: () -> Unit,
     onPickAudio: () -> Unit,
@@ -1772,7 +1776,23 @@ private fun VisualEditorScreen(
                                 when (block.kind) {
                                     "دکمه" -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "تصویر" -> Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
-                                    "ویدیو" -> Text(if (ProjectAssets.isStoredAsset(block.text)) "ویدیوی ذخیره‌شده · پخش در پیش‌نمایش" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
+                                    "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) {
+                                        androidx.compose.ui.viewinterop.AndroidView(
+                                            modifier = Modifier.fillMaxWidth().height(180.dp),
+                                            factory = { viewContext -> android.webkit.WebView(viewContext).apply {
+                                                webViewClient = WebViewClient()
+                                                webChromeClient = android.webkit.WebChromeClient()
+                                                settings.javaScriptEnabled = true
+                                                settings.domStorageEnabled = true
+                                                settings.allowFileAccess = true
+                                                settings.mediaPlaybackRequiresUserGesture = false
+                                                setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                                                val videoHtml = "<html><body style='margin:0;background:#101827'><video controls playsinline preload='metadata' style='width:100%;height:180px;object-fit:contain'><source src='" + ProjectAssets.relativePath(block.text) + "'></video></body></html>"
+                                                loadDataWithBaseURL(previewBaseUrl, videoHtml, "text/html", "UTF-8", null)
+                                            } },
+                                            update = { view -> view.tag = block.id }
+                                        )
+                                    } else Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "صوت" -> Text(if (ProjectAssets.isStoredAsset(block.text)) "فایل صوتی ذخیره‌شده · پخش در پیش‌نمایش" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     else -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                 }
