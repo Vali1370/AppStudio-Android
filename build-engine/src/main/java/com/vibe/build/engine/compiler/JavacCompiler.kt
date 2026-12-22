@@ -56,39 +56,39 @@ open class JavacCompiler(
             !(it.absolutePath.startsWith(genPrefix) && it.name == "R.java")
         }
 
-        if (rJavaFiles.isNotEmpty()) {
-            Log.d(tag, "Phase 1: Compiling ${rJavaFiles.size} R.java files in batches of $R_JAVA_BATCH_SIZE")
-            rJavaFiles.chunked(R_JAVA_BATCH_SIZE).forEachIndexed { idx, batch ->
-                Log.d(tag, "R.java batch ${idx + 1}/${(rJavaFiles.size + R_JAVA_BATCH_SIZE - 1) / R_JAVA_BATCH_SIZE}: ${batch.size} files")
-                compileFiles(batch, workspace, input, logger)
-                // Hint GC between batches to reclaim parsed AST memory
-                System.gc()
-            }
-        }
+        val fingerprint = javaCompileFingerprint(javaSources, workspace, input)
+        val cacheRoot = File(workspace.rootDir, ".appstudio-cache/javac")
+        val cacheDir = File(cacheRoot, fingerprint)
+        val cachedClasses = cacheDir.exists() && cacheDir.walkTopDown().any { it.isFile && it.extension == "class" }
 
-        if (userSources.isNotEmpty()) {
-            val fingerprint = userCompileFingerprint(userSources, rJavaFiles, workspace, input)
-            val cacheRoot = File(workspace.rootDir, ".appstudio-cache/javac-user")
-            val cacheDir = File(cacheRoot, fingerprint)
-            val cachedClasses = cacheDir.exists() && cacheDir.walkTopDown().any { it.isFile && it.extension == "class" }
-
-            if (cachedClasses) {
-                Log.d(tag, "User bytecode cache hit ($fingerprint); skipping Javac for ${userSources.size} source files")
-                copyClassFiles(cacheDir, workspace.classesDir)
-            } else {
-                Log.d(tag, "User bytecode cache miss; compiling ${userSources.size} source files")
-                cacheRoot.mkdirs()
-                val temporaryClasses = File(cacheRoot, "$fingerprint.tmp")
-                temporaryClasses.deleteRecursively()
-                temporaryClasses.mkdirs()
-                compileFiles(userSources, workspace, input, logger, temporaryClasses)
-                copyClassFiles(temporaryClasses, workspace.classesDir)
-                cacheDir.deleteRecursively()
-                check(temporaryClasses.renameTo(cacheDir)) {
-                    "Could not finalize cached Java bytecode at ${cacheDir.absolutePath}"
+        if (cachedClasses) {
+            Log.d(tag, "Java bytecode cache hit ($fingerprint); skipping Javac for ${javaSources.size} source files")
+            copyClassFiles(cacheDir, workspace.classesDir)
+        } else {
+            Log.d(tag, "Java bytecode cache miss; compiling ${javaSources.size} source files")
+            if (rJavaFiles.isNotEmpty()) {
+                Log.d(tag, "Phase 1: Compiling ${rJavaFiles.size} R.java files in batches of $R_JAVA_BATCH_SIZE")
+                rJavaFiles.chunked(R_JAVA_BATCH_SIZE).forEachIndexed { idx, batch ->
+                    Log.d(tag, "R.java batch ${idx + 1}/${(rJavaFiles.size + R_JAVA_BATCH_SIZE - 1) / R_JAVA_BATCH_SIZE}: ${batch.size} files")
+                    compileFiles(batch, workspace, input, logger)
+                    System.gc()
                 }
-                cacheRoot.listFiles()?.filter { it != cacheDir }?.forEach { it.deleteRecursively() }
             }
+            if (userSources.isNotEmpty()) {
+                Log.d(tag, "Phase 2: Compiling ${userSources.size} user source files")
+                compileFiles(userSources, workspace, input, logger)
+            }
+
+            cacheRoot.mkdirs()
+            val temporaryClasses = File(cacheRoot, "$fingerprint.tmp")
+            temporaryClasses.deleteRecursively()
+            temporaryClasses.mkdirs()
+            copyClassFiles(workspace.classesDir, temporaryClasses)
+            cacheDir.deleteRecursively()
+            check(temporaryClasses.renameTo(cacheDir)) {
+                "Could not finalize cached Java bytecode at ${cacheDir.absolutePath}"
+            }
+            cacheRoot.listFiles()?.filter { it != cacheDir }?.forEach { it.deleteRecursively() }
         }
 
         return BuildResult.success(
@@ -108,9 +108,7 @@ open class JavacCompiler(
         workspace: BuildWorkspace,
         input: CompileInput,
         logger: RecordingLogger,
-        outputDir: File = workspace.classesDir,
     ) {
-        outputDir.mkdirs()
         var hasErrors = false
         val tool = JavacTool.create()
         val diagnosticListener = javax.tools.DiagnosticListener<JavaFileObject> { diagnostic ->
@@ -142,7 +140,7 @@ open class JavacCompiler(
             listOfNotNull(workspace.shadowRuntimeJar) +
             listOfNotNull(workspace.jsoupJar) +
             workspace.classesDir
-        fileManager.setLocation(StandardLocation.CLASS_OUTPUT, listOf(outputDir))
+        fileManager.setLocation(StandardLocation.CLASS_OUTPUT, listOf(workspace.classesDir))
         fileManager.setLocation(
             StandardLocation.PLATFORM_CLASS_PATH,
             listOf(workspace.bootstrapJar, workspace.lambdaStubsJar),
@@ -184,9 +182,8 @@ open class JavacCompiler(
         }
     }
 
-    private fun userCompileFingerprint(
-        userSources: List<File>,
-        rJavaFiles: List<File>,
+    private fun javaCompileFingerprint(
+        javaSources: List<File>,
         workspace: BuildWorkspace,
         input: CompileInput,
     ): String {
@@ -210,7 +207,7 @@ open class JavacCompiler(
 
         add("appstudio-javac-user-cache-v1")
         add("-source=1.8;-target=1.8;-encoding=UTF-8")
-        (userSources + rJavaFiles).distinct().sortedBy { it.absolutePath }.forEach { addFile(it) }
+        javaSources.distinct().sortedBy { it.absolutePath }.forEach { addFile(it) }
         val classpath = (
             input.classpathEntries.map(::File) +
                 listOfNotNull(workspace.androidxClassesJar, workspace.shadowRuntimeJar, workspace.jsoupJar) +
