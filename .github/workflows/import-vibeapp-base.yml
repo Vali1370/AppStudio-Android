@@ -83,8 +83,15 @@ jobs:
             build-tools/manifmerger \
             build-tools/project
           do
-            mkdir -p "$GITHUB_WORKSPACE/$module"
-            rsync -a "$UPSTREAM_DIR/$module/" "$GITHUB_WORKSPACE/$module/"
+            if [ ! -d "$GITHUB_WORKSPACE/$module" ] || [ -z "$(find "$GITHUB_WORKSPACE/$module" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+              mkdir -p "$GITHUB_WORKSPACE/$module"
+              rsync -a "$UPSTREAM_DIR/$module/" "$GITHUB_WORKSPACE/$module/"
+              echo "Seeded pinned upstream module: $module"
+            else
+              # The pinned engine has already been imported. Preserve AppStudio integration
+              # patches and performance fixes across validation runs instead of overwriting them.
+              echo "Preserving tracked integration module: $module"
+            fi
           done
 
           mkdir -p third_party/vibeapp
