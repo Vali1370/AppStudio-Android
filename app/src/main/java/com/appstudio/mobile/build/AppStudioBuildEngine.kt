@@ -8,6 +8,8 @@ import com.vibe.build.engine.dex.D8DexConverter
 import com.vibe.build.engine.model.BuildResult
 import com.vibe.build.engine.model.CompileInput
 import com.vibe.build.engine.pipeline.DefaultBuildPipeline
+import com.vibe.build.engine.pipeline.BuildProgressListener
+import com.vibe.build.engine.pipeline.BuildProgressUpdate
 import com.vibe.build.engine.resource.Aapt2ResourceCompiler
 import com.vibe.build.engine.sign.DebugApkSigner
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +32,7 @@ object AppStudioBuildEngine {
         launcherIconPng: ByteArray? = null,
         versionCode: Int = 1,
         versionName: String = "1.0",
+        onProgress: ((BuildProgressUpdate) -> Unit)? = null,
     ): BuildResult = withContext(Dispatchers.IO) {
         check(Build.VERSION.SDK_INT >= 29) {
             "ساخت APK با موتور فعلی به اندروید ۱۰ یا بالاتر نیاز دارد."
@@ -291,6 +294,9 @@ object AppStudioBuildEngine {
                 versionCode = versionCode,
                 versionName = versionName,
             ),
+            progressListener = onProgress?.let { callback ->
+                BuildProgressListener { update -> callback(update) }
+            },
         )
 
         if (result.status == com.vibe.build.engine.model.BuildStatus.SUCCESS && media.isNotEmpty()) {
