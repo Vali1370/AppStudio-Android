@@ -618,17 +618,6 @@ private fun AppStudioApp() {
                             Text("سازنده اپلیکیشن آفلاین", fontSize = 11.sp, color = Color(0xFF8792A8))
                         }
                     }
-                    Surface(
-                        onClick = { notice = "ساخت APK مستقیماً روی گوشی هنوز فعال نیست؛ خروجی ZIP قابل ساخت در Android Studio است." },
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFFEEF2FF)
-                    ) {
-                        Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Android, contentDescription = null, tint = Color(0xFF315FEA), modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("خروجی", color = Color(0xFF315FEA), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                        }
-                    }
                 }
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp),
@@ -1347,15 +1336,6 @@ private fun AppStudioApp() {
                             exportSettingsStore.saveAppLabel(exportAppLabel)
                             showExportDialog = true
                         })
-                    }
-                }
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF))) {
-                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Default.Info, null, tint = Color(0xFF315FEA))
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("درباره ساخت APK", color = Color(0xFF2446B8), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                            Text("ساخت APK به‌صورت محلی روی همین گوشی (اندروید ۱۰ یا بالاتر) انجام می‌شود و خروجی فعلی با کلید آزمایشی امضا می‌شود. برای نسخه انتشار و امضای اختصاصی، می‌توانید پروژه Android Studio را نیز به‌صورت ZIP دریافت کنید.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 19.sp)
-                        }
                     }
                 }
                 Text("اطلاعات نسخه", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
