@@ -67,6 +67,9 @@ private fun String.escapeHtml(): String = replace("&", "&amp;")
     .replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&#39;")
 
+private fun String.escapeJsString(): String = replace("\\", "\\\\")
+    .replace("'", "\\'").replace("\r", "").replace("\n", "")
+
 internal fun htmlSnippetTemplates(): List<Pair<String, String>> = listOf(
     "عنوان" to "<h1>عنوان جدید</h1>",
     "متن" to "<p>متن خود را اینجا بنویسید.</p>",
@@ -125,7 +128,7 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
         when (block.kind) {
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
             "دکمه" -> {
-                val target = block.buttonTarget.escapeHtml()
+                val target = block.buttonTarget.escapeJsString().escapeHtml()
                 val action = when (block.buttonAction) {
                     "url" -> "if('$target')window.open('$target','_blank','noopener')"
                     "file" -> {
