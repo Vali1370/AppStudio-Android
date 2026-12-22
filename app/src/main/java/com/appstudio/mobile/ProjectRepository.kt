@@ -24,7 +24,9 @@ data class StudioBlock(
     val text: String,
     val textColor: String = "#172033",
     val backgroundColor: String = "#FFFFFF",
-    val fontSize: Int = 18
+    val fontSize: Int = 18,
+    val buttonAction: String = "none",
+    val buttonTarget: String = ""
 )
 
 object ProjectRepository {
@@ -47,7 +49,9 @@ object ProjectRepository {
                         text = block.optString("text", ""),
                         textColor = block.optString("textColor", "#172033"),
                         backgroundColor = block.optString("backgroundColor", "#FFFFFF"),
-                        fontSize = block.optInt("fontSize", 18).coerceIn(10, 48)
+                        fontSize = block.optInt("fontSize", 18).coerceIn(10, 48),
+                        buttonAction = block.optString("buttonAction", "none"),
+                        buttonTarget = block.optString("buttonTarget", "")
                     )
                 }
                 StudioProject(
@@ -77,6 +81,8 @@ object ProjectRepository {
                         .put("textColor", block.textColor)
                         .put("backgroundColor", block.backgroundColor)
                         .put("fontSize", block.fontSize)
+                        .put("buttonAction", block.buttonAction)
+                        .put("buttonTarget", block.buttonTarget)
                 )
             }
             array.put(
