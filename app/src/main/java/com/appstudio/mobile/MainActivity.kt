@@ -1247,15 +1247,15 @@ private fun AppStudioApp() {
             }
 
             "تنظیمات" -> Column(
-                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC))
-                    .verticalScroll(rememberScrollState()).padding(18.dp),
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC))
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("تنظیمات", color = Color(0xFF17233C), fontSize = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text("مدیریت تجربه و اطلاعات AppStudio", color = Color(0xFF8792A8), fontSize = 13.sp)
+                    Text("مرکز تنظیمات", color = Color(0xFF17233C), fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("مدیریت فضای کاری و ابزارهای برنامه", color = Color(0xFF8792A8), fontSize = 12.sp)
                 }
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(50.dp).background(Brush.linearGradient(listOf(Color(0xFF315FEA), Color(0xFF13A89E))), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(26.dp))
@@ -1269,8 +1269,8 @@ private fun AppStudioApp() {
                         }
                     }
                 }
-                Text("فضای کاری", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Text("فضای کاری", color = Color(0xFF17233C), fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                     Column {
                         ListItem(headlineContent = { Text("پروژه فعال") }, supportingContent = { Text(activeProject?.name ?: "پروژه‌ای انتخاب نشده است") }, leadingContent = { Icon(Icons.Default.Folder, null, tint = Color(0xFF315FEA)) }, trailingContent = { Icon(Icons.Default.ChevronLeft, null, tint = Color(0xFF8792A8)) }, modifier = Modifier.clickable { selectedTab = "پروژه‌ها" })
                         HorizontalDivider(color = Color(0xFFF0F2F7))
@@ -1279,7 +1279,7 @@ private fun AppStudioApp() {
                         ListItem(headlineContent = { Text("منابع و فایل‌ها") }, supportingContent = { Text("${files.size} فایل ثبت‌شده در فهرست منابع") }, leadingContent = { Icon(Icons.Default.PermMedia, null, tint = Color(0xFF13A89E)) }, trailingContent = { Icon(Icons.Default.ChevronLeft, null, tint = Color(0xFF8792A8)) }, modifier = Modifier.clickable { selectedTab = "فایل‌ها" })
                     }
                 }
-                Text("ابزارها", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("ابزارهای توسعه", color = Color(0xFF17233C), fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column {
                         ListItem(headlineContent = { Text("ویرایشگر بصری") }, supportingContent = { Text("طراحی صفحه با بلوک‌های آماده") }, leadingContent = { Icon(Icons.Default.Widgets, null, tint = Color(0xFF315FEA)) }, modifier = Modifier.clickable { selectedTab = "ویرایشگر" })
