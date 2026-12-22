@@ -1,5 +1,5 @@
 name: Import VibeApp on-device build engine
-# Android 10+ integration validation; CI validates only and does not ship user APKs.
+# Android integration validation; CI builds a debug APK and uploads it with test reports.
 
 on:
   push:
