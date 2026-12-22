@@ -1643,6 +1643,63 @@ private fun HomeAction(title: String, subtitle: String, icon: androidx.compose.u
 
 
 @Composable
+private fun VideoPreview(source: String) {
+    var playing by remember(source) { mutableStateOf(false) }
+    val thumbnail by produceState<android.graphics.Bitmap?>(initialValue = null, key1 = source) {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                val path = Uri.parse(source).path ?: return@withContext null
+                retriever.setDataSource(path)
+                retriever.getFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } catch (_: Exception) {
+                null
+            } finally {
+                try { retriever.release() } catch (_: Exception) { }
+            }
+        }
+    }
+    if (playing) {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(180.dp),
+            factory = { viewContext ->
+                android.widget.VideoView(viewContext).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    val controller = android.widget.MediaController(viewContext)
+                    controller.setAnchorView(this)
+                    setMediaController(controller)
+                    setVideoURI(Uri.parse(source))
+                    setOnPreparedListener { player -> player.isLooping = false; start() }
+                    setOnCompletionListener { playing = false }
+                }
+            },
+            update = { view -> if (view.tag != source) { view.tag = source; view.setVideoURI(Uri.parse(source)); view.start() } }
+        )
+    } else {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(180.dp)
+                .background(Color(0xFF101827), RoundedCornerShape(12.dp))
+                .clickable { playing = true },
+            contentAlignment = Alignment.Center
+        ) {
+            if (thumbnail != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = thumbnail!!.asImageBitmap(),
+                    contentDescription = "پیش‌نمایش ویدیو",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                )
+            } else {
+                Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
+            }
+            Surface(color = Color(0xCC172033), shape = CircleShape) {
+                Icon(Icons.Default.PlayArrow, contentDescription = "پخش ویدیو", tint = Color.White, modifier = Modifier.padding(10.dp).size(28.dp))
+            }
+        }
+    }
+}
+
+@Composable
 private fun VisualEditorScreen(
     onSyncHtml: () -> Unit,
     blocks: List<CanvasBlock>,
@@ -1718,12 +1775,12 @@ private fun VisualEditorScreen(
             Text("اعمال تغییرات و پیش‌نمایش")
         }
         Card(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 420.dp),
+            modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(23.dp)
         ) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+                Modifier.fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1780,28 +1837,7 @@ private fun VisualEditorScreen(
                                     "دکمه" -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "تصویر" -> Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) {
-                                        AndroidView(
-                                            modifier = Modifier.fillMaxWidth().height(180.dp),
-                                            factory = { viewContext ->
-                                                android.widget.VideoView(viewContext).apply {
-                                                    setBackgroundColor(android.graphics.Color.rgb(16, 24, 39))
-                                                    val controller = android.widget.MediaController(viewContext)
-                                                    controller.setAnchorView(this)
-                                                    setMediaController(controller)
-                                                    setOnPreparedListener { player ->
-                                                        player.isLooping = false
-                                                        seekTo(1)
-                                                    }
-                                                }
-                                            },
-                                            update = { view ->
-                                                val source = previewBaseUrl + ProjectAssets.relativePath(block.text)
-                                                if (view.tag != source) {
-                                                    view.tag = source
-                                                    view.setVideoURI(Uri.parse(source))
-                                                }
-                                            }
-                                        )
+                                        VideoPreview(source = previewBaseUrl + ProjectAssets.relativePath(block.text))
                                     } else Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "صوت" -> Text(if (ProjectAssets.isStoredAsset(block.text)) "فایل صوتی ذخیره‌شده · پخش در پیش‌نمایش" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     else -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
