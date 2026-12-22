@@ -207,7 +207,7 @@ open class JavacCompiler(
             }
         }
 
-        add("appstudio-javac-user-cache-v1")
+        add("appstudio-javac-all-sources-cache-v1")
         add("-source=1.8;-target=1.8;-encoding=UTF-8")
         javaSources.distinct().sortedBy { it.absolutePath }.forEach { addFile(it) }
         val classpath = (
