@@ -41,6 +41,8 @@ import com.appstudio.mobile.build.AppStudioBuildEngine
 import com.appstudio.mobile.build.AppStudioBuildMedia
 import com.vibe.build.engine.model.BuildStage
 import com.vibe.build.engine.model.BuildStatus
+import com.vibe.build.engine.pipeline.BuildProgressUpdate
+import com.vibe.build.engine.pipeline.BuildProgressState
 
 private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
@@ -324,6 +326,7 @@ private fun AppStudioApp() {
     var selectedBlock by remember { mutableIntStateOf(-1) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var buildProgress by remember { mutableStateOf<BuildProgressUpdate?>(null) }
 
     fun persistWorkspace(updatedHtml: String = html, updatedBlocks: List<CanvasBlock> = canvasBlocks) {
         val current = projects.firstOrNull { it.id == activeProjectId } ?: return
@@ -517,7 +520,10 @@ private fun AppStudioApp() {
                             media = mediaSnapshot,
                             launcherIconPng = iconSnapshot,
                             versionCode = versionCode,
-                            versionName = versionName
+                            versionName = versionName,
+                            onProgress = { update ->
+                                buildScope.launch { buildProgress = update }
+                            }
                         )
                         check(result.status == BuildStatus.SUCCESS) {
                             result.errorMessage ?: result.logs.lastOrNull()?.message ?: "ساخت APK ناموفق بود."
@@ -531,7 +537,9 @@ private fun AppStudioApp() {
                         } ?: throw IllegalStateException("ذخیره فایل APK ممکن نشد.")
                         val elapsedSeconds = (android.os.SystemClock.elapsedRealtime() - buildStartedAt) / 1000
                         notice = "APK در ${elapsedSeconds} ثانیه ساخته و ذخیره شد. این نسخه با کلید آزمایشی امضا شده است."
+                        buildProgress = null
                     } catch (error: Exception) {
+                        buildProgress = null
                         notice = "ساخت APK ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
                     }
                 }
@@ -1531,6 +1539,35 @@ private fun AppStudioApp() {
             dismissButton = {
                 TextButton(onClick = { renameProjectId = null }) { Text("انصراف") }
             }
+        )
+    }
+
+    buildProgress?.let { progress ->
+        val fraction = if (progress.totalSteps > 0) {
+            (progress.completedSteps.toFloat() / progress.totalSteps).coerceIn(0f, 1f)
+        } else 0f
+        val stageLabel = when (progress.stage) {
+            BuildStage.RESOURCE -> "آماده‌سازی منابع"
+            BuildStage.COMPILE -> "کامپایل کد"
+            BuildStage.DEX -> "تبدیل کد به DEX"
+            BuildStage.PACKAGE -> "بسته‌بندی APK"
+            BuildStage.SIGN -> "امضای APK"
+        }
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("در حال ساخت APK") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stageLabel)
+                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                    Text("مرحله ${progress.completedSteps.coerceAtMost(progress.totalSteps)} از ${progress.totalSteps}")
+                    Text(
+                        if (progress.state == BuildProgressState.COMPLETED) "این مرحله با موفقیت تمام شد."
+                        else "لطفاً تا پایان ساخت، برنامه را نبندید."
+                    )
+                }
+            },
+            confirmButton = {}
         )
     }
 
