@@ -1855,8 +1855,23 @@ private fun VisualEditorScreen(
                                 actions.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onButtonConfig(selectedIndex, value, button.buttonTarget); actionExpanded = false }) }
                             }
                         }
-                        if (button.buttonAction != "none") {
-                            OutlinedTextField(value = button.buttonTarget, onValueChange = { onButtonConfig(selectedIndex, button.buttonAction, it) }, modifier = Modifier.fillMaxWidth(), label = { Text(when(button.buttonAction) { "url" -> "نشانی کامل پیوند"; "file" -> "شناسه فایل ذخیره‌شده"; "section" -> "شناسه بخش مقصد"; "email" -> "نشانی ایمیل"; "phone" -> "شماره تلفن"; else -> "مقصد" }) }, supportingText = { Text(when(button.buttonAction) { "file" -> "فایل باید از قبل در منابع پروژه ذخیره شده باشد."; "section" -> "برای مقصد، در HTML یک عنصر با همین id قرار دهید."; else -> "مقصد عملکرد را وارد کنید." }) }, singleLine = true, shape = RoundedCornerShape(13.dp))
+                        if (button.buttonAction == "file") {
+                            var fileExpanded by remember(selectedIndex) { mutableStateOf(false) }
+                            OutlinedButton(onClick = { fileExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(buttonMedia.firstOrNull { it.second == button.buttonTarget }?.first ?: "انتخاب فایل از کتابخانه رسانه")
+                                Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                            }
+                            DropdownMenu(expanded = fileExpanded, onDismissRequest = { fileExpanded = false }) {
+                                buttonMedia.forEach { (name, reference) ->
+                                    DropdownMenuItem(text = { Text(name) }, onClick = {
+                                        onButtonConfig(selectedIndex, "file", reference)
+                                        fileExpanded = false
+                                    })
+                                }
+                            }
+                            if (buttonMedia.isEmpty()) Text("ابتدا فایل موردنظر را به منابع همین پروژه اضافه کنید.", fontSize = 11.sp, color = Color(0xFF8792A8))
+                        } else if (button.buttonAction != "none") {
+                            OutlinedTextField(value = button.buttonTarget, onValueChange = { onButtonConfig(selectedIndex, button.buttonAction, it) }, modifier = Modifier.fillMaxWidth(), label = { Text(when(button.buttonAction) { "url" -> "نشانی کامل پیوند"; "section" -> "شناسه بخش مقصد"; "email" -> "نشانی ایمیل"; "phone" -> "شماره تلفن"; else -> "مقصد" }) }, singleLine = true, shape = RoundedCornerShape(13.dp))
                         }
                     } else if (blocks[selectedIndex].kind !in setOf("تصویر", "ویدیو", "صوت")) {
                         Text("اندازه متن: ${blocks[selectedIndex].fontSize}", fontSize = 12.sp, color = Color(0xFF64748B))
