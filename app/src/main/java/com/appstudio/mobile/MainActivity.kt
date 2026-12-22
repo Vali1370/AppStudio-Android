@@ -1547,11 +1547,13 @@ private fun AppStudioApp() {
             (progress.completedSteps.toFloat() / progress.totalSteps).coerceIn(0f, 1f)
         } else 0f
         val stageLabel = when (progress.stage) {
+            BuildStage.PREPARE -> "آماده‌سازی پروژه"
             BuildStage.RESOURCE -> "آماده‌سازی منابع"
             BuildStage.COMPILE -> "کامپایل کد"
             BuildStage.DEX -> "تبدیل کد به DEX"
             BuildStage.PACKAGE -> "بسته‌بندی APK"
             BuildStage.SIGN -> "امضای APK"
+            BuildStage.INSTALL -> "نصب برنامه"
         }
         AlertDialog(
             onDismissRequest = {},
