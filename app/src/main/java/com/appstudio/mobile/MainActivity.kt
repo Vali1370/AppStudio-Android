@@ -1765,7 +1765,7 @@ private fun VisualEditorScreen(
                             }
                         }
                     }
-                    if (blocks[selectedIndex].kind != "تصویر") {
+                    if (blocks[selectedIndex].kind !in setOf("تصویر", "ویدیو", "صوت")) {
                         Text("اندازه متن: ${blocks[selectedIndex].fontSize}", fontSize = 12.sp, color = Color(0xFF64748B))
                         Slider(value = blocks[selectedIndex].fontSize.toFloat(), onValueChange = { size ->
                             onStyle(selectedIndex, blocks[selectedIndex].textColor, blocks[selectedIndex].backgroundColor, size.toInt())
