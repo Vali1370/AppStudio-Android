@@ -85,10 +85,12 @@ open class JavacCompiler(
             temporaryClasses.mkdirs()
             copyClassFiles(workspace.classesDir, temporaryClasses)
             cacheDir.deleteRecursively()
-            check(temporaryClasses.renameTo(cacheDir)) {
-                "Could not finalize cached Java bytecode at ${cacheDir.absolutePath}"
+            if (temporaryClasses.renameTo(cacheDir)) {
+                cacheRoot.listFiles()?.filter { it != cacheDir }?.forEach { it.deleteRecursively() }
+            } else {
+                Log.w(tag, "Could not finalize Java bytecode cache; continuing with compiled classes")
+                temporaryClasses.deleteRecursively()
             }
-            cacheRoot.listFiles()?.filter { it != cacheDir }?.forEach { it.deleteRecursively() }
         }
 
         return BuildResult.success(
@@ -190,10 +192,10 @@ open class JavacCompiler(
         val digest = MessageDigest.getInstance("SHA-256")
         fun add(value: String) {
             digest.update(value.toByteArray(StandardCharsets.UTF_8))
-            digest.update(0)
+            digest.update(0.toByte())
         }
         fun addFile(file: File) {
-            add(file.name)
+            add(file.absolutePath)
             add(file.length().toString())
             file.inputStream().buffered().use { stream ->
                 val buffer = ByteArray(16 * 1024)
