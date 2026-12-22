@@ -121,6 +121,8 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
             "دکمه" -> "<button type=\"button\" style=\"$style;border:0;cursor:pointer\">$text</button>"
             "تصویر" -> { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || block.text.startsWith("data:image/")) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>" }
+            "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) "<video controls playsinline preload=\\"metadata\\" style=\\"display:block;width:100%;max-width:100%;max-height:360px;height:auto;object-fit:contain;margin:12px auto;border-radius:12px;background:#101827\\"><source src=\\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\\"></video>" else "<p>$text</p>"
+            "صوت" -> if (ProjectAssets.isStoredAsset(block.text)) "<audio controls preload=\\"metadata\\" style=\\"display:block;width:100%;max-width:560px;margin:12px auto\\"><source src=\\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\\"></audio>" else "<p>$text</p>"
             else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
     }
@@ -389,6 +391,49 @@ private fun AppStudioApp() {
             } catch (error: Exception) {
                 notice = error.localizedMessage ?: "افزودن تصویر ناموفق بود."
             }
+        }
+    }
+
+
+    val visualVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val projectId = activeProjectId ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
+                val mime = context.contentResolver.getType(uri) ?: "video/mp4"
+                require(mime.startsWith("video/")) { "فایل انتخاب‌شده ویدیو نیست." }
+                val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.takeIf { it.isNotBlank() } ?: "video.mp4"
+                val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("خواندن ویدیو ممکن نشد.")
+                val ref = ProjectAssets.storeFile(context, projectId, name, mime, stream)
+                val replacing = selectedBlock in canvasBlocks.indices && canvasBlocks[selectedBlock].kind == "ویدیو"
+                val old = if (replacing) canvasBlocks[selectedBlock].text else null
+                val next = if (replacing) canvasBlocks.toMutableList().also { it[selectedBlock] = it[selectedBlock].copy(text = ref) } else canvasBlocks + CanvasBlock("ویدیو", ref)
+                if (old != null) ProjectAssets.deleteAsset(context, projectId, old)
+                canvasBlocks = next
+                if (!replacing) selectedBlock = next.lastIndex
+                saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                notice = "ویدیو به طراحی اضافه شد."
+            } catch (error: Exception) { notice = error.localizedMessage ?: "افزودن ویدیو ناموفق بود." }
+        }
+    }
+
+    val visualAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val projectId = activeProjectId ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
+                val mime = context.contentResolver.getType(uri) ?: "audio/mpeg"
+                require(mime.startsWith("audio/")) { "فایل انتخاب‌شده صوتی نیست." }
+                val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.takeIf { it.isNotBlank() } ?: "audio.mp3"
+                val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("خواندن فایل صوتی ممکن نشد.")
+                val ref = ProjectAssets.storeFile(context, projectId, name, mime, stream)
+                val replacing = selectedBlock in canvasBlocks.indices && canvasBlocks[selectedBlock].kind == "صوت"
+                val old = if (replacing) canvasBlocks[selectedBlock].text else null
+                val next = if (replacing) canvasBlocks.toMutableList().also { it[selectedBlock] = it[selectedBlock].copy(text = ref) } else canvasBlocks + CanvasBlock("صوت", ref)
+                if (old != null) ProjectAssets.deleteAsset(context, projectId, old)
+                canvasBlocks = next
+                if (!replacing) selectedBlock = next.lastIndex
+                saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                notice = "فایل صوتی به طراحی اضافه شد."
+            } catch (error: Exception) { notice = error.localizedMessage ?: "افزودن فایل صوتی ناموفق بود." }
         }
     }
 
@@ -875,6 +920,8 @@ private fun AppStudioApp() {
                 blocks = canvasBlocks,
                 selectedIndex = selectedBlock,
                 onPickImage = { visualImagePicker.launch("image/*") },
+                onPickVideo = { visualVideoPicker.launch("video/*") },
+                onPickAudio = { visualAudioPicker.launch("audio/*") },
                 onMove = { index, delta ->
                     val target = index + delta
                     if (target in canvasBlocks.indices) {
@@ -911,7 +958,7 @@ private fun AppStudioApp() {
                 },
                 onDelete = { index ->
                     val removedBlock = canvasBlocks[index]
-                    if (removedBlock.kind == "تصویر" && ProjectAssets.isStoredAsset(removedBlock.text)) activeProjectId?.let { ProjectAssets.deleteAsset(context, it, removedBlock.text) }
+                    if (removedBlock.kind in setOf("تصویر", "ویدیو", "صوت") && ProjectAssets.isStoredAsset(removedBlock.text)) activeProjectId?.let { ProjectAssets.deleteAsset(context, it, removedBlock.text) }
                     val next = canvasBlocks.filterIndexed { i, _ -> i != index }
                     canvasBlocks = next
                     selectedBlock = -1
@@ -1545,6 +1592,8 @@ private fun VisualEditorScreen(
     blocks: List<CanvasBlock>,
     selectedIndex: Int,
     onPickImage: () -> Unit,
+    onPickVideo: () -> Unit,
+    onPickAudio: () -> Unit,
     onMove: (Int, Int) -> Unit,
     onSelect: (Int) -> Unit,
     onAdd: (String, String) -> Unit,
@@ -1584,6 +1633,15 @@ private fun VisualEditorScreen(
                     FilledTonalButton(onClick = onPickImage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Default.AddPhotoAlternate, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("تصویر", fontSize = 12.sp)
                     }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FilledTonalButton(onClick = onPickVideo, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Icon(Icons.Default.VideoLibrary, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("ویدیو", fontSize = 12.sp)
+                    }
+                    FilledTonalButton(onClick = onPickAudio, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("صوت", fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -1650,6 +1708,8 @@ private fun VisualEditorScreen(
                                 Icon(when (block.kind) {
                                     "دکمه" -> Icons.Default.SmartButton
                                     "تصویر" -> Icons.Default.Image
+                                    "ویدیو" -> Icons.Default.VideoLibrary
+                                    "صوت" -> Icons.Default.MusicNote
                                     else -> Icons.Default.Title
                                 }, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(8.dp).size(19.dp))
                             }
@@ -1657,6 +1717,8 @@ private fun VisualEditorScreen(
                                 when (block.kind) {
                                     "دکمه" -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "تصویر" -> Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
+                                    "ویدیو" -> Text(if (ProjectAssets.isStoredAsset(block.text)) "ویدیوی ذخیره‌شده · پخش در پیش‌نمایش" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
+                                    "صوت" -> Text(if (ProjectAssets.isStoredAsset(block.text)) "فایل صوتی ذخیره‌شده · پخش در پیش‌نمایش" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     else -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                 }
                             }
@@ -1712,6 +1774,11 @@ private fun VisualEditorScreen(
                     if (blocks[selectedIndex].kind == "تصویر" && (blocks[selectedIndex].text.startsWith("data:image/") || ProjectAssets.isStoredAsset(blocks[selectedIndex].text))) {
                         Text("تصویر داخل پروژه ذخیره شده است.", color = Color(0xFF8792A8), fontSize = 12.sp)
                         OutlinedButton(onClick = onPickImage, shape = RoundedCornerShape(12.dp)) { Text("جایگزینی تصویر") }
+                    } else if (blocks[selectedIndex].kind == "ویدیو" || blocks[selectedIndex].kind == "صوت") {
+                        Text("رسانه داخل منابع پروژه ذخیره شده است.", color = Color(0xFF8792A8), fontSize = 12.sp)
+                        OutlinedButton(onClick = if (blocks[selectedIndex].kind == "ویدیو") onPickVideo else onPickAudio, shape = RoundedCornerShape(12.dp)) {
+                            Text(if (blocks[selectedIndex].kind == "ویدیو") "جایگزینی ویدیو" else "جایگزینی فایل صوتی")
+                        }
                     } else {
                         OutlinedTextField(
                             value = editedText,
