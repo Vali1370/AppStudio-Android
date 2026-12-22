@@ -370,7 +370,7 @@ private fun AppStudioApp() {
         files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
@@ -1663,7 +1663,10 @@ private fun VisualEditorScreen(
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     Column(
-        modifier.background(Color(0xFFF5F7FC)).padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier
+            .background(Color(0xFFF5F7FC))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1715,7 +1718,7 @@ private fun VisualEditorScreen(
             Text("اعمال تغییرات و پیش‌نمایش")
         }
         Card(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 420.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(23.dp)
         ) {
@@ -1777,22 +1780,25 @@ private fun VisualEditorScreen(
                                     "دکمه" -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "تصویر" -> Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) {
-                                        androidx.compose.ui.viewinterop.AndroidView(
+                                        AndroidView(
                                             modifier = Modifier.fillMaxWidth().height(180.dp),
-                                            factory = { viewContext -> android.webkit.WebView(viewContext).apply {
-                                                webViewClient = WebViewClient()
-                                                webChromeClient = android.webkit.WebChromeClient()
-                                                settings.javaScriptEnabled = true
-                                                settings.domStorageEnabled = true
-                                                settings.allowFileAccess = true
-                                                settings.mediaPlaybackRequiresUserGesture = false
-                                                setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-                                            } },
+                                            factory = { viewContext ->
+                                                android.widget.VideoView(viewContext).apply {
+                                                    setBackgroundColor(android.graphics.Color.rgb(16, 24, 39))
+                                                    val controller = android.widget.MediaController(viewContext)
+                                                    controller.setAnchorView(this)
+                                                    setMediaController(controller)
+                                                    setOnPreparedListener { player ->
+                                                        player.isLooping = false
+                                                        seekTo(1)
+                                                    }
+                                                }
+                                            },
                                             update = { view ->
-                                                if (view.tag != block.text) {
-                                                    view.tag = block.text
-                                                    val videoHtml = "<html><body style='margin:0;background:#101827'><video controls playsinline preload='metadata' style='width:100%;height:180px;object-fit:contain'><source src='" + ProjectAssets.relativePath(block.text) + "'></video></body></html>"
-                                                    view.loadDataWithBaseURL(previewBaseUrl, videoHtml, "text/html", "UTF-8", null)
+                                                val source = previewBaseUrl + ProjectAssets.relativePath(block.text)
+                                                if (view.tag != source) {
+                                                    view.tag = source
+                                                    view.setVideoURI(Uri.parse(source))
                                                 }
                                             }
                                         )
