@@ -1555,7 +1555,7 @@ private fun VisualEditorScreen(
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     Column(
-        modifier.background(Color(0xFFF4F6FC)).padding(16.dp),
+        modifier.background(Color(0xFFF5F7FC)).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1568,19 +1568,20 @@ private fun VisualEditorScreen(
             }
         }
         Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("افزودن جزء", fontSize = 13.sp, color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("افزودن به صفحه", fontSize = 13.sp, color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(onClick = { onAdd("عنوان", "عنوان جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    FilledTonalButton(onClick = { onAdd("عنوان", "عنوان جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Default.Title, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("عنوان", fontSize = 12.sp)
                     }
-                    OutlinedButton(onClick = { onAdd("دکمه", "دکمه جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    FilledTonalButton(onClick = { onAdd("دکمه", "دکمه جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("دکمه", fontSize = 12.sp)
                     }
-                    OutlinedButton(onClick = onPickImage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    FilledTonalButton(onClick = onPickImage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Default.AddPhotoAlternate, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("تصویر", fontSize = 12.sp)
                     }
                 }
@@ -1594,12 +1595,12 @@ private fun VisualEditorScreen(
         ) {
             Icon(Icons.Default.Visibility, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("ساخت HTML و مشاهده پیش‌نمایش")
+            Text("اعمال تغییرات و پیش‌نمایش")
         }
         Card(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(23.dp)
         ) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
