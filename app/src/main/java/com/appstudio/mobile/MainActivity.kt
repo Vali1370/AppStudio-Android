@@ -54,7 +54,9 @@ private data class CanvasBlock(
     val textColor: String = "#172033",
     val backgroundColor: String = "#FFFFFF",
     val fontSize: Int = 18,
-    val id: String = java.util.UUID.randomUUID().toString()
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val buttonAction: String = "none",
+    val buttonTarget: String = ""
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -122,7 +124,22 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
         val style = "color:${block.textColor};background-color:${block.backgroundColor};font-size:${block.fontSize}px;padding:10px 14px;border-radius:10px"
         when (block.kind) {
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
-            "دکمه" -> "<button type=\"button\" style=\"$style;border:0;cursor:pointer\">$text</button>"
+            "دکمه" -> {
+                val target = block.buttonTarget.escapeHtml()
+                val action = when (block.buttonAction) {
+                    "url" -> "if('$target')window.open('$target','_blank','noopener')"
+                    "file" -> {
+                        val path = if (ProjectAssets.isStoredAsset(block.buttonTarget)) ProjectAssets.relativePath(block.buttonTarget).escapeHtml() else ""
+                        if (path.isNotBlank()) "window.open('$path','_blank','noopener')" else ""
+                    }
+                    "section" -> "document.getElementById('$target')?.scrollIntoView({behavior:'smooth'})"
+                    "email" -> "if('$target')location.href='mailto:$target'"
+                    "phone" -> "if('$target')location.href='tel:$target'"
+                    else -> ""
+                }
+                val handler = if (action.isBlank()) "" else " onclick=\\"$action\\""
+                "<button type=\\"button\\"$handler style=\\"$style;border:0;cursor:pointer\\">$text</button>"
+            }
             "تصویر" -> { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || block.text.startsWith("data:image/")) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>" }
             "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) "<video controls playsinline preload=\"metadata\" style=\"display:block;width:100%;max-width:100%;max-height:360px;height:auto;object-fit:contain;margin:12px auto;border-radius:12px;background:#101827\"><source src=\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\"></video>" else "<p>$text</p>"
             "صوت" -> if (ProjectAssets.isStoredAsset(block.text)) "<audio controls preload=\"metadata\" style=\"display:block;width:100%;max-width:560px;margin:12px auto\"><source src=\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\"></audio>" else "<p>$text</p>"
@@ -161,7 +178,9 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optString("textColor", "#172033"),
                 item.optString("backgroundColor", "#FFFFFF"),
                 item.optInt("fontSize", 18).coerceIn(10, 48),
-                item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
+                item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                item.optString("buttonAction", "none"),
+                item.optString("buttonTarget", "")
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -174,7 +193,9 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("textColor", block.textColor)
                 .put("backgroundColor", block.backgroundColor)
                 .put("fontSize", block.fontSize)
-                .put("id", block.id))
+                .put("id", block.id)
+                .put("buttonAction", block.buttonAction)
+                .put("buttonTarget", block.buttonTarget))
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .edit().putString("visual_canvas", array.toString()).apply()
@@ -320,7 +341,7 @@ private fun AppStudioApp() {
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -333,7 +354,8 @@ private fun AppStudioApp() {
         val storedBlocks = updatedBlocks.map { block ->
             StudioBlock(
                 block.id,
-                block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize
+                block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
+                block.buttonAction, block.buttonTarget
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks))
@@ -946,6 +968,12 @@ private fun AppStudioApp() {
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
+                onButtonConfig = { index, action, target ->
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonAction = action, buttonTarget = target) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
                 onStyle = { index, textColor, backgroundColor, fontSize ->
                     val next = canvasBlocks.toMutableList().also {
                         it[index] = it[index].copy(textColor = textColor, backgroundColor = backgroundColor, fontSize = fontSize.coerceIn(10, 48))
@@ -1028,7 +1056,9 @@ private fun AppStudioApp() {
                                 factory = { viewContext ->
                                     WebView(viewContext).apply {
                                         webViewClient = WebViewClient()
+                                        webChromeClient = android.webkit.WebChromeClient()
                                         settings.javaScriptEnabled = true
+                                        settings.mediaPlaybackRequiresUserGesture = false
                                         settings.domStorageEnabled = true
                                         settings.useWideViewPort = true
                                         settings.loadWithOverviewMode = false
@@ -1619,6 +1649,7 @@ private fun VisualEditorScreen(
     onAdd: (String, String) -> Unit,
     onEdit: (Int, String) -> Unit,
     onStyle: (Int, String, String, Int) -> Unit,
+    onButtonConfig: (Int, String, String) -> Unit,
     onDelete: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1785,7 +1816,25 @@ private fun VisualEditorScreen(
                             }
                         }
                     }
-                    if (blocks[selectedIndex].kind !in setOf("تصویر", "ویدیو", "صوت")) {
+                    if (blocks[selectedIndex].kind == "دکمه") {
+                        var actionExpanded by remember(selectedIndex) { mutableStateOf(false) }
+                        val button = blocks[selectedIndex]
+                        val actions = listOf("none" to "بدون عملکرد", "url" to "بازکردن پیوند اینترنتی", "file" to "بازکردن فایل پروژه", "section" to "رفتن به بخش صفحه", "email" to "ارسال ایمیل", "phone" to "تماس تلفنی")
+                        OutlinedTextField(value = editedText, onValueChange = { editedText = it; onEdit(selectedIndex, it) }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان دکمه") }, singleLine = true, shape = RoundedCornerShape(13.dp))
+                        Text("عملکرد هنگام لمس", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Box {
+                            OutlinedButton(onClick = { actionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(actions.firstOrNull { it.first == button.buttonAction }?.second ?: "بدون عملکرد")
+                                Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                            }
+                            DropdownMenu(expanded = actionExpanded, onDismissRequest = { actionExpanded = false }) {
+                                actions.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onButtonConfig(selectedIndex, value, button.buttonTarget); actionExpanded = false }) }
+                            }
+                        }
+                        if (button.buttonAction != "none") {
+                            OutlinedTextField(value = button.buttonTarget, onValueChange = { onButtonConfig(selectedIndex, button.buttonAction, it) }, modifier = Modifier.fillMaxWidth(), label = { Text(when(button.buttonAction) { "url" -> "نشانی کامل پیوند"; "file" -> "شناسه فایل ذخیره‌شده"; "section" -> "شناسه بخش مقصد"; "email" -> "نشانی ایمیل"; "phone" -> "شماره تلفن"; else -> "مقصد" }) }, supportingText = { Text(when(button.buttonAction) { "file" -> "فایل باید از قبل در منابع پروژه ذخیره شده باشد."; "section" -> "برای مقصد، در HTML یک عنصر با همین id قرار دهید."; else -> "مقصد عملکرد را وارد کنید." }) }, singleLine = true, shape = RoundedCornerShape(13.dp))
+                        }
+                    } else if (blocks[selectedIndex].kind !in setOf("تصویر", "ویدیو", "صوت")) {
                         Text("اندازه متن: ${blocks[selectedIndex].fontSize}", fontSize = 12.sp, color = Color(0xFF64748B))
                         Slider(value = blocks[selectedIndex].fontSize.toFloat(), onValueChange = { size ->
                             onStyle(selectedIndex, blocks[selectedIndex].textColor, blocks[selectedIndex].backgroundColor, size.toInt())
