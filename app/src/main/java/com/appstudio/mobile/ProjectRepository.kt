@@ -206,7 +206,7 @@ footer{text-align:center;color:#64748b;padding:28px 16px;font-size:13px}
     <p id="greeting" aria-live="polite">منتظر نام شما هستیم.</p>
   </section>
 </main>
-<footer>ساخته‌شده با AppStudio · این متن و همه بخش‌ها قابل ویرایش هستند.</footer>
+<footer>ساخته‌شده با اندروید من · این متن و همه بخش‌ها قابل ویرایش هستند.</footer>
 <script>
 (() => {
   let count = 0;
