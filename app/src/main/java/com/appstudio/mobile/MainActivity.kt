@@ -121,8 +121,8 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
             "دکمه" -> "<button type=\"button\" style=\"$style;border:0;cursor:pointer\">$text</button>"
             "تصویر" -> { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || block.text.startsWith("data:image/")) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>" }
-            "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) "<video controls playsinline preload=\\"metadata\\" style=\\"display:block;width:100%;max-width:100%;max-height:360px;height:auto;object-fit:contain;margin:12px auto;border-radius:12px;background:#101827\\"><source src=\\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\\"></video>" else "<p>$text</p>"
-            "صوت" -> if (ProjectAssets.isStoredAsset(block.text)) "<audio controls preload=\\"metadata\\" style=\\"display:block;width:100%;max-width:560px;margin:12px auto\\"><source src=\\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\\"></audio>" else "<p>$text</p>"
+            "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) "<video controls playsinline preload=\"metadata\" style=\"display:block;width:100%;max-width:100%;max-height:360px;height:auto;object-fit:contain;margin:12px auto;border-radius:12px;background:#101827\"><source src=\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\"></video>" else "<p>$text</p>"
+            "صوت" -> if (ProjectAssets.isStoredAsset(block.text)) "<audio controls preload=\"metadata\" style=\"display:block;width:100%;max-width:560px;margin:12px auto\"><source src=\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\"></audio>" else "<p>$text</p>"
             else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
     }
