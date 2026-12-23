@@ -50,7 +50,7 @@ private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
 private val PageGray = Color(0xFFF4F4F6)
 
-private data class CanvasBlock(
+internal data class CanvasBlock(
     val kind: String,
     val text: String,
     val textColor: String = "#172033",
@@ -122,12 +122,8 @@ $snippet
     }
 }
 
-private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
+internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
     val safeTitle = title.escapeHtml()
-    val buttonLinkedMedia = blocks
-        .filter { it.kind == "دکمه" && it.buttonAction == "file" }
-        .map { it.buttonTarget }
-        .toSet()
     val content = blocks.joinToString("\n") { block ->
         val text = block.text.escapeHtml()
         val style = "color:${block.textColor};background-color:${block.backgroundColor};font-size:${block.fontSize}px;padding:10px 14px;border-radius:10px"
@@ -150,9 +146,9 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
                     "<button type=\"button\"$handler style=\"$style;border:0;cursor:pointer\">$text</button>"
                 }
             }
-            "تصویر" -> if (block.text in buttonLinkedMedia) "" else { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || block.text.startsWith("data:image/")) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"${text}\">${text}</div>" }
-            "ویدیو" -> if (block.text in buttonLinkedMedia) "" else if (ProjectAssets.isStoredAsset(block.text)) "<video controls playsinline preload=\"metadata\" style=\"display:block;width:100%;max-width:100%;max-height:360px;height:auto;object-fit:contain;margin:12px auto;border-radius:12px;background:#101827\"><source src=\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\"></video>" else "<p>${text}</p>"
-            "صوت" -> if (block.text in buttonLinkedMedia) "" else if (ProjectAssets.isStoredAsset(block.text)) "<audio controls preload=\"metadata\" style=\"display:block;width:100%;max-width:560px;margin:12px auto\"><source src=\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\"></audio>" else "<p>${text}</p>"
+            // Media blocks are data sources for file buttons, never standalone page content.
+            // BuildHtmlButtonMenu renders the selected asset inside a collapsed <details> menu.
+            "تصویر", "ویدیو", "صوت" -> ""
             else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
     }
