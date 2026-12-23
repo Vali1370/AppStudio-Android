@@ -50,12 +50,12 @@ private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
 private val PageGray = Color(0xFFF4F4F6)
 
-internal data class ButtonBranchAction(
+data class ButtonBranchAction(
     val action: String = "alert",
     val target: String = ""
 )
 
-internal data class ButtonActionStep(
+data class ButtonActionStep(
     val action: String = "alert",
     val target: String = "",
     val condition: String = "always",
@@ -89,7 +89,7 @@ private fun String.escapeHtml(): String = replace("&", "&amp;")
     .replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&#39;")
 
-private fun String.escapeJsString(): String = replace("\\", "\\\\")
+internal fun String.escapeJsString(): String = replace("\\", "\\\\")
     .replace("'", "\\'").replace("\r", "").replace("\n", "")
 
 internal fun htmlSnippetTemplates(): List<Pair<String, String>> = listOf(
