@@ -531,7 +531,13 @@ private fun AppStudioApp() {
             if (projectId == null) {
                 notice = "ابتدا یک پروژه را انتخاب کنید."
             } else {
-                val htmlSnapshot = html
+                // Always rebuild from the current visual blocks before APK export so media
+                // cannot leak into the page outside its assigned button submenu.
+                val htmlSnapshot = if (canvasBlocks.isNotEmpty()) {
+                    buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: label)
+                } else html
+                html = htmlSnapshot
+                persistWorkspace(updatedHtml = htmlSnapshot)
                 val iconSnapshot = exportLauncherIcon?.copyOf()
                 buildScope.launch {
                     val buildStartedAt = android.os.SystemClock.elapsedRealtime()
