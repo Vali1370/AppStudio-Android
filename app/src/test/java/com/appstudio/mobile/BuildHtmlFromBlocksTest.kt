@@ -397,7 +397,7 @@ class BuildHtmlFromBlocksTest {
             "شرط عدم تطبیق"
         )
         assertTrue(html.contains("return v!==null&&v!=='2468'"))
-        assertTrue(html.contains("if(!(()=>{const v=window.prompt('کد را وارد کنید')"))
+        assertTrue(html.contains("if((()=>{const v=window.prompt('کد را وارد کنید')"))
     }
 
     @Test
