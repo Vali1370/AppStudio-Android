@@ -133,17 +133,18 @@ private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Strin
                 val target = block.buttonTarget.escapeJsString().escapeHtml()
                 val action = when (block.buttonAction) {
                     "url" -> if (block.buttonTarget.startsWith("https://") || block.buttonTarget.startsWith("http://")) "window.open(\'$target\',\'_blank\',\'noopener\')" else ""
-                    "file" -> {
-                        val path = if (ProjectAssets.isStoredAsset(block.buttonTarget)) ProjectAssets.relativePath(block.buttonTarget).escapeHtml() else ""
-                        if (path.isNotBlank()) "window.open('$path','_blank','noopener')" else ""
-                    }
+                    "file" -> "" // Rendered below as an expandable media submenu.
                     "section" -> "document.getElementById('$target')?.scrollIntoView({behavior:'smooth'})"
                     "email" -> "if('$target')location.href='mailto:$target'"
                     "phone" -> "if('$target')location.href='tel:$target'"
                     else -> ""
                 }
-                val handler = if (action.isBlank()) "" else " onclick=\"$action\""
-                "<button type=\"button\"$handler style=\"$style;border:0;cursor:pointer\">$text</button>"
+                if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
+                    BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget)
+                } else {
+                    val handler = if (action.isBlank()) "" else " onclick=\"$action\""
+                    "<button type=\"button\"$handler style=\"$style;border:0;cursor:pointer\">$text</button>"
+                }
             }
             "تصویر" -> { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || block.text.startsWith("data:image/")) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>" }
             "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) "<video controls playsinline preload=\"metadata\" style=\"display:block;width:100%;max-width:100%;max-height:360px;height:auto;object-fit:contain;margin:12px auto;border-radius:12px;background:#101827\"><source src=\"" + ProjectAssets.relativePath(block.text).escapeHtml() + "\"></video>" else "<p>$text</p>"
