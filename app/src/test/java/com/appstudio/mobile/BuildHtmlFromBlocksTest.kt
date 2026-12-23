@@ -168,6 +168,24 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun declinedConditionClosesTheReservedNavigationTab() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "ادامه",
+                buttonAction = "copy",
+                buttonTarget = "متن",
+                buttonActions = listOf(
+                    ButtonActionStep("url", "https://example.com", "confirm", "اجازه می‌دهید؟")
+                )
+            )),
+            "بستن پنجره خالی"
+        )
+        assertTrue(html.contains("const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()}"))
+        assertTrue(html.contains("if(!window.confirm('اجازه می‌دهید؟')){__appstudioStop();return;}"))
+    }
+
+    @Test
     fun conditionalButtonStepStopsTheRemainingChainWhenUserDeclines() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
@@ -182,7 +200,7 @@ class BuildHtmlFromBlocksTest {
             )),
             "شرط مرحله"
         )
-        val guard = html.indexOf("if(!window.confirm('این مرحله اجرا شود؟'))return;")
+        val guard = html.indexOf("if(!window.confirm('این مرحله اجرا شود؟')){__appstudioStop();return;}")
         val conditionalAction = html.indexOf("window.alert('مرحله مشروط')")
         val finalAction = html.indexOf("window.alert('مرحله پایانی')")
         assertTrue(guard >= 0)
@@ -199,7 +217,7 @@ class BuildHtmlFromBlocksTest {
             ))),
             "شرط ورودی"
         )
-        assertTrue(html.contains("window.prompt('کد را وارد کنید')!=='2468')return;"))
+        assertTrue(html.contains("window.prompt('کد را وارد کنید')!=='2468'){__appstudioStop();return;}"))
         assertTrue(html.indexOf("window.alert('مرحله محرمانه')") > html.indexOf("window.prompt("))
         assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله محرمانه')"))
     }
@@ -239,7 +257,7 @@ class BuildHtmlFromBlocksTest {
             )),
             "شرط ورودی غیرخالی"
         )
-        assertTrue(html.contains("if(!(window.prompt('نام را وارد کنید')||'').trim())return;"))
+        assertTrue(html.contains("if(!(window.prompt('نام را وارد کنید')||'').trim()){__appstudioStop();return;}"))
         assertTrue(html.indexOf("window.alert('مرحله مشروط')") > html.indexOf("window.prompt("))
         assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله مشروط')"))
     }
