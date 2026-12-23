@@ -123,6 +123,45 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun asyncButtonStepsWaitForPreviousStepAndDelayIsBounded() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "اجرای مراحل",
+                buttonAction = "copy",
+                buttonTarget = "متن",
+                buttonActions = listOf(
+                    ButtonActionStep("delay", "1500"),
+                    ButtonActionStep("alert", "پایان")
+                )
+            )),
+            "مراحل غیرهمزمان"
+        )
+        val copy = html.indexOf("await navigator.clipboard.writeText('متن')")
+        val delay = html.indexOf("await new Promise(resolve=>setTimeout(resolve,1500))")
+        val alert = html.indexOf("window.alert('پایان')")
+        assertTrue(html.contains("(async()=>{"))
+        assertTrue(copy >= 0)
+        assertTrue(delay > copy)
+        assertTrue(alert > delay)
+    }
+
+    @Test
+    fun delayStepClampsInvalidAndExcessiveValues() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "مکث",
+                buttonAction = "delay",
+                buttonTarget = "999999"
+            )),
+            "مکث امن"
+        )
+        assertTrue(html.contains("setTimeout(resolve,30000)"))
+        assertFalse(html.contains("setTimeout(resolve,999999)"))
+    }
+
+    @Test
     fun buttonsWithSameMenuNameAreGroupedIntoOneIndependentList() {
         val html = buildHtmlFromBlocks(
             listOf(
