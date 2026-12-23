@@ -59,6 +59,28 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun supportsExpandedButtonActionsInGeneratedHtml() {
+        val html = buildHtmlFromBlocks(
+            listOf(
+                CanvasBlock(kind = "دکمه", text = "پیام", buttonAction = "alert", buttonTarget = "سلام"),
+                CanvasBlock(kind = "دکمه", text = "کپی", buttonAction = "copy", buttonTarget = "متن نمونه"),
+                CanvasBlock(kind = "دکمه", text = "اشتراک", buttonAction = "share", buttonTarget = "متن اشتراکی"),
+                CanvasBlock(kind = "دکمه", text = "پیامک", buttonAction = "sms", buttonTarget = "+491234567"),
+                CanvasBlock(kind = "دکمه", text = "نقشه", buttonAction = "map", buttonTarget = "Berlin"),
+                CanvasBlock(kind = "دکمه", text = "نمایش بخش", buttonAction = "toggle", buttonTarget = "details")
+            ),
+            "آزمایش عملکرد دکمه‌ها"
+        )
+
+        assertTrue(html.contains("window.alert('سلام')"))
+        assertTrue(html.contains("navigator.clipboard"))
+        assertTrue(html.contains("navigator.share"))
+        assertTrue(html.contains("location.href='sms:+491234567'"))
+        assertTrue(html.contains("google.com/maps/search"))
+        assertTrue(html.contains("e.hidden=!e.hidden"))
+    }
+
+    @Test
     fun buttonsWithSameMenuNameAreGroupedIntoOneIndependentList() {
         val html = buildHtmlFromBlocks(
             listOf(
