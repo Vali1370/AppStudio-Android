@@ -29,7 +29,9 @@ data class StudioBlock(
     val buttonTarget: String = "",
     val menuGroup: String = "",
     val buttonConfirmation: String = "",
-    val buttonActions: List<ButtonActionStep> = emptyList()
+    val buttonActions: List<ButtonActionStep> = emptyList(),
+    val conditionFalseAction: String = "none",
+    val conditionFalseTarget: String = ""
 )
 
 object ProjectRepository {
@@ -64,7 +66,9 @@ object ProjectRepository {
                                     step.optString("target", ""),
                                     step.optString("condition", "always"),
                                     step.optString("conditionMessage", ""),
-                                    step.optString("conditionValue", "")
+                                    step.optString("conditionValue", ""),
+                                    step.optString("conditionFalseAction", "none"),
+                                    step.optString("conditionFalseTarget", "")
                                 ) }
                             }
                         } ?: emptyList()
@@ -105,7 +109,9 @@ object ProjectRepository {
                             block.buttonActions.forEach { step ->
                                 put(JSONObject().put("action", step.action).put("target", step.target)
                                     .put("condition", step.condition).put("conditionMessage", step.conditionMessage)
-                                    .put("conditionValue", step.conditionValue))
+                                    .put("conditionValue", step.conditionValue)
+                                    .put("conditionFalseAction", step.conditionFalseAction)
+                                    .put("conditionFalseTarget", step.conditionFalseTarget))
                             }
                         })
                 )
