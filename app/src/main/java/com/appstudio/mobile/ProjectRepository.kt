@@ -63,7 +63,8 @@ object ProjectRepository {
                                     step.optString("action", "alert"),
                                     step.optString("target", ""),
                                     step.optString("condition", "always"),
-                                    step.optString("conditionMessage", "")
+                                    step.optString("conditionMessage", ""),
+                                    step.optString("conditionValue", "")
                                 ) }
                             }
                         } ?: emptyList()
@@ -103,7 +104,8 @@ object ProjectRepository {
                         .put("buttonActions", JSONArray().apply {
                             block.buttonActions.forEach { step ->
                                 put(JSONObject().put("action", step.action).put("target", step.target)
-                                    .put("condition", step.condition).put("conditionMessage", step.conditionMessage))
+                                    .put("condition", step.condition).put("conditionMessage", step.conditionMessage)
+                                    .put("conditionValue", step.conditionValue))
                             }
                         })
                 )
