@@ -176,6 +176,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                             "input_equals" -> "if(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')!=='" + step.conditionValue.escapeJsString().escapeHtml() + "'){__appstudioStop();return;}"
                             "input_not_empty" -> "if(!(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')||'').trim()){__appstudioStop();return;}"
                             "element_exists" -> "if(!document.getElementById('" + step.conditionValue.escapeJsString().escapeHtml() + "')){__appstudioStop();return;}"
+                            "element_visible" -> "if(!(()=>{const e=document.getElementById('" + step.conditionValue.escapeJsString().escapeHtml() + "');if(!e||e.hidden)return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'})()){__appstudioStop();return;}"
                             else -> ""
                         }
                             "$guard$stepScript"
@@ -2083,7 +2084,7 @@ private fun VisualEditorScreen(
                                 }
                                 var conditionExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
                                 OutlinedButton(onClick = { conditionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(when (step.condition) { "confirm" -> "شرط: تأیید کاربر"; "input_equals" -> "شرط: تطبیق مقدار ورودی"; "input_not_empty" -> "شرط: ورودی خالی نباشد"; "element_exists" -> "شرط: وجود یک بخش در صفحه"; else -> "شرط: همیشه اجرا شود" })
+                                    Text(when (step.condition) { "confirm" -> "شرط: تأیید کاربر"; "input_equals" -> "شرط: تطبیق مقدار ورودی"; "input_not_empty" -> "شرط: ورودی خالی نباشد"; "element_exists" -> "شرط: وجود یک بخش در صفحه"; "element_visible" -> "شرط: قابل مشاهده بودن بخش"; else -> "شرط: همیشه اجرا شود" })
                                     Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
                                 }
                                 DropdownMenu(expanded = conditionExpanded, onDismissRequest = { conditionExpanded = false }) {
@@ -2107,6 +2108,10 @@ private fun VisualEditorScreen(
                                         onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "element_exists", conditionMessage = "", conditionValue = "") })
                                         conditionExpanded = false
                                     })
+                                    DropdownMenuItem(text = { Text("اگر بخش موردنظر قابل مشاهده بود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "element_visible", conditionMessage = "", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
                                 }
                                 if (step.condition == "confirm" || step.condition == "input_equals" || step.condition == "input_not_empty") {
                                     OutlinedTextField(
@@ -2117,12 +2122,12 @@ private fun VisualEditorScreen(
                                         singleLine = true, shape = RoundedCornerShape(13.dp)
                                     )
                                 }
-                                if (step.condition == "input_equals" || step.condition == "element_exists") {
+                                if (step.condition == "input_equals" || step.condition == "element_exists" || step.condition == "element_visible") {
                                     OutlinedTextField(
                                         value = step.conditionValue,
                                         onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionValue = value) }) },
                                         modifier = Modifier.fillMaxWidth(),
-                                        label = { Text(if (step.condition == "element_exists") "شناسه بخش (ID)" else "مقدار مورد انتظار") },
+                                        label = { Text(if (step.condition == "element_exists" || step.condition == "element_visible") "شناسه بخش (ID)" else "مقدار مورد انتظار") },
                                         singleLine = true, shape = RoundedCornerShape(13.dp)
                                     )
                                 }
