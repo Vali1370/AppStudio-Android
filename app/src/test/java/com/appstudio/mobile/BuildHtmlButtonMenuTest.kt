@@ -11,7 +11,7 @@ class BuildHtmlButtonMenuTest {
         assertTrue(html.contains("<details"))
         assertTrue(html.contains("<summary"))
         assertTrue(html.contains("نمایش عکس"))
-        assertTrue(html.contains("""<img src="assets/photo.png""""))
+        assertTrue(html.contains("<img src=\"assets/photo.png\""))
         assertFalse(html.contains("window.open"))
     }
 
