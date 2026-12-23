@@ -147,6 +147,44 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun conditionalButtonStepStopsTheRemainingChainWhenUserDeclines() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "شروع",
+                buttonAction = "alert",
+                buttonTarget = "مرحله اول",
+                buttonActions = listOf(
+                    ButtonActionStep("alert", "مرحله مشروط", "confirm", "این مرحله اجرا شود؟"),
+                    ButtonActionStep("alert", "مرحله پایانی")
+                )
+            )),
+            "شرط مرحله"
+        )
+        val guard = html.indexOf("if(!window.confirm('این مرحله اجرا شود؟'))return;")
+        val conditionalAction = html.indexOf("window.alert('مرحله مشروط')")
+        val finalAction = html.indexOf("window.alert('مرحله پایانی')")
+        assertTrue(guard >= 0)
+        assertTrue(conditionalAction > guard)
+        assertTrue(finalAction > conditionalAction)
+    }
+
+    @Test
+    fun unconditionalButtonStepsDoNotAddConfirmationPrompts() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "ادامه",
+                buttonAction = "alert",
+                buttonTarget = "اول",
+                buttonActions = listOf(ButtonActionStep("alert", "دوم"))
+            )),
+            "بدون شرط"
+        )
+        assertFalse(html.contains("if(!window.confirm("))
+    }
+
+    @Test
     fun delayStepClampsInvalidAndExcessiveValues() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
