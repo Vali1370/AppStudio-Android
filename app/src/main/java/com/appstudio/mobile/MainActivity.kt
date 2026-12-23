@@ -141,12 +141,12 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                 fun actionScript(actionName: String, rawTarget: String): String {
                     val target = rawTarget.escapeJsString().escapeHtml()
                     return when (actionName) {
-                    "url" -> if (block.buttonTarget.startsWith("https://") || block.buttonTarget.startsWith("http://")) "window.open('$target','_blank','noopener')" else ""
+                    "url" -> if (rawTarget.startsWith("https://") || rawTarget.startsWith("http://")) "window.open('$target','_blank','noopener')" else ""
                     "file" -> ""
                     "section" -> "document.getElementById('$target')?.scrollIntoView({behavior:'smooth'})"
-                    "email" -> if (block.buttonTarget.contains("@")) "location.href='mailto:$target'" else ""
-                    "phone" -> if (block.buttonTarget.any { it.isDigit() }) "location.href='tel:$target'" else ""
-                    "sms" -> if (block.buttonTarget.any { it.isDigit() }) "location.href='sms:$target'" else ""
+                    "email" -> if (rawTarget.contains("@")) "location.href='mailto:$target'" else ""
+                    "phone" -> if (rawTarget.any { it.isDigit() }) "location.href='tel:$target'" else ""
+                    "sms" -> if (rawTarget.any { it.isDigit() }) "location.href='sms:$target'" else ""
                     "alert" -> "window.alert('$target')"
                     "copy" -> "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText('$target').then(()=>window.alert('متن کپی شد')).catch(()=>window.prompt('متن را کپی کنید','$target'))}else{window.prompt('متن را کپی کنید','$target')}"
                     "share" -> "if(navigator.share){navigator.share({text:'$target'}).catch(()=>{})}else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText('$target').then(()=>window.alert('متن کپی شد؛ می‌توانید آن را به اشتراک بگذارید')).catch(()=>window.prompt('متن را کپی کنید','$target'))}else{window.prompt('متن را کپی کنید','$target')}"
