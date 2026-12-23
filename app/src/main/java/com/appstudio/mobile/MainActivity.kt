@@ -392,7 +392,7 @@ private fun AppStudioApp() {
         files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
