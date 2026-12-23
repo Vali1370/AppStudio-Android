@@ -96,6 +96,17 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun fileButtonConfirmationRunsOnlyWhenItsMenuIsOpened() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(kind = "دکمه", text = "نمایش فایل", buttonAction = "file", buttonTarget = "appstudio-asset:clip.mp4", buttonConfirmation = "فایل را باز می‌کنید؟")),
+            "تأیید رسانه"
+        )
+        assertTrue(html.contains("return window.confirm('فایل را باز می‌کنید؟')"))
+        assertTrue(html.contains("<summary"))
+        assertTrue(html.contains("<video controls"))
+    }
+
+    @Test
     fun buttonsWithSameMenuNameAreGroupedIntoOneIndependentList() {
         val html = buildHtmlFromBlocks(
             listOf(
