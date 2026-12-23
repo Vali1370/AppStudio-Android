@@ -366,7 +366,7 @@ private fun AppStudioApp() {
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -380,7 +380,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget
+                block.buttonAction, block.buttonTarget, block.menuGroup
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks))
