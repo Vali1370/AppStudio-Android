@@ -337,6 +337,58 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun eachConditionalBranchCanRunMultipleActionsBeforeTheNextStep() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "شاخه چندمرحله‌ای",
+                buttonAction = "alert",
+                buttonTarget = "شروع",
+                buttonActions = listOf(
+                    ButtonActionStep(
+                        action = "alert",
+                        target = "بله ۱",
+                        condition = "confirm",
+                        conditionMessage = "ادامه؟",
+                        conditionFalseAction = "alert",
+                        conditionFalseTarget = "خیر ۱",
+                        conditionTrueActions = listOf(ButtonBranchAction("alert", "بله ۲")),
+                        conditionFalseActions = listOf(ButtonBranchAction("alert", "خیر ۲"))
+                    ),
+                    ButtonActionStep("alert", "پس از شاخه")
+                )
+            )),
+            "شاخه چندمرحله‌ای"
+        )
+        assertTrue(html.contains("if(window.confirm('ادامه؟')){window.alert('بله ۱');window.alert('بله ۲')}else{window.alert('خیر ۱');window.alert('خیر ۲')}"))
+        assertTrue(html.indexOf("window.alert('پس از شاخه')") > html.indexOf("window.alert('خیر ۲')"))
+    }
+
+    @Test
+    fun nestedBranchNavigationReservesTheNavigationWindow() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "ناوبری شاخه",
+                buttonAction = "alert",
+                buttonTarget = "شروع",
+                buttonActions = listOf(
+                    ButtonActionStep(
+                        action = "alert",
+                        target = "بله",
+                        condition = "confirm",
+                        conditionMessage = "ادامه؟",
+                        conditionFalseActions = listOf(ButtonBranchAction("url", "https://example.com/branch"))
+                    )
+                )
+            )),
+            "ناوبری مسیر شرطی"
+        )
+        assertTrue(html.contains("const __appstudioNav=window.open('about:blank','_blank')"))
+        assertTrue(html.contains("else{if(__appstudioNav){__appstudioNav.location.href='https://example.com/branch'}"))
+    }
+
+    @Test
     fun unconditionalButtonStepsDoNotAddConfirmationPrompts() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
