@@ -243,6 +243,27 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun elementVisibleConditionChecksVisibilityAndConfiguredPageElementId() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "ادامه",
+                buttonAction = "alert",
+                buttonTarget = "شروع",
+                buttonActions = listOf(
+                    ButtonActionStep("alert", "مرحله مشروط", "element_visible", conditionValue = "details-panel"),
+                    ButtonActionStep("alert", "پایان")
+                )
+            )),
+            "شرط قابل مشاهده بودن"
+        )
+        assertTrue(html.contains("const e=document.getElementById('details-panel');if(!e||e.hidden)return false"))
+        assertTrue(html.contains("s.display!=='none'&&s.visibility!=='hidden'"))
+        assertTrue(html.indexOf("window.alert('مرحله مشروط')") > html.indexOf("getComputedStyle(e)"))
+        assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله مشروط')"))
+    }
+
+    @Test
     fun inputNotEmptyConditionStopsWhenUserCancelsOrEntersBlankValue() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
