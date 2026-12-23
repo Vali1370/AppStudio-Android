@@ -237,7 +237,7 @@ class BuildHtmlFromBlocksTest {
             )),
             "شرط وجود بخش"
         )
-        assertTrue(html.contains("if(!document.getElementById('payment-panel'))return;"))
+        assertTrue(html.contains("if(!document.getElementById('payment-panel')){__appstudioStop();return;}"))
         assertTrue(html.indexOf("window.alert('مرحله مشروط')") > html.indexOf("getElementById('payment-panel')"))
         assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله مشروط')"))
     }
