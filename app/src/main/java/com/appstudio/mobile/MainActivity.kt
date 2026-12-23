@@ -172,10 +172,10 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                         val stepScript = actionScript(step.action, step.target)
                         if (stepScript.isBlank()) "" else {
                             val guard = when (step.condition) {
-                            "confirm" -> "if(!window.confirm('" + step.conditionMessage.escapeJsString().escapeHtml() + "'))return;"
-                            "input_equals" -> "if(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')!=='" + step.conditionValue.escapeJsString().escapeHtml() + "')return;"
-                            "input_not_empty" -> "if(!(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')||'').trim())return;"
-                            "element_exists" -> "if(!document.getElementById('" + step.conditionValue.escapeJsString().escapeHtml() + "'))return;"
+                            "confirm" -> "if(!window.confirm('" + step.conditionMessage.escapeJsString().escapeHtml() + "')){__appstudioStop();return;}"
+                            "input_equals" -> "if(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')!=='" + step.conditionValue.escapeJsString().escapeHtml() + "'){__appstudioStop();return;}"
+                            "input_not_empty" -> "if(!(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')||'').trim()){__appstudioStop();return;}"
+                            "element_exists" -> "if(!document.getElementById('" + step.conditionValue.escapeJsString().escapeHtml() + "')){__appstudioStop();return;}"
                             else -> ""
                         }
                             "$guard$stepScript"
@@ -184,9 +184,10 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     listOf(primary, followUps).filter { it.isNotBlank() }.joinToString(";")
                 }
                 val hasNavigation = block.buttonAction in setOf("url", "map") || block.buttonActions.any { it.action in setOf("url", "map") }
-                val action = if (actionParts.isBlank()) "" else if (hasNavigation) {
-                    "(async()=>{const __appstudioNav=window.open('about:blank','_blank');if(__appstudioNav)__appstudioNav.opener=null;$actionParts})()"
-                } else "(async()=>{$actionParts})()"
+                val action = if (actionParts.isBlank()) "" else {
+                    val reservedWindow = if (hasNavigation) "window.open('about:blank','_blank')" else "null"
+                    "(async()=>{const __appstudioNav=$reservedWindow;if(__appstudioNav)__appstudioNav.opener=null;const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()};$actionParts})()"
+                }
                 if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
                     BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget, block.buttonConfirmation)
                 } else {
