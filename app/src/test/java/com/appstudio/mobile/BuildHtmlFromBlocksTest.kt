@@ -81,6 +81,21 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun buttonConfirmationIsIncludedOnlyWhenConfigured() {
+        val confirmed = buildHtmlFromBlocks(
+            listOf(CanvasBlock(kind = "دکمه", text = "حذف", buttonAction = "url", buttonTarget = "https://example.com", buttonConfirmation = "ادامه می‌دهید؟")),
+            "تأیید"
+        )
+        val ordinary = buildHtmlFromBlocks(
+            listOf(CanvasBlock(kind = "دکمه", text = "خانه", buttonAction = "back")),
+            "بدون تأیید"
+        )
+        assertTrue(confirmed.contains("window.confirm('ادامه می‌دهید؟')"))
+        assertTrue(confirmed.contains("window.open('https://example.com'"))
+        assertFalse(ordinary.contains("window.confirm("))
+    }
+
+    @Test
     fun buttonsWithSameMenuNameAreGroupedIntoOneIndependentList() {
         val html = buildHtmlFromBlocks(
             listOf(
