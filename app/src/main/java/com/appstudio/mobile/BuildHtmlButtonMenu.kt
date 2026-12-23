@@ -12,7 +12,7 @@ internal object BuildHtmlButtonMenu {
         val safeId = id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.ifBlank { "media-button" }
         val extension = safeName.substringAfterLast('.', "").lowercase()
         val confirmHandler = confirmation.trim().takeIf { it.isNotEmpty() }?.let {
-            " onclick=\\"return window.confirm('" + it.escapeJsString().escapeMenuHtml() + "')\\""
+            " onclick=\"" + "return window.confirm('" + it.escapeJsString().escapeMenuHtml() + "')" + "\""
         } ?: ""
         val viewer = when (extension) {
             "jpg", "jpeg", "png", "webp", "gif" ->
