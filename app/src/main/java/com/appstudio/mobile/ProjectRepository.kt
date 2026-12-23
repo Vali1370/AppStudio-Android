@@ -28,7 +28,8 @@ data class StudioBlock(
     val buttonAction: String = "none",
     val buttonTarget: String = "",
     val menuGroup: String = "",
-    val buttonConfirmation: String = ""
+    val buttonConfirmation: String = "",
+    val buttonActions: List<ButtonActionStep> = emptyList()
 )
 
 object ProjectRepository {
@@ -55,7 +56,12 @@ object ProjectRepository {
                         buttonAction = block.optString("buttonAction", "none"),
                         buttonTarget = block.optString("buttonTarget", ""),
                         menuGroup = block.optString("menuGroup", ""),
-                        buttonConfirmation = block.optString("buttonConfirmation", "")
+                        buttonConfirmation = block.optString("buttonConfirmation", ""),
+                        buttonActions = block.optJSONArray("buttonActions")?.let { steps ->
+                            (0 until steps.length()).mapNotNull { stepIndex ->
+                                steps.optJSONObject(stepIndex)?.let { step -> ButtonActionStep(step.optString("action", "alert"), step.optString("target", "")) }
+                            }
+                        } ?: emptyList()
                     )
                 }
                 StudioProject(
@@ -89,6 +95,9 @@ object ProjectRepository {
                         .put("buttonTarget", block.buttonTarget)
                         .put("menuGroup", block.menuGroup)
                         .put("buttonConfirmation", block.buttonConfirmation)
+                        .put("buttonActions", JSONArray().apply {
+                            block.buttonActions.forEach { step -> put(JSONObject().put("action", step.action).put("target", step.target)) }
+                        })
                 )
             }
             array.put(
