@@ -107,6 +107,22 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun buttonRunsConfiguredActionsInOrder() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(kind = "دکمه", text = "شروع", buttonAction = "alert", buttonTarget = "مرحله اول", buttonActions = listOf(
+                ButtonActionStep("alert", "مرحله دوم"), ButtonActionStep("url", "https://example.com")
+            ))),
+            "زنجیره عملکرد"
+        )
+        val first = html.indexOf("window.alert('مرحله اول')")
+        val second = html.indexOf("window.alert('مرحله دوم')")
+        val third = html.indexOf("window.open('https://example.com'")
+        assertTrue(first >= 0)
+        assertTrue(second > first)
+        assertTrue(third > second)
+    }
+
+    @Test
     fun buttonsWithSameMenuNameAreGroupedIntoOneIndependentList() {
         val html = buildHtmlFromBlocks(
             listOf(
