@@ -203,7 +203,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     block.buttonActions.any { it.action in setOf("url", "map") || it.conditionFalseAction in setOf("url", "map") }
                 val action = if (actionParts.isBlank()) "" else {
                     val reservedWindow = if (hasNavigation) "window.open('about:blank','_blank')" else "null"
-                    "(async()=>{const __appstudioNav=$reservedWindow;if(__appstudioNav)__appstudioNav.opener=null;const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()};$actionParts})()"
+                    "(async()=>{const __appstudioNav=$reservedWindow;if(__appstudioNav)__appstudioNav.opener=null;const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()};$actionParts;try{if(__appstudioNav&&!__appstudioNav.closed&&__appstudioNav.location.href==='about:blank')__appstudioNav.close()}catch(e){}})()"
                 }
                 if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
                     BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget, block.buttonConfirmation)
