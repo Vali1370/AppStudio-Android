@@ -165,6 +165,11 @@ main{width:100%;max-width:760px;min-height:240px;margin:0 auto;padding:24px;back
 h1{font-size:clamp(24px,5vw,36px);margin:0 0 16px}
 p{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 button{border:0;border-radius:10px;padding:12px 20px;background:#258DDF;color:white;font-size:16px;cursor:pointer}
+main>button{display:block;width:100%;min-height:50px;margin:0 0 14px;text-align:center}
+.appstudio-button-menu{display:block;width:100%;margin:0 0 14px!important}
+.appstudio-button-menu>summary{display:flex!important;width:100%;min-height:50px;align-items:center;justify-content:center;text-align:center;padding:12px 18px}
+.appstudio-button-menu[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.appstudio-button-submenu{margin-top:8px!important}
 .image-placeholder{min-height:150px;margin:12px 0;border:2px dashed #9bbbd5;border-radius:12px;background:#f3f8fc;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#47718e;font-size:32px}
 .image-placeholder span{font-size:14px}
 @media(max-width:480px){body{padding:10px}main{padding:16px;border-radius:12px}}
