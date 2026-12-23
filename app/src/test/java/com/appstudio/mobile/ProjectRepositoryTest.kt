@@ -122,6 +122,37 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun conditionalButtonActionSettingsSurviveProjectSaveAndReload() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val project = StudioProject(
+            id = projectId,
+            name = "شرط دکمه",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = ProjectRepository.defaultHtml(),
+            blocks = listOf(
+                StudioBlock(
+                    "conditional-button", "button", "ادامه",
+                    buttonAction = "alert",
+                    buttonTarget = "شروع",
+                    buttonActions = listOf(
+                        ButtonActionStep("url", "https://example.com", "confirm", "باز کردن پیوند؟")
+                    )
+                )
+            )
+        )
+
+        ProjectRepository.save(context, listOf(project))
+
+        val restored = ProjectRepository.load(context).single { it.id == projectId }
+        val step = restored.blocks.single().buttonActions.single()
+        assertEquals("confirm", step.condition)
+        assertEquals("باز کردن پیوند؟", step.conditionMessage)
+        assertEquals("https://example.com", step.target)
+    }
+
+    @Test
     fun defaultStarterPageIncludesResponsiveSectionsAndWorkingInteractionHooks() {
         val html = ProjectRepository.defaultHtml("نمونه تست")
 
