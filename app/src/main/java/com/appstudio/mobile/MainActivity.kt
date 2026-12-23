@@ -148,8 +148,12 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     "phone" -> if (rawTarget.any { it.isDigit() }) "location.href='tel:$target'" else ""
                     "sms" -> if (rawTarget.any { it.isDigit() }) "location.href='sms:$target'" else ""
                     "alert" -> "window.alert('$target')"
-                    "copy" -> "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText('$target').then(()=>window.alert('متن کپی شد')).catch(()=>window.prompt('متن را کپی کنید','$target'))}else{window.prompt('متن را کپی کنید','$target')}"
-                    "share" -> "if(navigator.share){navigator.share({text:'$target'}).catch(()=>{})}else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText('$target').then(()=>window.alert('متن کپی شد؛ می‌توانید آن را به اشتراک بگذارید')).catch(()=>window.prompt('متن را کپی کنید','$target'))}else{window.prompt('متن را کپی کنید','$target')}"
+                    "copy" -> "try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText('$target');window.alert('متن کپی شد')}else{window.prompt('متن را کپی کنید','$target')}}catch(e){window.prompt('متن را کپی کنید','$target')}"
+                    "share" -> "try{if(navigator.share){await navigator.share({text:'$target'})}else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText('$target');window.alert('متن کپی شد؛ می‌توانید آن را به اشتراک بگذارید')}else{window.prompt('متن را کپی کنید','$target')}}catch(e){window.prompt('متن را کپی کنید','$target')}"
+                    "delay" -> {
+                        val milliseconds = rawTarget.toLongOrNull()?.coerceIn(0L, 30000L) ?: 0L
+                        "await new Promise(resolve=>setTimeout(resolve,$milliseconds))"
+                    }
                     "toggle" -> "(()=>{const e=document.getElementById('$target');if(e)e.hidden=!e.hidden;else window.alert('بخش مقصد پیدا نشد')})()"
                     "back" -> "history.back()"
                     "refresh" -> "location.reload()"
@@ -162,9 +166,10 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                 } else {
                     listOf(block.buttonAction to block.buttonTarget) + block.buttonActions.map { it.action to it.target }
                 }
-                val action = actionParts.mapNotNull { (name, value) ->
+                val actionBody = actionParts.mapNotNull { (name, value) ->
                     actionScript(name, value).takeIf { it.isNotBlank() }
                 }.joinToString(";")
+                val action = if (actionBody.isBlank()) "" else "(async()=>{$actionBody})()"
                 if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
                     BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget, block.buttonConfirmation)
                 } else {
@@ -1987,7 +1992,7 @@ private fun VisualEditorScreen(
                     if (blocks[selectedIndex].kind == "دکمه") {
                         var actionExpanded by remember(selectedIndex) { mutableStateOf(false) }
                         val button = blocks[selectedIndex]
-                        val actions = listOf("none" to "بدون عملکرد", "url" to "بازکردن پیوند اینترنتی", "file" to "بازکردن فایل پروژه", "section" to "رفتن به بخش صفحه", "email" to "ارسال ایمیل", "phone" to "تماس تلفنی", "sms" to "ارسال پیامک", "alert" to "نمایش پیام", "copy" to "کپی متن", "share" to "اشتراک‌گذاری متن", "toggle" to "نمایش یا مخفی‌کردن بخش", "map" to "نمایش مکان روی نقشه", "back" to "بازگشت به صفحه قبل", "refresh" to "بارگذاری دوباره صفحه")
+                        val actions = listOf("none" to "بدون عملکرد", "url" to "بازکردن پیوند اینترنتی", "file" to "بازکردن فایل پروژه", "section" to "رفتن به بخش صفحه", "email" to "ارسال ایمیل", "phone" to "تماس تلفنی", "sms" to "ارسال پیامک", "alert" to "نمایش پیام", "copy" to "کپی متن", "share" to "اشتراک‌گذاری متن", "delay" to "مکث بین مراحل", "toggle" to "نمایش یا مخفی‌کردن بخش", "map" to "نمایش مکان روی نقشه", "back" to "بازگشت به صفحه قبل", "refresh" to "بارگذاری دوباره صفحه")
                         OutlinedTextField(value = editedText, onValueChange = { editedText = it; onEdit(selectedIndex, it) }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان دکمه") }, singleLine = true, shape = RoundedCornerShape(13.dp))
                         OutlinedTextField(
                             value = button.menuGroup,
@@ -2051,7 +2056,8 @@ private fun VisualEditorScreen(
                                 OutlinedTextField(
                                     value = step.target,
                                     onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(target = value) }) },
-                                    modifier = Modifier.fillMaxWidth(), label = { Text("مقصد مرحله ${stepIndex + 2}") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text(if (step.action == "delay") "مدت مکث به میلی‌ثانیه (حداکثر ۳۰٬۰۰۰)" else "مقصد مرحله ${stepIndex + 2}") },
                                     singleLine = true, shape = RoundedCornerShape(13.dp)
                                 )
                             }
@@ -2082,7 +2088,7 @@ private fun VisualEditorScreen(
                             }
                             if (buttonMedia.isEmpty()) Text("ابتدا فایل موردنظر را به منابع همین پروژه اضافه کنید.", fontSize = 11.sp, color = Color(0xFF8792A8))
                         } else if (button.buttonAction != "none") {
-                            OutlinedTextField(value = button.buttonTarget, onValueChange = { onButtonConfig(selectedIndex, button.buttonAction, it) }, modifier = Modifier.fillMaxWidth(), label = { Text(when(button.buttonAction) { "url" -> "نشانی کامل پیوند (https://...)"; "section", "toggle" -> "شناسه بخش مقصد در صفحه"; "email" -> "نشانی ایمیل"; "phone", "sms" -> "شماره تلفن"; "alert" -> "متن پیام نمایشی"; "copy", "share" -> "متن برای کپی یا اشتراک"; "map" -> "آدرس یا نام مکان"; else -> "مقصد" }) }, singleLine = true, shape = RoundedCornerShape(13.dp))
+                            OutlinedTextField(value = button.buttonTarget, onValueChange = { onButtonConfig(selectedIndex, button.buttonAction, it) }, modifier = Modifier.fillMaxWidth(), label = { Text(when(button.buttonAction) { "url" -> "نشانی کامل پیوند (https://...)"; "section", "toggle" -> "شناسه بخش مقصد در صفحه"; "email" -> "نشانی ایمیل"; "phone", "sms" -> "شماره تلفن"; "alert" -> "متن پیام نمایشی"; "copy", "share" -> "متن برای کپی یا اشتراک"; "map" -> "آدرس یا نام مکان"; "delay" -> "مدت مکث به میلی‌ثانیه (حداکثر ۳۰٬۰۰۰)"; else -> "مقصد" }) }, singleLine = true, shape = RoundedCornerShape(13.dp))
                         }
                     } else if (blocks[selectedIndex].kind !in setOf("تصویر", "ویدیو", "صوت")) {
                         Text("اندازه متن: ${blocks[selectedIndex].fontSize}", fontSize = 12.sp, color = Color(0xFF64748B))
