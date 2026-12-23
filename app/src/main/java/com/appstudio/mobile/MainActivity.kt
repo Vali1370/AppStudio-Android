@@ -2019,6 +2019,22 @@ private fun VisualEditorScreen(
                                             }
                                         }
                                     }
+                                    IconButton(
+                                        onClick = {
+                                            onButtonActions(selectedIndex, button.buttonActions.toMutableList().apply {
+                                                add(stepIndex - 1, removeAt(stepIndex))
+                                            })
+                                        },
+                                        enabled = stepIndex > 0
+                                    ) { Icon(Icons.Default.KeyboardArrowUp, "انتقال مرحله به بالا") }
+                                    IconButton(
+                                        onClick = {
+                                            onButtonActions(selectedIndex, button.buttonActions.toMutableList().apply {
+                                                add(stepIndex + 1, removeAt(stepIndex))
+                                            })
+                                        },
+                                        enabled = stepIndex < button.buttonActions.lastIndex
+                                    ) { Icon(Icons.Default.KeyboardArrowDown, "انتقال مرحله به پایین") }
                                     IconButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.filterIndexed { i, _ -> i != stepIndex }) }) {
                                         Icon(Icons.Default.Delete, "حذف مرحله")
                                     }
@@ -2030,7 +2046,7 @@ private fun VisualEditorScreen(
                                     singleLine = true, shape = RoundedCornerShape(13.dp)
                                 )
                             }
-                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions + ButtonActionStep("alert", "")) }, modifier = Modifier.fillMaxWidth(), enabled = button.buttonAction != "file") {
+                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions + ButtonActionStep("alert", "")) }, modifier = Modifier.fillMaxWidth(), enabled = button.buttonAction != "file" && button.buttonActions.size < 8) {
                                 Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("افزودن مرحله بعدی")
                             }
                             if (button.buttonAction == "file") Text("برای دکمه‌های فایل، فعلاً فقط همان نمایش رسانه اجرا می‌شود.", fontSize = 11.sp, color = Color(0xFF8792A8))
