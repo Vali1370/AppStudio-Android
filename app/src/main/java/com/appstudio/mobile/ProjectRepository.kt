@@ -66,7 +66,13 @@ object ProjectRepository {
                                     step.optString("conditionMessage", ""),
                                     step.optString("conditionValue", ""),
                                     step.optString("conditionFalseAction", "none"),
-                                    step.optString("conditionFalseTarget", "")
+                                    step.optString("conditionFalseTarget", ""),
+                                    step.optJSONArray("conditionTrueActions")?.let { actions ->
+                                        (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { ButtonBranchAction(it.optString("action", "alert"), it.optString("target", "")) } }
+                                    } ?: emptyList(),
+                                    step.optJSONArray("conditionFalseActions")?.let { actions ->
+                                        (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { ButtonBranchAction(it.optString("action", "alert"), it.optString("target", "")) } }
+                                    } ?: emptyList()
                                 ) }
                             }
                         } ?: emptyList()
@@ -109,7 +115,9 @@ object ProjectRepository {
                                     .put("condition", step.condition).put("conditionMessage", step.conditionMessage)
                                     .put("conditionValue", step.conditionValue)
                                     .put("conditionFalseAction", step.conditionFalseAction)
-                                    .put("conditionFalseTarget", step.conditionFalseTarget))
+                                    .put("conditionFalseTarget", step.conditionFalseTarget)
+                                    .put("conditionTrueActions", JSONArray().apply { step.conditionTrueActions.forEach { put(JSONObject().put("action", it.action).put("target", it.target)) } })
+                                    .put("conditionFalseActions", JSONArray().apply { step.conditionFalseActions.forEach { put(JSONObject().put("action", it.action).put("target", it.target)) } }))
                             }
                         })
                 )
