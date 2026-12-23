@@ -91,7 +91,7 @@ class BuildHtmlFromBlocksTest {
             "بدون تأیید"
         )
         assertTrue(confirmed.contains("window.confirm('ادامه می‌دهید؟')"))
-        assertTrue(confirmed.contains("window.open('https://example.com'"))
+        assertTrue(confirmed.contains("__appstudioNav.location.href='https://example.com'"))
         assertFalse(ordinary.contains("window.confirm("))
     }
 
@@ -116,7 +116,7 @@ class BuildHtmlFromBlocksTest {
         )
         val first = html.indexOf("window.alert('مرحله اول')")
         val second = html.indexOf("window.alert('مرحله دوم')")
-        val third = html.indexOf("window.open('https://example.com'")
+        val third = html.indexOf("__appstudioNav.location.href='https://example.com'")
         assertTrue(first >= 0)
         assertTrue(second > first)
         assertTrue(third > second)
