@@ -96,6 +96,32 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun namedButtonMenuGroupsSurviveProjectSaveAndReload() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val project = StudioProject(
+            id = projectId,
+            name = "منوهای مستقل",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = ProjectRepository.defaultHtml(),
+            blocks = listOf(
+                StudioBlock("button-1", "button", "خانه", menuGroup = "منوی اصلی"),
+                StudioBlock("button-2", "button", "تنظیمات", menuGroup = "منوی اصلی"),
+                StudioBlock("button-3", "button", "پشتیبانی", menuGroup = "راهنما")
+            )
+        )
+
+        ProjectRepository.save(context, listOf(project))
+
+        val restored = ProjectRepository.load(context).single { it.id == projectId }
+        assertEquals(
+            listOf("منوی اصلی", "منوی اصلی", "راهنما"),
+            restored.blocks.map { it.menuGroup }
+        )
+    }
+
+    @Test
     fun defaultStarterPageIncludesResponsiveSectionsAndWorkingInteractionHooks() {
         val html = ProjectRepository.defaultHtml("نمونه تست")
 
