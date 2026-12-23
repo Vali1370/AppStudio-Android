@@ -59,7 +59,8 @@ internal data class CanvasBlock(
     val id: String = java.util.UUID.randomUUID().toString(),
     val buttonAction: String = "none",
     val buttonTarget: String = "",
-    val menuGroup: String = ""
+    val menuGroup: String = "",
+    val buttonConfirmation: String = ""
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -151,7 +152,11 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                 if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
                     BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget)
                 } else {
-                    val handler = if (action.isBlank()) "" else " onclick=\"$action\""
+                    val confirmation = block.buttonConfirmation.trim()
+                    val guardedAction = if (action.isNotBlank() && confirmation.isNotBlank()) {
+                        "if(window.confirm('" + confirmation.escapeJsString().escapeHtml() + "')){" + action + "}"
+                    } else action
+                    val handler = if (guardedAction.isBlank()) "" else " onclick=\"$guardedAction\""
                     "<button type=\"button\"$handler style=\"$style;border:0;cursor:pointer\">$text</button>"
                 }
             }
@@ -212,7 +217,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
                 item.optString("buttonAction", "none"),
                 item.optString("buttonTarget", ""),
-                item.optString("menuGroup", "")
+                item.optString("menuGroup", ""),
+                item.optString("buttonConfirmation", "")
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -228,7 +234,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
                 .put("buttonTarget", block.buttonTarget)
-                .put("menuGroup", block.menuGroup))
+                .put("menuGroup", block.menuGroup)
+                .put("buttonConfirmation", block.buttonConfirmation))
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .edit().putString("visual_canvas", array.toString()).apply()
@@ -374,7 +381,7 @@ private fun AppStudioApp() {
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -388,7 +395,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks))
@@ -400,7 +407,7 @@ private fun AppStudioApp() {
         files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
@@ -1017,6 +1024,12 @@ private fun AppStudioApp() {
                 },
                 onButtonMenuGroup = { index, menuGroup ->
                     val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(menuGroup = menuGroup) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
+                onButtonConfirmation = { index, message ->
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonConfirmation = message) }
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
@@ -1759,6 +1772,7 @@ private fun VisualEditorScreen(
     onStyle: (Int, String, String, Int) -> Unit,
     onButtonConfig: (Int, String, String) -> Unit,
     onButtonMenuGroup: (Int, String) -> Unit,
+    onButtonConfirmation: (Int, String) -> Unit,
     onDelete: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1954,6 +1968,17 @@ private fun VisualEditorScreen(
                             DropdownMenu(expanded = actionExpanded, onDismissRequest = { actionExpanded = false }) {
                                 actions.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onButtonConfig(selectedIndex, value, button.buttonTarget); actionExpanded = false }) }
                             }
+                        }
+                        if (button.buttonAction != "none") {
+                            OutlinedTextField(
+                                value = button.buttonConfirmation,
+                                onValueChange = { onButtonConfirmation(selectedIndex, it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("پیام تأیید پیش از اجرا (اختیاری)") },
+                                supportingText = { Text("در صورت تکمیل، کاربر پیش از اجرای عملکرد دکمه باید تأیید کند.") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(13.dp)
+                            )
                         }
                         if (button.buttonAction == "file") {
                             var fileExpanded by remember(selectedIndex) { mutableStateOf(false) }
