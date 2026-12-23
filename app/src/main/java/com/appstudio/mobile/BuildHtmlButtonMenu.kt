@@ -5,12 +5,15 @@ package com.appstudio.mobile
  * The actual file remains packaged in the APK under assets/.
  */
 internal object BuildHtmlButtonMenu {
-    fun render(id: String, buttonText: String, style: String, storedReference: String): String {
+    fun render(id: String, buttonText: String, style: String, storedReference: String, confirmation: String = ""): String {
         val path = ProjectAssets.relativePath(storedReference)
         val safePath = path.escapeMenuHtml()
         val safeName = path.substringAfterLast('/').escapeMenuHtml()
         val safeId = id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.ifBlank { "media-button" }
         val extension = safeName.substringAfterLast('.', "").lowercase()
+        val confirmHandler = confirmation.trim().takeIf { it.isNotEmpty() }?.let {
+            " onclick=\\"return window.confirm('" + it.escapeJsString().escapeMenuHtml() + "')\\""
+        } ?: ""
         val viewer = when (extension) {
             "jpg", "jpeg", "png", "webp", "gif" ->
                 """<img src="$safePath" alt="$safeName" loading="lazy" style="display:block;max-width:100%;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px">"""
@@ -25,7 +28,7 @@ internal object BuildHtmlButtonMenu {
         }
         return """
             <details class="appstudio-button-menu" id="media-menu-$safeId" style="margin:10px 0">
-              <summary style="$style;border:0;cursor:pointer;list-style:none;display:block">
+              <summary$confirmHandler style="$style;border:0;cursor:pointer;list-style:none;display:block">
                 $buttonText
               </summary>
               <div class="appstudio-button-submenu" style="margin-top:8px;padding:12px;border:1px solid #dbe3ee;border-radius:12px;background:#fff;overflow:hidden">
