@@ -55,7 +55,9 @@ internal data class ButtonActionStep(
     val target: String = "",
     val condition: String = "always",
     val conditionMessage: String = "",
-    val conditionValue: String = ""
+    val conditionValue: String = "",
+    val conditionFalseAction: String = "none",
+    val conditionFalseTarget: String = ""
 )
 
 internal data class CanvasBlock(
@@ -164,29 +166,41 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     else -> ""
                     }
                 }
+                fun conditionExpression(step: ButtonActionStep): String {
+                    val message = step.conditionMessage.escapeJsString().escapeHtml()
+                    val expected = step.conditionValue.escapeJsString().escapeHtml()
+                    return when (step.condition) {
+                        "confirm" -> "window.confirm('$message')"
+                        "input_equals" -> "(()=>{const v=window.prompt('$message');return v!==null&&v==='$expected'})()"
+                        "input_not_equals" -> "(()=>{const v=window.prompt('$message');return v!==null&&v!=='$expected'})()"
+                        "input_contains" -> "(()=>{const v=window.prompt('$message');return v!==null&&v.includes('$expected')})()"
+                        "input_not_empty" -> "(()=>{const v=window.prompt('$message');return v!==null&&v.trim().length>0})()"
+                        "element_exists" -> "!!document.getElementById('$expected')"
+                        "element_visible" -> "(()=>{const e=document.getElementById('$expected');if(!e||e.hidden)return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'})()"
+                        else -> "true"
+                    }
+                }
                 val actionParts = if (block.buttonAction == "none" || block.buttonAction == "file") {
                     ""
                 } else {
                     val primary = actionScript(block.buttonAction, block.buttonTarget)
                     val followUps = block.buttonActions.joinToString(";") { step ->
                         val stepScript = actionScript(step.action, step.target)
-                        if (stepScript.isBlank()) "" else {
-                            val guard = when (step.condition) {
-                            "confirm" -> "if(!window.confirm('" + step.conditionMessage.escapeJsString().escapeHtml() + "')){__appstudioStop();return;}"
-                            "input_equals" -> "if(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')!=='" + step.conditionValue.escapeJsString().escapeHtml() + "'){__appstudioStop();return;}"
-                            "input_not_equals" -> "if(!(()=>{const v=window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "');return v!==null&&v!=='" + step.conditionValue.escapeJsString().escapeHtml() + "'})()){__appstudioStop();return;}"
-                            "input_contains" -> "if(!(()=>{const v=window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "');return v!==null&&v.includes('" + step.conditionValue.escapeJsString().escapeHtml() + "')})()){__appstudioStop();return;}"
-                            "input_not_empty" -> "if(!(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')||'').trim()){__appstudioStop();return;}"
-                            "element_exists" -> "if(!document.getElementById('" + step.conditionValue.escapeJsString().escapeHtml() + "')){__appstudioStop();return;}"
-                            "element_visible" -> "if(!(()=>{const e=document.getElementById('" + step.conditionValue.escapeJsString().escapeHtml() + "');if(!e||e.hidden)return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'})()){__appstudioStop();return;}"
-                            else -> ""
-                        }
-                            "$guard$stepScript"
+                        val falseScript = actionScript(step.conditionFalseAction, step.conditionFalseTarget)
+                        when {
+                            step.condition == "always" -> stepScript
+                            stepScript.isBlank() && falseScript.isBlank() -> ""
+                            else -> {
+                                val condition = conditionExpression(step)
+                                if (falseScript.isBlank()) "if($condition){$stepScript}"
+                                else "if($condition){$stepScript}else{$falseScript}"
+                            }
                         }
                     }
                     listOf(primary, followUps).filter { it.isNotBlank() }.joinToString(";")
                 }
-                val hasNavigation = block.buttonAction in setOf("url", "map") || block.buttonActions.any { it.action in setOf("url", "map") }
+                val hasNavigation = block.buttonAction in setOf("url", "map") ||
+                    block.buttonActions.any { it.action in setOf("url", "map") || it.conditionFalseAction in setOf("url", "map") }
                 val action = if (actionParts.isBlank()) "" else {
                     val reservedWindow = if (hasNavigation) "window.open('about:blank','_blank')" else "null"
                     "(async()=>{const __appstudioNav=$reservedWindow;if(__appstudioNav)__appstudioNav.opener=null;const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()};$actionParts})()"
@@ -269,7 +283,9 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                                 step.optString("target", ""),
                                 step.optString("condition", "always"),
                                 step.optString("conditionMessage", ""),
-                                step.optString("conditionValue", "")
+                                step.optString("conditionValue", ""),
+                                step.optString("conditionFalseAction", "none"),
+                                step.optString("conditionFalseTarget", "")
                             )
                         }
                     }
@@ -295,7 +311,9 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                     block.buttonActions.forEach { step ->
                         put(JSONObject().put("action", step.action).put("target", step.target)
                             .put("condition", step.condition).put("conditionMessage", step.conditionMessage)
-                            .put("conditionValue", step.conditionValue))
+                            .put("conditionValue", step.conditionValue)
+                            .put("conditionFalseAction", step.conditionFalseAction)
+                            .put("conditionFalseTarget", step.conditionFalseTarget))
                     }
                 }))
     }
@@ -2140,6 +2158,35 @@ private fun VisualEditorScreen(
                                         label = { Text(if (step.condition == "element_exists" || step.condition == "element_visible") "شناسه بخش (ID)" else "مقدار مورد انتظار") },
                                         singleLine = true, shape = RoundedCornerShape(13.dp)
                                     )
+                                }
+                                if (step.condition != "always") {
+                                    var falseActionExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
+                                    Text("در صورت برقرار نبودن شرط", fontSize = 12.sp, color = Color(0xFF64748B))
+                                    Box {
+                                        OutlinedButton(onClick = { falseActionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                            Text(actions.firstOrNull { it.first == step.conditionFalseAction }?.second ?: "بدون عملکرد")
+                                            Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                        }
+                                        DropdownMenu(expanded = falseActionExpanded, onDismissRequest = { falseActionExpanded = false }) {
+                                            actions.filter { it.first !in setOf("file") }.forEach { (value, label) ->
+                                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                    onButtonActions(selectedIndex, button.buttonActions.toMutableList().also {
+                                                        it[stepIndex] = step.copy(conditionFalseAction = value, conditionFalseTarget = if (value == "none") "" else step.conditionFalseTarget)
+                                                    })
+                                                    falseActionExpanded = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                    if (step.conditionFalseAction != "none") {
+                                        OutlinedTextField(
+                                            value = step.conditionFalseTarget,
+                                            onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionFalseTarget = value) }) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("مقصد عملکرد جایگزین") },
+                                            singleLine = true, shape = RoundedCornerShape(13.dp)
+                                        )
+                                    }
                                 }
                                 OutlinedTextField(
                                     value = step.target,
