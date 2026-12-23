@@ -42,4 +42,19 @@ class BuildHtmlFromBlocksTest {
         assertTrue(menu.contains("<video controls"))
         assertFalse(html.substringBefore("<details").contains("<video"))
     }
+
+    @Test
+    fun menuButtonsUseSeparateFullWidthRowsWithVisibleSpacing() {
+        val html = buildHtmlFromBlocks(
+            listOf(
+                CanvasBlock(kind = "دکمه", text = "گزینه اول"),
+                CanvasBlock(kind = "دکمه", text = "گزینه دوم")
+            ),
+            "فهرست دکمه‌ای"
+        )
+
+        assertTrue(html.contains("main>button{display:block;width:100%"))
+        assertTrue(html.contains("margin:0 0 14px"))
+        assertTrue(html.contains("min-height:50px"))
+    }
 }
