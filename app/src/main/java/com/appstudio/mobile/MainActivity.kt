@@ -54,7 +54,8 @@ internal data class ButtonActionStep(
     val action: String = "alert",
     val target: String = "",
     val condition: String = "always",
-    val conditionMessage: String = ""
+    val conditionMessage: String = "",
+    val conditionValue: String = ""
 )
 
 internal data class CanvasBlock(
@@ -170,9 +171,11 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     val followUps = block.buttonActions.joinToString(";") { step ->
                         val stepScript = actionScript(step.action, step.target)
                         if (stepScript.isBlank()) "" else {
-                            val guard = if (step.condition == "confirm") {
-                                "if(!window.confirm('" + step.conditionMessage.escapeJsString().escapeHtml() + "'))return;"
-                            } else ""
+                            val guard = when (step.condition) {
+                            "confirm" -> "if(!window.confirm('" + step.conditionMessage.escapeJsString().escapeHtml() + "'))return;"
+                            "input_equals" -> "if(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')!=='" + step.conditionValue.escapeJsString().escapeHtml() + "')return;"
+                            else -> ""
+                        }
                             "$guard$stepScript"
                         }
                     }
@@ -256,7 +259,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                                 step.optString("action", "alert"),
                                 step.optString("target", ""),
                                 step.optString("condition", "always"),
-                                step.optString("conditionMessage", "")
+                                step.optString("conditionMessage", ""),
+                                step.optString("conditionValue", "")
                             )
                         }
                     }
@@ -281,7 +285,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("buttonActions", JSONArray().apply {
                     block.buttonActions.forEach { step ->
                         put(JSONObject().put("action", step.action).put("target", step.target)
-                            .put("condition", step.condition).put("conditionMessage", step.conditionMessage))
+                            .put("condition", step.condition).put("conditionMessage", step.conditionMessage)
+                            .put("conditionValue", step.conditionValue))
                     }
                 }))
     }
@@ -2072,7 +2077,7 @@ private fun VisualEditorScreen(
                                 }
                                 var conditionExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
                                 OutlinedButton(onClick = { conditionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(if (step.condition == "confirm") "شرط: تأیید کاربر" else "شرط: همیشه اجرا شود")
+                                    Text(when (step.condition) { "confirm" -> "شرط: تأیید کاربر"; "input_equals" -> "شرط: تطبیق مقدار ورودی"; else -> "شرط: همیشه اجرا شود" })
                                     Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
                                 }
                                 DropdownMenu(expanded = conditionExpanded, onDismissRequest = { conditionExpanded = false }) {
@@ -2081,16 +2086,29 @@ private fun VisualEditorScreen(
                                         conditionExpanded = false
                                     })
                                     DropdownMenuItem(text = { Text("فقط با تأیید کاربر") }, onClick = {
-                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "confirm") })
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "confirm", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("اگر ورودی با مقدار مشخص برابر بود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_equals", conditionMessage = "مقدار را وارد کنید", conditionValue = "") })
                                         conditionExpanded = false
                                     })
                                 }
-                                if (step.condition == "confirm") {
+                                if (step.condition == "confirm" || step.condition == "input_equals") {
                                     OutlinedTextField(
                                         value = step.conditionMessage,
                                         onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionMessage = value) }) },
                                         modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("پیام پرسش پیش از این مرحله") },
+                                        label = { Text(if (step.condition == "confirm") "پیام پرسش پیش از این مرحله" else "متن درخواست ورود مقدار") },
+                                        singleLine = true, shape = RoundedCornerShape(13.dp)
+                                    )
+                                }
+                                if (step.condition == "input_equals") {
+                                    OutlinedTextField(
+                                        value = step.conditionValue,
+                                        onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionValue = value) }) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("مقدار مورد انتظار") },
                                         singleLine = true, shape = RoundedCornerShape(13.dp)
                                     )
                                 }
