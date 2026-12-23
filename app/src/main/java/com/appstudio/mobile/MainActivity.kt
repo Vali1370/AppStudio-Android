@@ -174,6 +174,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                             val guard = when (step.condition) {
                             "confirm" -> "if(!window.confirm('" + step.conditionMessage.escapeJsString().escapeHtml() + "'))return;"
                             "input_equals" -> "if(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')!=='" + step.conditionValue.escapeJsString().escapeHtml() + "')return;"
+                            "input_not_empty" -> "if(!(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')||'').trim())return;"
                             else -> ""
                         }
                             "$guard$stepScript"
@@ -2077,7 +2078,7 @@ private fun VisualEditorScreen(
                                 }
                                 var conditionExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
                                 OutlinedButton(onClick = { conditionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(when (step.condition) { "confirm" -> "شرط: تأیید کاربر"; "input_equals" -> "شرط: تطبیق مقدار ورودی"; else -> "شرط: همیشه اجرا شود" })
+                                    Text(when (step.condition) { "confirm" -> "شرط: تأیید کاربر"; "input_equals" -> "شرط: تطبیق مقدار ورودی"; "input_not_empty" -> "شرط: ورودی خالی نباشد"; else -> "شرط: همیشه اجرا شود" })
                                     Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
                                 }
                                 DropdownMenu(expanded = conditionExpanded, onDismissRequest = { conditionExpanded = false }) {
@@ -2093,8 +2094,12 @@ private fun VisualEditorScreen(
                                         onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_equals", conditionMessage = "مقدار را وارد کنید", conditionValue = "") })
                                         conditionExpanded = false
                                     })
+                                    DropdownMenuItem(text = { Text("اگر ورودی خالی نبود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_not_empty", conditionMessage = "مقداری وارد کنید", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
                                 }
-                                if (step.condition == "confirm" || step.condition == "input_equals") {
+                                if (step.condition == "confirm" || step.condition == "input_equals" || step.condition == "input_not_empty") {
                                     OutlinedTextField(
                                         value = step.conditionMessage,
                                         onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionMessage = value) }) },
