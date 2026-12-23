@@ -174,6 +174,8 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                             val guard = when (step.condition) {
                             "confirm" -> "if(!window.confirm('" + step.conditionMessage.escapeJsString().escapeHtml() + "')){__appstudioStop();return;}"
                             "input_equals" -> "if(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')!=='" + step.conditionValue.escapeJsString().escapeHtml() + "'){__appstudioStop();return;}"
+                            "input_not_equals" -> "if(!(()=>{const v=window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "');return v!==null&&v!=='" + step.conditionValue.escapeJsString().escapeHtml() + "'})()){__appstudioStop();return;}"
+                            "input_contains" -> "if(!(()=>{const v=window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "');return v!==null&&v.includes('" + step.conditionValue.escapeJsString().escapeHtml() + "')})()){__appstudioStop();return;}"
                             "input_not_empty" -> "if(!(window.prompt('" + step.conditionMessage.escapeJsString().escapeHtml() + "')||'').trim()){__appstudioStop();return;}"
                             "element_exists" -> "if(!document.getElementById('" + step.conditionValue.escapeJsString().escapeHtml() + "')){__appstudioStop();return;}"
                             "element_visible" -> "if(!(()=>{const e=document.getElementById('" + step.conditionValue.escapeJsString().escapeHtml() + "');if(!e||e.hidden)return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'})()){__appstudioStop();return;}"
@@ -2084,7 +2086,7 @@ private fun VisualEditorScreen(
                                 }
                                 var conditionExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
                                 OutlinedButton(onClick = { conditionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(when (step.condition) { "confirm" -> "شرط: تأیید کاربر"; "input_equals" -> "شرط: تطبیق مقدار ورودی"; "input_not_empty" -> "شرط: ورودی خالی نباشد"; "element_exists" -> "شرط: وجود یک بخش در صفحه"; "element_visible" -> "شرط: قابل مشاهده بودن بخش"; else -> "شرط: همیشه اجرا شود" })
+                                    Text(when (step.condition) { "confirm" -> "شرط: تأیید کاربر"; "input_equals" -> "شرط: تطبیق مقدار ورودی"; "input_not_equals" -> "شرط: متفاوت بودن مقدار ورودی"; "input_contains" -> "شرط: شامل بودن عبارت"; "input_not_empty" -> "شرط: ورودی خالی نباشد"; "element_exists" -> "شرط: وجود یک بخش در صفحه"; "element_visible" -> "شرط: قابل مشاهده بودن بخش"; else -> "شرط: همیشه اجرا شود" })
                                     Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
                                 }
                                 DropdownMenu(expanded = conditionExpanded, onDismissRequest = { conditionExpanded = false }) {
@@ -2100,6 +2102,14 @@ private fun VisualEditorScreen(
                                         onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_equals", conditionMessage = "مقدار را وارد کنید", conditionValue = "") })
                                         conditionExpanded = false
                                     })
+                                    DropdownMenuItem(text = { Text("اگر ورودی با مقدار مشخص برابر نبود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_not_equals", conditionMessage = "مقدار را وارد کنید", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("اگر ورودی شامل عبارت مشخص بود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_contains", conditionMessage = "متن را وارد کنید", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
                                     DropdownMenuItem(text = { Text("اگر ورودی خالی نبود") }, onClick = {
                                         onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_not_empty", conditionMessage = "مقداری وارد کنید", conditionValue = "") })
                                         conditionExpanded = false
@@ -2113,7 +2123,7 @@ private fun VisualEditorScreen(
                                         conditionExpanded = false
                                     })
                                 }
-                                if (step.condition == "confirm" || step.condition == "input_equals" || step.condition == "input_not_empty") {
+                                if (step.condition == "confirm" || step.condition == "input_equals" || step.condition == "input_not_equals" || step.condition == "input_contains" || step.condition == "input_not_empty") {
                                     OutlinedTextField(
                                         value = step.conditionMessage,
                                         onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionMessage = value) }) },
@@ -2122,7 +2132,7 @@ private fun VisualEditorScreen(
                                         singleLine = true, shape = RoundedCornerShape(13.dp)
                                     )
                                 }
-                                if (step.condition == "input_equals" || step.condition == "element_exists" || step.condition == "element_visible") {
+                                if (step.condition == "input_equals" || step.condition == "input_not_equals" || step.condition == "input_contains" || step.condition == "element_exists" || step.condition == "element_visible") {
                                     OutlinedTextField(
                                         value = step.conditionValue,
                                         onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionValue = value) }) },
