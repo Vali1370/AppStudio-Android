@@ -2212,6 +2212,95 @@ private fun VisualEditorScreen(
                                         )
                                     }
                                 }
+                                if (step.condition != "always") {
+                                    Text("مراحل مسیر برقرار بودن شرط (حداکثر ۵ عملکرد)", fontSize = 12.sp, color = Color(0xFF64748B))
+                                    step.conditionTrueActions.forEachIndexed { branchIndex, branchAction ->
+                                        var branchExpanded by remember(selectedIndex, stepIndex, branchIndex) { mutableStateOf(false) }
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Box(Modifier.weight(1f)) {
+                                                OutlinedButton(onClick = { branchExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                                    Text(actions.firstOrNull { it.first == branchAction.action }?.second ?: "نمایش پیام")
+                                                    Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                                }
+                                                DropdownMenu(expanded = branchExpanded, onDismissRequest = { branchExpanded = false }) {
+                                                    actions.filter { it.first !in setOf("none", "file") }.forEach { (value, label) ->
+                                                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                            onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                                list[stepIndex] = step.copy(conditionTrueActions = step.conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(action = value) })
+                                                            })
+                                                            branchExpanded = false
+                                                        })
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = {
+                                                onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                    list[stepIndex] = step.copy(conditionTrueActions = step.conditionTrueActions.filterIndexed { i, _ -> i != branchIndex })
+                                                })
+                                            }) { Icon(Icons.Default.Delete, "حذف عملکرد مسیر بله") }
+                                        }
+                                        OutlinedTextField(
+                                            value = branchAction.target,
+                                            onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = step.copy(conditionTrueActions = step.conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(target = value) })
+                                            }) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("مقصد عملکرد مسیر بله ${branchIndex + 1}") },
+                                            singleLine = true, shape = RoundedCornerShape(13.dp)
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                            list[stepIndex] = step.copy(conditionTrueActions = step.conditionTrueActions + ButtonBranchAction())
+                                        }) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = step.conditionTrueActions.size < 5
+                                    ) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("افزودن عملکرد به مسیر بله") }
+
+                                    Text("مراحل مسیر برقرار نبودن شرط (حداکثر ۵ عملکرد)", fontSize = 12.sp, color = Color(0xFF64748B))
+                                    step.conditionFalseActions.forEachIndexed { branchIndex, branchAction ->
+                                        var branchExpanded by remember(selectedIndex, stepIndex, branchIndex, "false") { mutableStateOf(false) }
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Box(Modifier.weight(1f)) {
+                                                OutlinedButton(onClick = { branchExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                                    Text(actions.firstOrNull { it.first == branchAction.action }?.second ?: "نمایش پیام")
+                                                    Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                                }
+                                                DropdownMenu(expanded = branchExpanded, onDismissRequest = { branchExpanded = false }) {
+                                                    actions.filter { it.first !in setOf("none", "file") }.forEach { (value, label) ->
+                                                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                            onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                                list[stepIndex] = step.copy(conditionFalseActions = step.conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(action = value) })
+                                                            })
+                                                            branchExpanded = false
+                                                        })
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = {
+                                                onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                    list[stepIndex] = step.copy(conditionFalseActions = step.conditionFalseActions.filterIndexed { i, _ -> i != branchIndex })
+                                                })
+                                            }) { Icon(Icons.Default.Delete, "حذف عملکرد مسیر خیر") }
+                                        }
+                                        OutlinedTextField(
+                                            value = branchAction.target,
+                                            onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = step.copy(conditionFalseActions = step.conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(target = value) })
+                                            }) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("مقصد عملکرد مسیر خیر ${branchIndex + 1}") },
+                                            singleLine = true, shape = RoundedCornerShape(13.dp)
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                            list[stepIndex] = step.copy(conditionFalseActions = step.conditionFalseActions + ButtonBranchAction())
+                                        }) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = step.conditionFalseActions.size < 5
+                                    ) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("افزودن عملکرد به مسیر خیر") }
+                                }
                                 OutlinedTextField(
                                     value = step.target,
                                     onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(target = value) }) },
