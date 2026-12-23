@@ -150,7 +150,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     else -> ""
                 }
                 if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
-                    BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget)
+                    BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget, block.buttonConfirmation)
                 } else {
                     val confirmation = block.buttonConfirmation.trim()
                     val guardedAction = if (action.isNotBlank() && confirmation.isNotBlank()) {
