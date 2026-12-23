@@ -52,7 +52,9 @@ private val PageGray = Color(0xFFF4F4F6)
 
 internal data class ButtonActionStep(
     val action: String = "alert",
-    val target: String = ""
+    val target: String = "",
+    val condition: String = "always",
+    val conditionMessage: String = ""
 )
 
 internal data class CanvasBlock(
@@ -162,14 +164,21 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     }
                 }
                 val actionParts = if (block.buttonAction == "none" || block.buttonAction == "file") {
-                    emptyList()
+                    ""
                 } else {
-                    listOf(block.buttonAction to block.buttonTarget) + block.buttonActions.map { it.action to it.target }
+                    val primary = actionScript(block.buttonAction, block.buttonTarget)
+                    val followUps = block.buttonActions.joinToString(";") { step ->
+                        val stepScript = actionScript(step.action, step.target)
+                        if (stepScript.isBlank()) "" else {
+                            val guard = if (step.condition == "confirm") {
+                                "if(!window.confirm('" + step.conditionMessage.escapeJsString().escapeHtml() + "'))return;"
+                            } else ""
+                            "$guard$stepScript"
+                        }
+                    }
+                    listOf(primary, followUps).filter { it.isNotBlank() }.joinToString(";")
                 }
-                val actionBody = actionParts.mapNotNull { (name, value) ->
-                    actionScript(name, value).takeIf { it.isNotBlank() }
-                }.joinToString(";")
-                val action = if (actionBody.isBlank()) "" else "(async()=>{$actionBody})()"
+                val action = if (actionParts.isBlank()) "" else "(async()=>{$actionParts})()"
                 if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
                     BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget, block.buttonConfirmation)
                 } else {
@@ -243,7 +252,12 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optJSONArray("buttonActions")?.let { steps ->
                     (0 until steps.length()).mapNotNull { index ->
                         steps.optJSONObject(index)?.let { step ->
-                            ButtonActionStep(step.optString("action", "alert"), step.optString("target", ""))
+                            ButtonActionStep(
+                                step.optString("action", "alert"),
+                                step.optString("target", ""),
+                                step.optString("condition", "always"),
+                                step.optString("conditionMessage", "")
+                            )
                         }
                     }
                 } ?: emptyList()
@@ -265,7 +279,10 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("menuGroup", block.menuGroup)
                 .put("buttonConfirmation", block.buttonConfirmation)
                 .put("buttonActions", JSONArray().apply {
-                    block.buttonActions.forEach { step -> put(JSONObject().put("action", step.action).put("target", step.target)) }
+                    block.buttonActions.forEach { step ->
+                        put(JSONObject().put("action", step.action).put("target", step.target)
+                            .put("condition", step.condition).put("conditionMessage", step.conditionMessage))
+                    }
                 }))
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
@@ -2052,6 +2069,30 @@ private fun VisualEditorScreen(
                                     IconButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.filterIndexed { i, _ -> i != stepIndex }) }) {
                                         Icon(Icons.Default.Delete, "حذف مرحله")
                                     }
+                                }
+                                var conditionExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
+                                OutlinedButton(onClick = { conditionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (step.condition == "confirm") "شرط: تأیید کاربر" else "شرط: همیشه اجرا شود")
+                                    Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                }
+                                DropdownMenu(expanded = conditionExpanded, onDismissRequest = { conditionExpanded = false }) {
+                                    DropdownMenuItem(text = { Text("همیشه اجرا شود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "always", conditionMessage = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("فقط با تأیید کاربر") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "confirm") })
+                                        conditionExpanded = false
+                                    })
+                                }
+                                if (step.condition == "confirm") {
+                                    OutlinedTextField(
+                                        value = step.conditionMessage,
+                                        onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionMessage = value) }) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("پیام پرسش پیش از این مرحله") },
+                                        singleLine = true, shape = RoundedCornerShape(13.dp)
+                                    )
                                 }
                                 OutlinedTextField(
                                     value = step.target,
