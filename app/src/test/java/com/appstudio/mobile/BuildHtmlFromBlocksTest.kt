@@ -184,6 +184,26 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun inputNotEmptyConditionStopsWhenUserCancelsOrEntersBlankValue() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "ادامه",
+                buttonAction = "alert",
+                buttonTarget = "شروع",
+                buttonActions = listOf(
+                    ButtonActionStep("alert", "مرحله مشروط", "input_not_empty", "نام را وارد کنید"),
+                    ButtonActionStep("alert", "پایان")
+                )
+            )),
+            "شرط ورودی غیرخالی"
+        )
+        assertTrue(html.contains("if(!(window.prompt('نام را وارد کنید')||'').trim())return;"))
+        assertTrue(html.indexOf("window.alert('مرحله مشروط')") > html.indexOf("window.prompt("))
+        assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله مشروط')"))
+    }
+
+    @Test
     fun unconditionalButtonStepsDoNotAddConfirmationPrompts() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
