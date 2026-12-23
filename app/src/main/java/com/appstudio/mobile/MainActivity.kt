@@ -196,7 +196,8 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                         val falseScript = actionScript(step.conditionFalseAction, step.conditionFalseTarget)
                         when {
                             step.condition == "always" -> stepScript
-                            stepScript.isBlank() && falseScript.isBlank() -> ""
+                            stepScript.isBlank() && falseScript.isBlank() &&
+                                step.conditionTrueActions.isEmpty() && step.conditionFalseActions.isEmpty() -> ""
                             else -> {
                                 val condition = conditionExpression(step)
                                 val trueScripts = listOf(stepScript) + step.conditionTrueActions.map { actionScript(it.action, it.target) }
