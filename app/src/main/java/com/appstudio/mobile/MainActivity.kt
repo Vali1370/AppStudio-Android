@@ -157,8 +157,11 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     else -> ""
                     }
                 }
-                val actionParts = listOf(block.buttonAction to block.buttonTarget) +
-                    block.buttonActions.map { it.action to it.target }
+                val actionParts = if (block.buttonAction == "none" || block.buttonAction == "file") {
+                    emptyList()
+                } else {
+                    listOf(block.buttonAction to block.buttonTarget) + block.buttonActions.map { it.action to it.target }
+                }
                 val action = actionParts.mapNotNull { (name, value) ->
                     actionScript(name, value).takeIf { it.isNotBlank() }
                 }.joinToString(";")
@@ -1040,7 +1043,13 @@ private fun AppStudioApp() {
                     persistWorkspace(updatedBlocks = next)
                 },
                 onButtonConfig = { index, action, target ->
-                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonAction = action, buttonTarget = target) }
+                    val next = canvasBlocks.toMutableList().also {
+                        it[index] = it[index].copy(
+                            buttonAction = action,
+                            buttonTarget = target,
+                            buttonActions = if (action == "none" || action == "file") emptyList() else it[index].buttonActions
+                        )
+                    }
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
