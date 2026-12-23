@@ -182,7 +182,7 @@ class BuildHtmlFromBlocksTest {
             "بستن پنجره خالی"
         )
         assertTrue(html.contains("const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()}"))
-        assertTrue(html.contains("if(!window.confirm('اجازه می‌دهید؟')){__appstudioStop();return;}"))
+        assertTrue(html.contains("if(window.confirm('اجازه می‌دهید؟')){window.location"))
     }
 
     @Test
@@ -200,7 +200,7 @@ class BuildHtmlFromBlocksTest {
             )),
             "شرط مرحله"
         )
-        val guard = html.indexOf("if(!window.confirm('این مرحله اجرا شود؟')){__appstudioStop();return;}")
+        val guard = html.indexOf("if(window.confirm('این مرحله اجرا شود؟')){window.alert('مرحله مشروط')}")
         val conditionalAction = html.indexOf("window.alert('مرحله مشروط')")
         val finalAction = html.indexOf("window.alert('مرحله پایانی')")
         assertTrue(guard >= 0)
@@ -217,7 +217,7 @@ class BuildHtmlFromBlocksTest {
             ))),
             "شرط ورودی"
         )
-        assertTrue(html.contains("window.prompt('کد را وارد کنید')!=='2468'){__appstudioStop();return;}"))
+        assertTrue(html.contains("const v=window.prompt('کد را وارد کنید');return v!==null&&v==='2468'"))
         assertTrue(html.indexOf("window.alert('مرحله محرمانه')") > html.indexOf("window.prompt("))
         assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله محرمانه')"))
     }
@@ -237,7 +237,7 @@ class BuildHtmlFromBlocksTest {
             )),
             "شرط وجود بخش"
         )
-        assertTrue(html.contains("if(!document.getElementById('payment-panel')){__appstudioStop();return;}"))
+        assertTrue(html.contains("if(!!document.getElementById('payment-panel')){window.alert('مرحله مشروط')}"))
         assertTrue(html.indexOf("window.alert('مرحله مشروط')") > html.indexOf("getElementById('payment-panel')"))
         assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله مشروط')"))
     }
@@ -278,9 +278,61 @@ class BuildHtmlFromBlocksTest {
             )),
             "شرط ورودی غیرخالی"
         )
-        assertTrue(html.contains("if(!(window.prompt('نام را وارد کنید')||'').trim()){__appstudioStop();return;}"))
+        assertTrue(html.contains("const v=window.prompt('نام را وارد کنید');return v!==null&&v.trim().length>0"))
         assertTrue(html.indexOf("window.alert('مرحله مشروط')") > html.indexOf("window.prompt("))
         assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله مشروط')"))
+    }
+
+    @Test
+    fun conditionalStepRunsAlternativeActionAndContinuesTheFollowingChain() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "شاخه",
+                buttonAction = "alert",
+                buttonTarget = "شروع",
+                buttonActions = listOf(
+                    ButtonActionStep(
+                        action = "alert",
+                        target = "مسیر بله",
+                        condition = "confirm",
+                        conditionMessage = "ادامه؟",
+                        conditionFalseAction = "alert",
+                        conditionFalseTarget = "مسیر خیر"
+                    ),
+                    ButtonActionStep("alert", "مرحله بعدی")
+                )
+            )),
+            "شاخه شرطی"
+        )
+        assertTrue(html.contains("if(window.confirm('ادامه؟')){window.alert('مسیر بله')}else{window.alert('مسیر خیر')}"))
+        assertTrue(html.indexOf("window.alert('مرحله بعدی')") > html.indexOf("window.alert('مسیر خیر')"))
+        assertFalse(html.contains("__appstudioStop();return"))
+    }
+
+    @Test
+    fun falseBranchNavigationIsIncludedWhenReservingTheDestinationTab() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "شاخه",
+                buttonAction = "alert",
+                buttonTarget = "شروع",
+                buttonActions = listOf(
+                    ButtonActionStep(
+                        action = "alert",
+                        target = "بله",
+                        condition = "confirm",
+                        conditionMessage = "ادامه؟",
+                        conditionFalseAction = "url",
+                        conditionFalseTarget = "https://example.com/no"
+                    )
+                )
+            )),
+            "ناوبری شاخه جایگزین"
+        )
+        assertTrue(html.contains("const __appstudioNav=window.open('about:blank','_blank')"))
+        assertTrue(html.contains("else{if(__appstudioNav){__appstudioNav.location.href='https://example.com/no'}"))
     }
 
     @Test
