@@ -136,8 +136,16 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     "url" -> if (block.buttonTarget.startsWith("https://") || block.buttonTarget.startsWith("http://")) "window.open('$target','_blank','noopener')" else ""
                     "file" -> ""
                     "section" -> "document.getElementById('$target')?.scrollIntoView({behavior:'smooth'})"
-                    "email" -> "if('$target')location.href='mailto:$target'"
-                    "phone" -> "if('$target')location.href='tel:$target'"
+                    "email" -> if (block.buttonTarget.contains("@")) "location.href='mailto:$target'" else ""
+                    "phone" -> if (block.buttonTarget.any { it.isDigit() }) "location.href='tel:$target'" else ""
+                    "sms" -> if (block.buttonTarget.any { it.isDigit() }) "location.href='sms:$target'" else ""
+                    "alert" -> "window.alert('$target')"
+                    "copy" -> "navigator.clipboard?.writeText('$target').then(()=>window.alert('متن کپی شد')).catch(()=>window.prompt('متن را کپی کنید','$target'))"
+                    "share" -> "if(navigator.share){navigator.share({text:'$target'}).catch(()=>{})}else{navigator.clipboard?.writeText('$target').then(()=>window.alert('متن آماده اشتراک‌گذاری است'))}"
+                    "toggle" -> "(()=>{const e=document.getElementById('$target');if(e)e.hidden=!e.hidden;else window.alert('بخش مقصد پیدا نشد')})()"
+                    "back" -> "history.back()"
+                    "refresh" -> "location.reload()"
+                    "map" -> "window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('$target'),'_blank','noopener')"
                     else -> ""
                 }
                 if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
