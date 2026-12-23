@@ -29,9 +29,7 @@ data class StudioBlock(
     val buttonTarget: String = "",
     val menuGroup: String = "",
     val buttonConfirmation: String = "",
-    val buttonActions: List<ButtonActionStep> = emptyList(),
-    val conditionFalseAction: String = "none",
-    val conditionFalseTarget: String = ""
+    val buttonActions: List<ButtonActionStep> = emptyList()
 )
 
 object ProjectRepository {
