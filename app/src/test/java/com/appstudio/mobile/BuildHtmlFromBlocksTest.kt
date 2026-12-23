@@ -147,6 +147,27 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun chainedNavigationReservesItsTabBeforeAsyncStepsCanTriggerPopupBlocking() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "کپی و بازکردن",
+                buttonAction = "copy",
+                buttonTarget = "متن",
+                buttonActions = listOf(ButtonActionStep("url", "https://example.com"))
+            )),
+            "ناوبری پس از عملیات غیرهمزمان"
+        )
+        val reserve = html.indexOf("const __appstudioNav=window.open('about:blank','_blank')")
+        val clipboard = html.indexOf("await navigator.clipboard.writeText('متن')")
+        val navigate = html.indexOf("__appstudioNav.location.href='https://example.com'")
+        assertTrue(reserve >= 0)
+        assertTrue(clipboard > reserve)
+        assertTrue(navigate > clipboard)
+        assertTrue(html.contains("if(__appstudioNav)__appstudioNav.opener=null"))
+    }
+
+    @Test
     fun conditionalButtonStepStopsTheRemainingChainWhenUserDeclines() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
