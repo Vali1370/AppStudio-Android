@@ -365,6 +365,29 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun branchCanBeginWithAdditionalActionsWhenItsPrimaryActionIsEmpty() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "شاخه",
+                buttonAction = "alert",
+                buttonTarget = "شروع",
+                buttonActions = listOf(
+                    ButtonActionStep(
+                        action = "none",
+                        condition = "confirm",
+                        conditionMessage = "ادامه؟",
+                        conditionTrueActions = listOf(ButtonBranchAction("alert", "فقط مسیر بله")),
+                        conditionFalseActions = listOf(ButtonBranchAction("alert", "فقط مسیر خیر"))
+                    )
+                )
+            )),
+            "شاخه بدون عملکرد اصلی"
+        )
+        assertTrue(html.contains("if(window.confirm('ادامه؟')){window.alert('فقط مسیر بله')}else{window.alert('فقط مسیر خیر')}"))
+    }
+
+    @Test
     fun nestedBranchNavigationReservesTheNavigationWindow() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
