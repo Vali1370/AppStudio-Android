@@ -1756,13 +1756,14 @@ private fun VisualEditorScreen(
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("افزودن به صفحه", fontSize = 13.sp, color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Text("ساخت منوی دکمه‌ای", fontSize = 13.sp, color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Text("برای ساخت فهرست، چند گزینه اضافه کنید؛ هر گزینه به شکل مستطیل جداگانه با فاصله نمایش داده می‌شود.", fontSize = 11.sp, color = Color(0xFF8792A8))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     FilledTonalButton(onClick = { onAdd("عنوان", "عنوان جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Default.Title, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("عنوان", fontSize = 12.sp)
                     }
                     FilledTonalButton(onClick = { onAdd("دکمه", "دکمه جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                        Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("دکمه", fontSize = 12.sp)
+                        Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("گزینه منو", fontSize = 12.sp)
                     }
                     FilledTonalButton(onClick = onPickImage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Default.AddPhotoAlternate, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("تصویر", fontSize = 12.sp)
