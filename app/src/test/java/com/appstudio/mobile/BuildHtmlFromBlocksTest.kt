@@ -170,6 +170,20 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun inputEqualsConditionPromptsAndStopsWhenValueDoesNotMatch() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(kind = "دکمه", text = "ادامه", buttonAction = "alert", buttonTarget = "شروع", buttonActions = listOf(
+                ButtonActionStep("alert", "مرحله محرمانه", "input_equals", "کد را وارد کنید", "2468"),
+                ButtonActionStep("alert", "پایان")
+            ))),
+            "شرط ورودی"
+        )
+        assertTrue(html.contains("window.prompt('کد را وارد کنید')!=='2468')return;"))
+        assertTrue(html.indexOf("window.alert('مرحله محرمانه')") > html.indexOf("window.prompt("))
+        assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله محرمانه')"))
+    }
+
+    @Test
     fun unconditionalButtonStepsDoNotAddConfirmationPrompts() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
