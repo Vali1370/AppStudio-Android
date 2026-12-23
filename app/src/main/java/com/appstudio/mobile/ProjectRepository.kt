@@ -59,7 +59,12 @@ object ProjectRepository {
                         buttonConfirmation = block.optString("buttonConfirmation", ""),
                         buttonActions = block.optJSONArray("buttonActions")?.let { steps ->
                             (0 until steps.length()).mapNotNull { stepIndex ->
-                                steps.optJSONObject(stepIndex)?.let { step -> ButtonActionStep(step.optString("action", "alert"), step.optString("target", "")) }
+                                steps.optJSONObject(stepIndex)?.let { step -> ButtonActionStep(
+                                    step.optString("action", "alert"),
+                                    step.optString("target", ""),
+                                    step.optString("condition", "always"),
+                                    step.optString("conditionMessage", "")
+                                ) }
                             }
                         } ?: emptyList()
                     )
@@ -96,7 +101,10 @@ object ProjectRepository {
                         .put("menuGroup", block.menuGroup)
                         .put("buttonConfirmation", block.buttonConfirmation)
                         .put("buttonActions", JSONArray().apply {
-                            block.buttonActions.forEach { step -> put(JSONObject().put("action", step.action).put("target", step.target)) }
+                            block.buttonActions.forEach { step ->
+                                put(JSONObject().put("action", step.action).put("target", step.target)
+                                    .put("condition", step.condition).put("conditionMessage", step.conditionMessage))
+                            }
                         })
                 )
             }
