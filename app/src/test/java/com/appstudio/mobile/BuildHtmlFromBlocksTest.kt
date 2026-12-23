@@ -184,6 +184,26 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun elementExistsConditionChecksTheConfiguredPageElementId() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "ادامه",
+                buttonAction = "alert",
+                buttonTarget = "شروع",
+                buttonActions = listOf(
+                    ButtonActionStep("alert", "مرحله مشروط", "element_exists", conditionValue = "payment-panel"),
+                    ButtonActionStep("alert", "پایان")
+                )
+            )),
+            "شرط وجود بخش"
+        )
+        assertTrue(html.contains("if(!document.getElementById('payment-panel'))return;"))
+        assertTrue(html.indexOf("window.alert('مرحله مشروط')") > html.indexOf("getElementById('payment-panel')"))
+        assertTrue(html.indexOf("window.alert('پایان')") > html.indexOf("window.alert('مرحله مشروط')"))
+    }
+
+    @Test
     fun inputNotEmptyConditionStopsWhenUserCancelsOrEntersBlankValue() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
