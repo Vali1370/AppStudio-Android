@@ -50,6 +50,11 @@ private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
 private val PageGray = Color(0xFFF4F4F6)
 
+internal data class ButtonBranchAction(
+    val action: String = "alert",
+    val target: String = ""
+)
+
 internal data class ButtonActionStep(
     val action: String = "alert",
     val target: String = "",
@@ -57,7 +62,9 @@ internal data class ButtonActionStep(
     val conditionMessage: String = "",
     val conditionValue: String = "",
     val conditionFalseAction: String = "none",
-    val conditionFalseTarget: String = ""
+    val conditionFalseTarget: String = "",
+    val conditionTrueActions: List<ButtonBranchAction> = emptyList(),
+    val conditionFalseActions: List<ButtonBranchAction> = emptyList()
 )
 
 internal data class CanvasBlock(
@@ -192,15 +199,24 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                             stepScript.isBlank() && falseScript.isBlank() -> ""
                             else -> {
                                 val condition = conditionExpression(step)
-                                if (falseScript.isBlank()) "if($condition){$stepScript}"
-                                else "if($condition){$stepScript}else{$falseScript}"
+                                val trueScripts = listOf(stepScript) + step.conditionTrueActions.map { actionScript(it.action, it.target) }
+                                val falseScripts = listOf(falseScript) + step.conditionFalseActions.map { actionScript(it.action, it.target) }
+                                val trueBranch = trueScripts.filter { it.isNotBlank() }.joinToString(";")
+                                val falseBranch = falseScripts.filter { it.isNotBlank() }.joinToString(";")
+                                if (falseBranch.isBlank()) "if($condition){$trueBranch}"
+                                else "if($condition){$trueBranch}else{$falseBranch}"
                             }
                         }
                     }
                     listOf(primary, followUps).filter { it.isNotBlank() }.joinToString(";")
                 }
                 val hasNavigation = block.buttonAction in setOf("url", "map") ||
-                    block.buttonActions.any { it.action in setOf("url", "map") || it.conditionFalseAction in setOf("url", "map") }
+                    block.buttonActions.any { step ->
+                        step.action in setOf("url", "map") ||
+                            step.conditionFalseAction in setOf("url", "map") ||
+                            step.conditionTrueActions.any { it.action in setOf("url", "map") } ||
+                            step.conditionFalseActions.any { it.action in setOf("url", "map") }
+                    }
                 val action = if (actionParts.isBlank()) "" else {
                     val reservedWindow = if (hasNavigation) "window.open('about:blank','_blank')" else "null"
                     "(async()=>{const __appstudioNav=$reservedWindow;if(__appstudioNav)__appstudioNav.opener=null;const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()};$actionParts;try{if(__appstudioNav&&!__appstudioNav.closed&&__appstudioNav.location.href==='about:blank')__appstudioNav.close()}catch(e){}})()"
@@ -285,7 +301,13 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                                 step.optString("conditionMessage", ""),
                                 step.optString("conditionValue", ""),
                                 step.optString("conditionFalseAction", "none"),
-                                step.optString("conditionFalseTarget", "")
+                                step.optString("conditionFalseTarget", ""),
+                                step.optJSONArray("conditionTrueActions")?.let { actions ->
+                                    (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { ButtonBranchAction(it.optString("action", "alert"), it.optString("target", "")) } }
+                                } ?: emptyList(),
+                                step.optJSONArray("conditionFalseActions")?.let { actions ->
+                                    (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { ButtonBranchAction(it.optString("action", "alert"), it.optString("target", "")) } }
+                                } ?: emptyList()
                             )
                         }
                     }
@@ -313,7 +335,9 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                             .put("condition", step.condition).put("conditionMessage", step.conditionMessage)
                             .put("conditionValue", step.conditionValue)
                             .put("conditionFalseAction", step.conditionFalseAction)
-                            .put("conditionFalseTarget", step.conditionFalseTarget))
+                            .put("conditionFalseTarget", step.conditionFalseTarget)
+                            .put("conditionTrueActions", JSONArray().apply { step.conditionTrueActions.forEach { put(JSONObject().put("action", it.action).put("target", it.target)) } })
+                            .put("conditionFalseActions", JSONArray().apply { step.conditionFalseActions.forEach { put(JSONObject().put("action", it.action).put("target", it.target)) } }))
                     }
                 }))
     }
