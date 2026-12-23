@@ -168,7 +168,7 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
-    fun declinedConditionClosesTheReservedNavigationTab() {
+    fun conditionalNavigationUsesTheReservedTabAndClosesItWhenUnused() {
         val html = buildHtmlFromBlocks(
             listOf(CanvasBlock(
                 kind = "دکمه",
@@ -182,7 +182,8 @@ class BuildHtmlFromBlocksTest {
             "بستن پنجره خالی"
         )
         assertTrue(html.contains("const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()}"))
-        assertTrue(html.contains("if(window.confirm('اجازه می‌دهید؟')){window.location"))
+        assertTrue(html.contains("if(window.confirm('اجازه می‌دهید؟')){if(__appstudioNav){__appstudioNav.location.href='https://example.com'}}"))
+        assertTrue(html.contains("__appstudioNav.location.href==='about:blank'"))
     }
 
     @Test
