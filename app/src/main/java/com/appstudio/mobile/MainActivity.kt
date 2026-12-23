@@ -1934,7 +1934,7 @@ private fun VisualEditorScreen(
                     if (blocks[selectedIndex].kind == "دکمه") {
                         var actionExpanded by remember(selectedIndex) { mutableStateOf(false) }
                         val button = blocks[selectedIndex]
-                        val actions = listOf("none" to "بدون عملکرد", "url" to "بازکردن پیوند اینترنتی", "file" to "بازکردن فایل پروژه", "section" to "رفتن به بخش صفحه", "email" to "ارسال ایمیل", "phone" to "تماس تلفنی")
+                        val actions = listOf("none" to "بدون عملکرد", "url" to "بازکردن پیوند اینترنتی", "file" to "بازکردن فایل پروژه", "section" to "رفتن به بخش صفحه", "email" to "ارسال ایمیل", "phone" to "تماس تلفنی", "sms" to "ارسال پیامک", "alert" to "نمایش پیام", "copy" to "کپی متن", "share" to "اشتراک‌گذاری متن", "toggle" to "نمایش یا مخفی‌کردن بخش", "map" to "نمایش مکان روی نقشه", "back" to "بازگشت به صفحه قبل", "refresh" to "بارگذاری دوباره صفحه")
                         OutlinedTextField(value = editedText, onValueChange = { editedText = it; onEdit(selectedIndex, it) }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان دکمه") }, singleLine = true, shape = RoundedCornerShape(13.dp))
                         OutlinedTextField(
                             value = button.menuGroup,
@@ -1971,7 +1971,7 @@ private fun VisualEditorScreen(
                             }
                             if (buttonMedia.isEmpty()) Text("ابتدا فایل موردنظر را به منابع همین پروژه اضافه کنید.", fontSize = 11.sp, color = Color(0xFF8792A8))
                         } else if (button.buttonAction != "none") {
-                            OutlinedTextField(value = button.buttonTarget, onValueChange = { onButtonConfig(selectedIndex, button.buttonAction, it) }, modifier = Modifier.fillMaxWidth(), label = { Text(when(button.buttonAction) { "url" -> "نشانی کامل پیوند"; "section" -> "شناسه بخش مقصد"; "email" -> "نشانی ایمیل"; "phone" -> "شماره تلفن"; else -> "مقصد" }) }, singleLine = true, shape = RoundedCornerShape(13.dp))
+                            OutlinedTextField(value = button.buttonTarget, onValueChange = { onButtonConfig(selectedIndex, button.buttonAction, it) }, modifier = Modifier.fillMaxWidth(), label = { Text(when(button.buttonAction) { "url" -> "نشانی کامل پیوند (https://...)"; "section", "toggle" -> "شناسه بخش مقصد در صفحه"; "email" -> "نشانی ایمیل"; "phone", "sms" -> "شماره تلفن"; "alert" -> "متن پیام نمایشی"; "copy", "share" -> "متن برای کپی یا اشتراک"; "map" -> "آدرس یا نام مکان"; else -> "مقصد" }) }, singleLine = true, shape = RoundedCornerShape(13.dp))
                         }
                     } else if (blocks[selectedIndex].kind !in setOf("تصویر", "ویدیو", "صوت")) {
                         Text("اندازه متن: ${blocks[selectedIndex].fontSize}", fontSize = 12.sp, color = Color(0xFF64748B))
