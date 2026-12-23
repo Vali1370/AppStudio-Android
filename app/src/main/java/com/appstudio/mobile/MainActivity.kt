@@ -144,7 +144,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                 fun actionScript(actionName: String, rawTarget: String): String {
                     val target = rawTarget.escapeJsString().escapeHtml()
                     return when (actionName) {
-                    "url" -> if (rawTarget.startsWith("https://") || rawTarget.startsWith("http://")) "window.open('$target','_blank','noopener')" else ""
+                    "url" -> if (rawTarget.startsWith("https://") || rawTarget.startsWith("http://")) "if(__appstudioNav){__appstudioNav.location.href='$target'}else{window.open('$target','_blank','noopener')}" else ""
                     "file" -> ""
                     "section" -> "document.getElementById('$target')?.scrollIntoView({behavior:'smooth'})"
                     "email" -> if (rawTarget.contains("@")) "location.href='mailto:$target'" else ""
@@ -160,7 +160,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     "toggle" -> "(()=>{const e=document.getElementById('$target');if(e)e.hidden=!e.hidden;else window.alert('بخش مقصد پیدا نشد')})()"
                     "back" -> "history.back()"
                     "refresh" -> "location.reload()"
-                    "map" -> "window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('$target'),'_blank','noopener')"
+                    "map" -> "if(__appstudioNav){__appstudioNav.location.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('$target')}else{window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('$target'),'_blank','noopener')}"
                     else -> ""
                     }
                 }
@@ -183,7 +183,10 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     }
                     listOf(primary, followUps).filter { it.isNotBlank() }.joinToString(";")
                 }
-                val action = if (actionParts.isBlank()) "" else "(async()=>{$actionParts})()"
+                val hasNavigation = block.buttonAction in setOf("url", "map") || block.buttonActions.any { it.action in setOf("url", "map") }
+                val action = if (actionParts.isBlank()) "" else if (hasNavigation) {
+                    "(async()=>{const __appstudioNav=window.open('about:blank','_blank');if(__appstudioNav)__appstudioNav.opener=null;$actionParts})()"
+                } else "(async()=>{$actionParts})()"
                 if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
                     BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget, block.buttonConfirmation)
                 } else {
