@@ -13,11 +13,11 @@ internal object BuildHtmlMediaGallery {
               @media(min-width:700px){video,.appstudio-video{width:min(100%,560px) !important;max-width:560px !important;max-height:72vh !important}}
             </style>
         """.trimIndent()
-        val headClose = Regex("""</head\\s*>""", RegexOption.IGNORE_CASE).find(html)
+        val headClose = Regex("""</head\s*>""", RegexOption.IGNORE_CASE).find(html)
         return if (headClose != null) {
-            html.substring(0, headClose.range.first) + responsiveVideoStyle + "\\n" + html.substring(headClose.range.first)
+            html.substring(0, headClose.range.first) + responsiveVideoStyle + "\n" + html.substring(headClose.range.first)
         } else {
-            responsiveVideoStyle + "\\n" + html
+            responsiveVideoStyle + "\n" + html
         }
     }
 }
