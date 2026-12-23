@@ -333,3 +333,28 @@ class BuildHtmlFromBlocksTest {
         assertTrue(html.contains("appstudio-menu-options"))
     }
 }
+
+
+    @Test
+    fun inputNotEqualsConditionStopsWhenValueMatchesOrPromptIsCancelled() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(kind = "دکمه", text = "ادامه", buttonAction = "alert", buttonTarget = "شروع", buttonActions = listOf(
+                ButtonActionStep("alert", "مرحله مشروط", "input_not_equals", "کد را وارد کنید", "2468")
+            ))),
+            "شرط عدم تطبیق"
+        )
+        assertTrue(html.contains("return v!==null&&v!=='2468'"))
+        assertTrue(html.contains("if(!(()=>{const v=window.prompt('کد را وارد کنید')"))
+    }
+
+    @Test
+    fun inputContainsConditionRequiresTheEnteredTextToContainConfiguredPhrase() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(kind = "دکمه", text = "ادامه", buttonAction = "alert", buttonTarget = "شروع", buttonActions = listOf(
+                ButtonActionStep("alert", "مرحله مشروط", "input_contains", "متن را وارد کنید", "تأیید")
+            ))),
+            "شرط شامل عبارت"
+        )
+        assertTrue(html.contains("return v!==null&&v.includes('تأیید')"))
+        assertTrue(html.contains("window.prompt('متن را وارد کنید')"))
+    }
