@@ -58,7 +58,8 @@ internal data class CanvasBlock(
     val fontSize: Int = 18,
     val id: String = java.util.UUID.randomUUID().toString(),
     val buttonAction: String = "none",
-    val buttonTarget: String = ""
+    val buttonTarget: String = "",
+    val menuGroup: String = ""
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -124,16 +125,16 @@ $snippet
 
 internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
     val safeTitle = title.escapeHtml()
-    val content = blocks.joinToString("\n") { block ->
+    fun renderBlock(block: CanvasBlock): String {
         val text = block.text.escapeHtml()
         val style = "color:${block.textColor};background-color:${block.backgroundColor};font-size:${block.fontSize}px;padding:10px 14px;border-radius:10px"
-        when (block.kind) {
+        return when (block.kind) {
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
             "دکمه" -> {
                 val target = block.buttonTarget.escapeJsString().escapeHtml()
                 val action = when (block.buttonAction) {
-                    "url" -> if (block.buttonTarget.startsWith("https://") || block.buttonTarget.startsWith("http://")) "window.open(\'$target\',\'_blank\',\'noopener\')" else ""
-                    "file" -> "" // Rendered below as an expandable media submenu.
+                    "url" -> if (block.buttonTarget.startsWith("https://") || block.buttonTarget.startsWith("http://")) "window.open('$target','_blank','noopener')" else ""
+                    "file" -> ""
                     "section" -> "document.getElementById('$target')?.scrollIntoView({behavior:'smooth'})"
                     "email" -> "if('$target')location.href='mailto:$target'"
                     "phone" -> "if('$target')location.href='tel:$target'"
@@ -146,11 +147,21 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     "<button type=\"button\"$handler style=\"$style;border:0;cursor:pointer\">$text</button>"
                 }
             }
-            // Media blocks are data sources for file buttons, never standalone page content.
-            // BuildHtmlButtonMenu renders the selected asset inside a collapsed <details> menu.
             "تصویر", "ویدیو", "صوت" -> ""
             else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
+    }
+    val grouped = linkedMapOf<String, MutableList<CanvasBlock>>()
+    blocks.forEachIndexed { index, block ->
+        val key = if (block.kind == "دکمه" && block.menuGroup.isNotBlank()) "menu:${block.menuGroup.trim()}" else "block:$index"
+        grouped.getOrPut(key) { mutableListOf() }.add(block)
+    }
+    val content = grouped.entries.joinToString("\n") { (key, items) ->
+        if (key.startsWith("menu:")) {
+            val menuName = key.removePrefix("menu:").escapeHtml()
+            val options = items.joinToString("\n") { renderBlock(it) }
+            "<section class=\"appstudio-menu-group\"><h2>$menuName</h2><div class=\"appstudio-menu-options\">$options</div></section>"
+        } else renderBlock(items.first())
     }
     return """<!doctype html>
 <html lang="fa" dir="rtl">
@@ -165,18 +176,19 @@ main{width:100%;max-width:760px;min-height:240px;margin:0 auto;padding:24px;back
 h1{font-size:clamp(24px,5vw,36px);margin:0 0 16px}
 p{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 button{border:0;border-radius:10px;padding:12px 20px;background:#258DDF;color:white;font-size:16px;cursor:pointer}
-main>button{display:block;width:100%;min-height:50px;margin:0 0 14px;text-align:center}
+main>button,.appstudio-menu-options>button{display:block;width:100%;min-height:50px;margin:0 0 14px;text-align:center}
+.appstudio-menu-group{margin:18px 0 24px;padding:14px;border:1px solid #dce5f1;border-radius:16px;background:#f8faff}
+.appstudio-menu-group h2{font-size:16px;margin:0 0 14px;color:#17233c}
+.appstudio-menu-options{display:flex;flex-direction:column;gap:14px}
+.appstudio-menu-options>button,.appstudio-menu-options>.appstudio-button-menu{margin:0!important}
 .appstudio-button-menu{display:block;width:100%;margin:0 0 14px!important}
 .appstudio-button-menu>summary{display:flex!important;width:100%;min-height:50px;align-items:center;justify-content:center;text-align:center;padding:12px 18px}
 .appstudio-button-menu[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .appstudio-button-submenu{margin-top:8px!important}
-.image-placeholder{min-height:150px;margin:12px 0;border:2px dashed #9bbbd5;border-radius:12px;background:#f3f8fc;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#47718e;font-size:32px}
-.image-placeholder span{font-size:14px}
-@media(max-width:480px){body{padding:10px}main{padding:16px;border-radius:12px}}
+.image-placeholder{padding:10px}
 </style></head>
 <body><main>$content</main></body></html>"""
 }
-
 private fun loadCanvas(context: Context): List<CanvasBlock> {
     val raw = context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .getString("visual_canvas", "[]") ?: "[]"
@@ -191,7 +203,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optInt("fontSize", 18).coerceIn(10, 48),
                 item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
                 item.optString("buttonAction", "none"),
-                item.optString("buttonTarget", "")
+                item.optString("buttonTarget", ""),
+                item.optString("menuGroup", "")
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -206,7 +219,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("fontSize", block.fontSize)
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
-                .put("buttonTarget", block.buttonTarget))
+                .put("buttonTarget", block.buttonTarget)
+                .put("menuGroup", block.menuGroup))
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .edit().putString("visual_canvas", array.toString()).apply()
@@ -993,6 +1007,12 @@ private fun AppStudioApp() {
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
+                onButtonMenuGroup = { index, menuGroup ->
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(menuGroup = menuGroup) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
                 onStyle = { index, textColor, backgroundColor, fontSize ->
                     val next = canvasBlocks.toMutableList().also {
                         it[index] = it[index].copy(textColor = textColor, backgroundColor = backgroundColor, fontSize = fontSize.coerceIn(10, 48))
@@ -1730,6 +1750,7 @@ private fun VisualEditorScreen(
     onEdit: (Int, String) -> Unit,
     onStyle: (Int, String, String, Int) -> Unit,
     onButtonConfig: (Int, String, String) -> Unit,
+    onButtonMenuGroup: (Int, String) -> Unit,
     onDelete: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1907,6 +1928,15 @@ private fun VisualEditorScreen(
                         val button = blocks[selectedIndex]
                         val actions = listOf("none" to "بدون عملکرد", "url" to "بازکردن پیوند اینترنتی", "file" to "بازکردن فایل پروژه", "section" to "رفتن به بخش صفحه", "email" to "ارسال ایمیل", "phone" to "تماس تلفنی")
                         OutlinedTextField(value = editedText, onValueChange = { editedText = it; onEdit(selectedIndex, it) }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان دکمه") }, singleLine = true, shape = RoundedCornerShape(13.dp))
+                        OutlinedTextField(
+                            value = button.menuGroup,
+                            onValueChange = { onButtonMenuGroup(selectedIndex, it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("نام منو (برای گروه‌بندی دکمه‌ها)") },
+                            supportingText = { Text("دکمه‌هایی با نام منوی یکسان در یک فهرست مستقل قرار می‌گیرند.") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(13.dp)
+                        )
                         Text("عملکرد هنگام لمس", fontSize = 12.sp, color = Color(0xFF64748B))
                         Box {
                             OutlinedButton(onClick = { actionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
