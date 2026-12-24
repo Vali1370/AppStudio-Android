@@ -2291,6 +2291,54 @@ private fun VisualEditorScreen(
                                             label = { Text("مقصد عملکرد مسیر بله ${branchIndex + 1}") },
                                             singleLine = true, shape = RoundedCornerShape(13.dp)
                                         )
+                                        OutlinedButton(
+                                            onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                val current = list[stepIndex].conditionTrueActions
+                                                list[stepIndex] = list[stepIndex].copy(conditionTrueActions = current.toMutableList().also { it[branchIndex] = branchAction.copy(condition = if (branchAction.condition == "always") "confirm" else "always", conditionMessage = if (branchAction.condition == "always") "شرط تو در تو را تأیید می‌کنید؟" else "") })
+                                            }) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(if (branchAction.condition == "always") "＋ افزودن شرط تو در تو به این عملکرد" else "حذف شرط تو در تو") }
+                                        if (branchAction.condition != "always") {
+                                            OutlinedTextField(
+                                                value = branchAction.conditionMessage,
+                                                onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                    list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionMessage = value) })
+                                                }) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                label = { Text("متن پرسش شرط تو در تو") },
+                                                singleLine = true, shape = RoundedCornerShape(13.dp)
+                                            )
+                                            Text("عملکردهای مسیر بله شرط تو در تو", fontSize = 11.sp, color = Color(0xFF64748B))
+                                            branchAction.conditionTrueActions.forEachIndexed { nestedIndex, nested ->
+                                                OutlinedTextField(
+                                                    value = nested.target,
+                                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                        list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionTrueActions = branchAction.conditionTrueActions.toMutableList().also { it[nestedIndex] = nested.copy(target = value) }) })
+                                                    }) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("پیام مسیر بله ${nestedIndex + 1}") },
+                                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                                )
+                                            }
+                                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionTrueActions = branchAction.conditionTrueActions + ButtonBranchAction()) })
+                                            }) }, enabled = branchAction.conditionTrueActions.size < 3, modifier = Modifier.fillMaxWidth()) { Text("＋ افزودن عملکرد مسیر بله") }
+                                            Text("عملکردهای مسیر خیر شرط تو در تو", fontSize = 11.sp, color = Color(0xFF64748B))
+                                            branchAction.conditionFalseActions.forEachIndexed { nestedIndex, nested ->
+                                                OutlinedTextField(
+                                                    value = nested.target,
+                                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                        list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionFalseActions = branchAction.conditionFalseActions.toMutableList().also { it[nestedIndex] = nested.copy(target = value) }) })
+                                                    }) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("پیام مسیر خیر ${nestedIndex + 1}") },
+                                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                                )
+                                            }
+                                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionFalseActions = branchAction.conditionFalseActions + ButtonBranchAction()) })
+                                            }) }, enabled = branchAction.conditionFalseActions.size < 3, modifier = Modifier.fillMaxWidth()) { Text("＋ افزودن عملکرد مسیر خیر") }
+                                        }
                                     }
                                     OutlinedButton(
                                         onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
@@ -2335,6 +2383,54 @@ private fun VisualEditorScreen(
                                             label = { Text("مقصد عملکرد مسیر خیر ${branchIndex + 1}") },
                                             singleLine = true, shape = RoundedCornerShape(13.dp)
                                         )
+                                        OutlinedButton(
+                                            onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                val current = list[stepIndex].conditionFalseActions
+                                                list[stepIndex] = list[stepIndex].copy(conditionFalseActions = current.toMutableList().also { it[branchIndex] = branchAction.copy(condition = if (branchAction.condition == "always") "confirm" else "always", conditionMessage = if (branchAction.condition == "always") "شرط تو در تو را تأیید می‌کنید؟" else "") })
+                                            }) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(if (branchAction.condition == "always") "＋ افزودن شرط تو در تو به این عملکرد" else "حذف شرط تو در تو") }
+                                        if (branchAction.condition != "always") {
+                                            OutlinedTextField(
+                                                value = branchAction.conditionMessage,
+                                                onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                    list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionMessage = value) })
+                                                }) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                label = { Text("متن پرسش شرط تو در تو") },
+                                                singleLine = true, shape = RoundedCornerShape(13.dp)
+                                            )
+                                            Text("عملکردهای مسیر بله شرط تو در تو", fontSize = 11.sp, color = Color(0xFF64748B))
+                                            branchAction.conditionTrueActions.forEachIndexed { nestedIndex, nested ->
+                                                OutlinedTextField(
+                                                    value = nested.target,
+                                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                        list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionTrueActions = branchAction.conditionTrueActions.toMutableList().also { it[nestedIndex] = nested.copy(target = value) }) })
+                                                    }) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("پیام مسیر بله ${nestedIndex + 1}") },
+                                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                                )
+                                            }
+                                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionTrueActions = branchAction.conditionTrueActions + ButtonBranchAction()) })
+                                            }) }, enabled = branchAction.conditionTrueActions.size < 3, modifier = Modifier.fillMaxWidth()) { Text("＋ افزودن عملکرد مسیر بله") }
+                                            Text("عملکردهای مسیر خیر شرط تو در تو", fontSize = 11.sp, color = Color(0xFF64748B))
+                                            branchAction.conditionFalseActions.forEachIndexed { nestedIndex, nested ->
+                                                OutlinedTextField(
+                                                    value = nested.target,
+                                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                        list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionFalseActions = branchAction.conditionFalseActions.toMutableList().also { it[nestedIndex] = nested.copy(target = value) }) })
+                                                    }) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("پیام مسیر خیر ${nestedIndex + 1}") },
+                                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                                )
+                                            }
+                                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionFalseActions = branchAction.conditionFalseActions + ButtonBranchAction()) })
+                                            }) }, enabled = branchAction.conditionFalseActions.size < 3, modifier = Modifier.fillMaxWidth()) { Text("＋ افزودن عملکرد مسیر خیر") }
+                                        }
                                     }
                                     OutlinedButton(
                                         onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
