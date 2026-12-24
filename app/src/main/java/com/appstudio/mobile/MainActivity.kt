@@ -166,7 +166,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     "email" -> if (rawTarget.contains("@")) "location.href='mailto:$target'" else ""
                     "phone" -> if (rawTarget.any { it.isDigit() }) "location.href='tel:$target'" else ""
                     "sms" -> if (rawTarget.any { it.isDigit() }) "location.href='sms:$target'" else ""
-                    "alert" -> "window.alert('$target')"
+                    "alert" -> if (rawTarget.isBlank()) "" else "window.alert('$target')"
                     "copy" -> "try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText('$target');window.alert('متن کپی شد')}else{window.prompt('متن را کپی کنید','$target')}}catch(e){window.prompt('متن را کپی کنید','$target')}"
                     "share" -> "try{if(navigator.share){await navigator.share({text:'$target'})}else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText('$target');window.alert('متن کپی شد؛ می‌توانید آن را به اشتراک بگذارید')}else{window.prompt('متن را کپی کنید','$target')}}catch(e){window.prompt('متن را کپی کنید','$target')}"
                     "delay" -> {
@@ -2294,7 +2294,7 @@ private fun VisualEditorScreen(
                                         OutlinedButton(
                                             onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
                                                 val current = list[stepIndex].conditionTrueActions
-                                                list[stepIndex] = list[stepIndex].copy(conditionTrueActions = current.toMutableList().also { it[branchIndex] = branchAction.copy(condition = if (branchAction.condition == "always") "confirm" else "always", conditionMessage = if (branchAction.condition == "always") "شرط تو در تو را تأیید می‌کنید؟" else "") })
+                                                list[stepIndex] = list[stepIndex].copy(conditionTrueActions = current.toMutableList().also { it[branchIndex] = branchAction.copy(action = if (branchAction.condition == "always") "none" else "alert", condition = if (branchAction.condition == "always") "confirm" else "always", conditionMessage = if (branchAction.condition == "always") "شرط تو در تو را تأیید می‌کنید؟" else "") })
                                             }) },
                                             modifier = Modifier.fillMaxWidth()
                                         ) { Text(if (branchAction.condition == "always") "＋ افزودن شرط تو در تو به این عملکرد" else "حذف شرط تو در تو") }
