@@ -216,7 +216,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                                     val trueCode = listOf(own, nestedTrue).filter { it.isNotBlank() }.joinToString(";")
                                     val falseCode = listOf(falseOwn, nestedFalse).filter { it.isNotBlank() }.joinToString(";")
                                     val nestedCondition = conditionExpression(ButtonActionStep(condition = branch.condition, conditionMessage = branch.conditionMessage, conditionValue = branch.conditionValue))
-                                    if (falseCode.isBlank()) "if($nestedCondition){$trueCode}" else "if($nestedCondition){$trueCode}else{$falseCode}"
+                                    return if (falseCode.isBlank()) "if($nestedCondition){$trueCode}" else "if($nestedCondition){$trueCode}else{$falseCode}"
                                 }
                                 val trueScripts = listOf(stepScript) + step.conditionTrueActions.map { renderNestedBranch(it, 1) }
                                 val falseScripts = listOf(falseScript) + step.conditionFalseActions.map { renderNestedBranch(it, 1) }
