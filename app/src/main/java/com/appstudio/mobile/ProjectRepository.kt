@@ -32,6 +32,29 @@ data class StudioBlock(
     val buttonActions: List<ButtonActionStep> = emptyList()
 )
 
+private fun parseProjectBranch(json: JSONObject, depth: Int): ButtonBranchAction {
+    if (depth >= 2) return ButtonBranchAction(json.optString("action", "alert"), json.optString("target", ""))
+    fun children(key: String) = json.optJSONArray(key)?.let { array ->
+        (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { parseProjectBranch(it, depth + 1) } }
+    } ?: emptyList()
+    return ButtonBranchAction(
+        action = json.optString("action", "alert"), target = json.optString("target", ""),
+        condition = json.optString("condition", "always"), conditionMessage = json.optString("conditionMessage", ""),
+        conditionValue = json.optString("conditionValue", ""), conditionFalseAction = json.optString("conditionFalseAction", "none"),
+        conditionFalseTarget = json.optString("conditionFalseTarget", ""),
+        conditionTrueActions = children("conditionTrueActions"), conditionFalseActions = children("conditionFalseActions")
+    )
+}
+private fun projectBranchJson(branch: ButtonBranchAction, depth: Int = 0): JSONObject {
+    val json = JSONObject().put("action", branch.action).put("target", branch.target)
+    if (depth < 2) json.put("condition", branch.condition).put("conditionMessage", branch.conditionMessage)
+        .put("conditionValue", branch.conditionValue).put("conditionFalseAction", branch.conditionFalseAction)
+        .put("conditionFalseTarget", branch.conditionFalseTarget)
+        .put("conditionTrueActions", JSONArray().apply { branch.conditionTrueActions.forEach { put(projectBranchJson(it, depth + 1)) } })
+        .put("conditionFalseActions", JSONArray().apply { branch.conditionFalseActions.forEach { put(projectBranchJson(it, depth + 1)) } })
+    return json
+}
+
 object ProjectRepository {
     private const val PREFS = "appstudio_projects"
     private const val KEY_PROJECTS = "projects_v1"
@@ -68,10 +91,10 @@ object ProjectRepository {
                                     step.optString("conditionFalseAction", "none"),
                                     step.optString("conditionFalseTarget", ""),
                                     step.optJSONArray("conditionTrueActions")?.let { actions ->
-                                        (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { ButtonBranchAction(it.optString("action", "alert"), it.optString("target", "")) } }
+                                        (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { parseProjectBranch(it, 0) } }
                                     } ?: emptyList(),
                                     step.optJSONArray("conditionFalseActions")?.let { actions ->
-                                        (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { ButtonBranchAction(it.optString("action", "alert"), it.optString("target", "")) } }
+                                        (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { parseProjectBranch(it, 0) } }
                                     } ?: emptyList()
                                 ) }
                             }
@@ -116,8 +139,8 @@ object ProjectRepository {
                                     .put("conditionValue", step.conditionValue)
                                     .put("conditionFalseAction", step.conditionFalseAction)
                                     .put("conditionFalseTarget", step.conditionFalseTarget)
-                                    .put("conditionTrueActions", JSONArray().apply { step.conditionTrueActions.forEach { put(JSONObject().put("action", it.action).put("target", it.target)) } })
-                                    .put("conditionFalseActions", JSONArray().apply { step.conditionFalseActions.forEach { put(JSONObject().put("action", it.action).put("target", it.target)) } }))
+                                    .put("conditionTrueActions", JSONArray().apply { step.conditionTrueActions.forEach { put(projectBranchJson(it)) } })
+                                    .put("conditionFalseActions", JSONArray().apply { step.conditionFalseActions.forEach { put(projectBranchJson(it)) } }))
                             }
                         })
                 )
