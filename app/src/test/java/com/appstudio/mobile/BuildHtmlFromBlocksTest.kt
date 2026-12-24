@@ -460,7 +460,6 @@ class BuildHtmlFromBlocksTest {
         assertTrue(helpMenu.contains("پشتیبانی"))
         assertTrue(html.contains("appstudio-menu-options"))
     }
-}
 
 
     @Test
@@ -486,3 +485,39 @@ class BuildHtmlFromBlocksTest {
         assertTrue(html.contains("return v!==null&&v.includes('تأیید')"))
         assertTrue(html.contains("window.prompt('متن را وارد کنید')"))
     }
+
+    @Test
+    fun nestedConditionalBranchRendersBothPathsAndKeepsNavigationReserved() {
+        val html = buildHtmlFromBlocks(
+            listOf(CanvasBlock(
+                kind = "دکمه",
+                text = "شروع",
+                buttonAction = "alert",
+                buttonTarget = "آغاز",
+                buttonActions = listOf(
+                    ButtonActionStep(
+                        action = "none",
+                        condition = "confirm",
+                        conditionMessage = "شرط اصلی؟",
+                        conditionTrueActions = listOf(
+                            ButtonBranchAction(
+                                action = "none",
+                                condition = "confirm",
+                                conditionMessage = "شرط داخلی؟",
+                                conditionTrueActions = listOf(ButtonBranchAction("alert", "نتیجه داخلی بله")),
+                                conditionFalseActions = listOf(ButtonBranchAction("url", "https://example.com/nested-no"))
+                            )
+                        )
+                    )
+                )
+            )),
+            "شرط تودرتو"
+        )
+        assertTrue(html.contains("if(window.confirm('شرط اصلی؟'))"))
+        assertTrue(html.contains("if(window.confirm('شرط داخلی؟'))"))
+        assertTrue(html.contains("window.alert('نتیجه داخلی بله')"))
+        assertTrue(html.contains("__appstudioNav.location.href='https://example.com/nested-no'"))
+        assertTrue(html.contains("const __appstudioNav=window.open('about:blank','_blank')"))
+    }
+
+}
