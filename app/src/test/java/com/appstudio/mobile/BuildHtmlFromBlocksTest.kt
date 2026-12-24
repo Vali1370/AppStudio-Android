@@ -53,7 +53,7 @@ class BuildHtmlFromBlocksTest {
             "فهرست دکمه‌ای"
         )
 
-        assertTrue(html.contains("main>button{display:block;width:100%"))
+        assertTrue(html.contains("main>button,.appstudio-menu-options>button{display:block;width:100%"))
         assertTrue(html.contains("margin:0 0 14px"))
         assertTrue(html.contains("min-height:50px"))
     }
@@ -182,7 +182,7 @@ class BuildHtmlFromBlocksTest {
             "بستن پنجره خالی"
         )
         assertTrue(html.contains("const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()}"))
-        assertTrue(html.contains("if(window.confirm('اجازه می‌دهید؟')){if(__appstudioNav){__appstudioNav.location.href='https://example.com'}}"))
+        assertTrue(html.contains("if(window.confirm('اجازه می‌دهید؟')){if(__appstudioNav){__appstudioNav.location.href='https://example.com'}else{window.open('https://example.com','_blank','noopener')}}"))
         assertTrue(html.contains("__appstudioNav.location.href==='about:blank'"))
     }
 
