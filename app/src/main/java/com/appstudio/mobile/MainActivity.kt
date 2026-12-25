@@ -1303,10 +1303,13 @@ private fun AppStudioApp() {
                                     }
                                 },
                                 update = { webView ->
-                                    val content = html
+                                    // Render the current visual blocks, not the last manually saved HTML snapshot.
+                                    // File-button assignments update canvasBlocks immediately and must appear in preview.
+                                    val content = if (canvasBlocks.isNotEmpty()) {
+                                        buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: label)
+                                    } else html
                                     val baseUrl = activeProjectId?.let { id -> ProjectAssets.previewBaseUrl(context, id) } ?: "https://appstudio.local/"
-                                    // The same HTML can belong to different projects with different asset folders.
-                                    // Include the base URL and reload token so WebView never keeps stale media paths.
+                                    // Include document, project asset root and reload token to avoid stale media.
                                     val documentKey = "$baseUrl\n$content\n$previewReloadKey"
                                     if (webView.tag != documentKey) {
                                         webView.tag = documentKey
