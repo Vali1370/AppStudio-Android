@@ -54,6 +54,16 @@ class ProjectAssetsBuildMediaTest {
     }
 
     @Test
+    fun detectsFileButtonReferencesMissingFromProjectMediaBundle() {
+        val available = setOf("assets/present.mp4", "assets/manual.pdf")
+        val missing = ProjectAssets.missingButtonMediaReferences(
+            listOf("appstudio-asset:present.mp4", "appstudio-asset:missing.mp4", "invalid-reference"),
+            available
+        )
+        assertEquals(listOf("appstudio-asset:missing.mp4", "invalid-reference"), missing)
+    }
+
+    @Test
     fun rejectsUnsupportedFilesBeforeBuild() {
         val context = RuntimeEnvironment.getApplication()
         val projectId = "ci-build-media-invalid"
