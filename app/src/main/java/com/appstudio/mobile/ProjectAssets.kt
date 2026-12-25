@@ -166,7 +166,8 @@ object ProjectAssets {
     /** Returns file references selected by file buttons that are absent from the project's build media list. */
     fun missingButtonMediaReferences(references: List<String>, availableRelativePaths: Set<String>): List<String> =
         references.distinct().filter { reference ->
-            !isStoredAsset(reference) || runCatching { relativePath(reference) }.getOrNull() !in availableRelativePaths
+            val path = if (isStoredAsset(reference)) runCatching { relativePath(reference) }.getOrNull() else null
+            path == null || path !in availableRelativePaths
         }
 
     fun exportHtml(context: Context, projectId: String, html: String): String {
