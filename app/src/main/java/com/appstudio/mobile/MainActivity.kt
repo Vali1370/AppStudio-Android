@@ -715,7 +715,7 @@ private fun AppStudioApp() {
                 // Always rebuild from the current visual blocks before APK export so media
                 // cannot leak into the page outside its assigned button submenu.
                 val htmlSnapshot = if (canvasBlocks.isNotEmpty()) {
-                    buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: label)
+                    buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
                 } else html
                 html = htmlSnapshot
                 persistWorkspace(updatedHtml = htmlSnapshot)
