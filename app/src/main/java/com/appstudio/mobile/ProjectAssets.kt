@@ -163,6 +163,12 @@ object ProjectAssets {
         }
     }
 
+    /** Returns file references selected by file buttons that are absent from the project's build media list. */
+    fun missingButtonMediaReferences(references: List<String>, availableRelativePaths: Set<String>): List<String> =
+        references.distinct().filter { reference ->
+            !isStoredAsset(reference) || runCatching { relativePath(reference) }.getOrNull() !in availableRelativePaths
+        }
+
     fun exportHtml(context: Context, projectId: String, html: String): String {
         val assetsDir = File(projectDir(context, projectId), "assets")
         val allowedExtensions = "jpg|jpeg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2"
