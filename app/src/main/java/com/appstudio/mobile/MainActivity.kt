@@ -726,6 +726,16 @@ private fun AppStudioApp() {
                     try {
                         val mediaSnapshot = ProjectAssets.listBuildMedia(context, projectId)
                             .map { (path, file) -> AppStudioBuildMedia(path, file) }
+                        val selectedFileReferences = canvasBlocks
+                            .filter { it.kind == "دکمه" && it.buttonAction == "file" }
+                            .map { it.buttonTarget }
+                        val missingButtonFiles = ProjectAssets.missingButtonMediaReferences(
+                            selectedFileReferences,
+                            mediaSnapshot.map { it.relativePath }.toSet()
+                        )
+                        check(missingButtonFiles.isEmpty()) {
+                            "فایل انتخاب‌شده برای یکی از دکمه‌ها در منابع پروژه پیدا نشد: ${missingButtonFiles.joinToString()}. فایل را دوباره به کتابخانه رسانه اضافه و برای دکمه انتخاب کنید."
+                        }
                         val result = AppStudioBuildEngine.buildHtmlProject(
                             context = context,
                             projectId = projectId,
@@ -1294,10 +1304,14 @@ private fun AppStudioApp() {
                                 },
                                 update = { webView ->
                                     val content = html
-                                    if (webView.tag != content) {
-                                        webView.tag = content
+                                    val baseUrl = activeProjectId?.let { id -> ProjectAssets.previewBaseUrl(context, id) } ?: "https://appstudio.local/"
+                                    // The same HTML can belong to different projects with different asset folders.
+                                    // Include the base URL and reload token so WebView never keeps stale media paths.
+                                    val documentKey = "$baseUrl\n$content\n$previewReloadKey"
+                                    if (webView.tag != documentKey) {
+                                        webView.tag = documentKey
                                         webView.loadDataWithBaseURL(
-                                            activeProjectId?.let { id -> ProjectAssets.previewBaseUrl(context, id) } ?: "https://appstudio.local/",
+                                            baseUrl,
                                             content,
                                             "text/html",
                                             "UTF-8",
