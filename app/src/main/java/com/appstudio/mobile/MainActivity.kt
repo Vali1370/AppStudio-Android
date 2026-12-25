@@ -1306,7 +1306,7 @@ private fun AppStudioApp() {
                                     // Render the current visual blocks, not the last manually saved HTML snapshot.
                                     // File-button assignments update canvasBlocks immediately and must appear in preview.
                                     val content = if (canvasBlocks.isNotEmpty()) {
-                                        buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: label)
+                                        buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
                                     } else html
                                     val baseUrl = activeProjectId?.let { id -> ProjectAssets.previewBaseUrl(context, id) } ?: "https://appstudio.local/"
                                     // Include document, project asset root and reload token to avoid stale media.
