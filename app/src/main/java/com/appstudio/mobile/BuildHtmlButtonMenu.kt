@@ -141,9 +141,25 @@ internal object BuildHtmlButtonMenu {
             video.addEventListener('canplay', function () { status.style.display = 'none'; }, { once: true });
             video.addEventListener('loadedmetadata', function () { status.style.display = 'none'; }, { once: true });
             video.addEventListener('error', function () {
-              var code = video.error ? video.error.code : 'unknown';
-              status.textContent = 'پخش ویدیو ناموفق بود (کد ' + code + '). مسیر: ' + resolvedSource;
+              var mediaError = video.error;
+              var code = mediaError ? mediaError.code : 'unknown';
+              var message = mediaError && mediaError.message ? mediaError.message : 'بدون توضیح از WebView';
+              var details = 'کد=' + code +
+                '، networkState=' + video.networkState +
+                '، readyState=' + video.readyState +
+                '، duration=' + (Number.isFinite(video.duration) ? video.duration : 'نامشخص') +
+                '، نوع=' + (video.currentSrc ? video.currentSrc.split('.').pop().split(/[?#]/)[0] : 'نامشخص') +
+                '، پیام=' + message;
+              status.textContent = 'پخش ویدیو ناموفق بود. ' + details + '. مسیر: ' + resolvedSource;
               status.style.display = 'block';
+            });
+            ['loadstart', 'loadedmetadata', 'loadeddata', 'canplay', 'stalled', 'suspend', 'abort'].forEach(function (eventName) {
+              video.addEventListener(eventName, function () {
+                console.info('AppStudio video ' + eventName +
+                  ' networkState=' + video.networkState +
+                  ' readyState=' + video.readyState +
+                  ' currentSrc=' + video.currentSrc);
+              });
             });
             video.src = resolvedSource;
             video.load();
