@@ -1307,8 +1307,13 @@ private fun AppStudioApp() {
                                                     path.startsWith("/project/") &&
                                                     (path.endsWith(".mp4", ignoreCase = true) || path.endsWith(".webm", ignoreCase = true))
                                                 if (isProjectMedia) {
+                                                    val rangeHeader = request.requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+                                                    android.util.Log.i(
+                                                        "AppStudioPreview",
+                                                        "MEDIA_REQUEST method=${request.method} url=$uri range=$rangeHeader mainFrame=${request.isForMainFrame} gesture=${request.hasGesture()}"
+                                                    )
                                                     if (projectRoot == null) {
-                                                        android.util.Log.e("AppStudioPreview", "No active project root for media request: $uri")
+                                                        android.util.Log.e("AppStudioPreview", "MEDIA_RESPONSE status=404 reason=no_project_root url=$uri")
                                                         return android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Project Not Found", mapOf("Cache-Control" to "no-store"), "پروژهٔ فعالی برای این ویدیو وجود ندارد.".byteInputStream())
                                                     }
                                                     return try {
@@ -1316,25 +1321,66 @@ private fun AppStudioApp() {
                                                         val mediaFile = java.io.File(projectRoot, relativePath).canonicalFile
                                                         val rootPath = projectRoot.canonicalPath
                                                         if (!mediaFile.canonicalPath.startsWith(rootPath + java.io.File.separator)) {
-                                                            android.util.Log.e("AppStudioPreview", "Blocked media path outside project: $uri")
+                                                            android.util.Log.e("AppStudioPreview", "MEDIA_RESPONSE status=403 reason=outside_project url=$uri")
                                                             android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", emptyMap(), ByteArray(0).inputStream())
                                                         } else if (!mediaFile.isFile || !mediaFile.canRead()) {
-                                                            android.util.Log.e("AppStudioPreview", "Preview media file missing: $mediaFile")
+                                                            android.util.Log.e("AppStudioPreview", "MEDIA_RESPONSE status=404 reason=file_missing file=$mediaFile")
                                                             android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Media Not Found", emptyMap(), ByteArray(0).inputStream())
                                                         } else {
-                                                            val rangeHeader = request.requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
-                                                            android.util.Log.d("AppStudioPreview", "Serving ${mediaFile.name}, ${mediaFile.length()} bytes, method=${request.method}, range=$rangeHeader")
-                                                            PreviewMediaResponse.create(mediaFile, rangeHeader)
+                                                            val response = PreviewMediaResponse.create(mediaFile, rangeHeader)
+                                                            android.util.Log.i(
+                                                                "AppStudioPreview",
+                                                                "MEDIA_RESPONSE status=${response.statusCode} mime=${response.mimeType} length=${mediaFile.length()} range=$rangeHeader file=${mediaFile.name}"
+                                                            )
+                                                            response
                                                         }
                                                     } catch (error: Exception) {
-                                                        android.util.Log.e("AppStudioPreview", "Unable to serve preview media: $uri", error)
+                                                        android.util.Log.e("AppStudioPreview", "MEDIA_RESPONSE status=500 url=$uri", error)
                                                         android.webkit.WebResourceResponse("text/plain", "UTF-8", 500, "Preview Media Error", emptyMap(), ByteArray(0).inputStream())
                                                     }
                                                 }
                                                 return previewAssetLoader?.shouldInterceptRequest(uri)
                                             }
+
+                                            override fun onReceivedHttpError(
+                                                view: WebView,
+                                                request: android.webkit.WebResourceRequest,
+                                                errorResponse: android.webkit.WebResourceResponse
+                                            ) {
+                                                val uri = request.url
+                                                if (uri.path.orEmpty().let { it.endsWith(".mp4", true) || it.endsWith(".webm", true) }) {
+                                                    android.util.Log.e(
+                                                        "AppStudioPreview",
+                                                        "MEDIA_HTTP_ERROR status=${errorResponse.statusCode} reason=${errorResponse.reasonPhrase} url=$uri headers=${errorResponse.responseHeaders}"
+                                                    )
+                                                }
+                                                super.onReceivedHttpError(view, request, errorResponse)
+                                            }
+
+                                            override fun onReceivedError(
+                                                view: WebView,
+                                                request: android.webkit.WebResourceRequest,
+                                                error: android.webkit.WebResourceError
+                                            ) {
+                                                val uri = request.url
+                                                if (uri.path.orEmpty().let { it.endsWith(".mp4", true) || it.endsWith(".webm", true) }) {
+                                                    android.util.Log.e(
+                                                        "AppStudioPreview",
+                                                        "MEDIA_LOAD_ERROR code=${error.errorCode} description=${error.description} url=$uri"
+                                                    )
+                                                }
+                                                super.onReceivedError(view, request, error)
+                                            }
                                         }
-                                        webChromeClient = android.webkit.WebChromeClient()
+                                        webChromeClient = object : android.webkit.WebChromeClient() {
+                                            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                                                android.util.Log.d(
+                                                    "AppStudioPreview",
+                                                    "WEB_CONSOLE ${message.message()} -- line ${message.lineNumber()} of ${message.sourceId()}"
+                                                )
+                                                return true
+                                            }
+                                        }
                                         setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                                         settings.javaScriptEnabled = true
                                         settings.mediaPlaybackRequiresUserGesture = false
