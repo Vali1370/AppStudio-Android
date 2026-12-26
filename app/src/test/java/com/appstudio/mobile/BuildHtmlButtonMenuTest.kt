@@ -31,6 +31,8 @@ class BuildHtmlButtonMenuTest {
         assertTrue(script.contains("position:fixed;inset:0"))
         assertTrue(script.contains("video.controls = true"))
         assertTrue(script.contains("video.play()"))
+        assertTrue(script.contains("new URL(src, document.baseURI)"))
+        assertTrue(script.contains("video.src = resolvedSource"))
         assertTrue(script.contains("history.pushState"))
         assertTrue(script.contains("addEventListener('popstate'"))
         assertTrue(script.contains("closeMediaPage(false)"))
