@@ -1334,7 +1334,11 @@ private fun AppStudioApp() {
                                         settings.loadWithOverviewMode = false
                                         settings.builtInZoomControls = true
                                         settings.displayZoomControls = false
-                                        settings.allowFileAccess = projectRoot != null
+                                        // Preview assets are served through WebViewAssetLoader at
+                                        // https://appassets.androidplatform.net/project/. Do not use file://
+                                        // URLs here: Chromium's file media path can show controls/poster
+                                        // without reliably streaming MP4 byte ranges.
+                                        settings.allowFileAccess = false
                                         settings.allowContentAccess = false
                                         settings.allowFileAccessFromFileURLs = false
                                         settings.allowUniversalAccessFromFileURLs = false
@@ -1348,11 +1352,11 @@ private fun AppStudioApp() {
                                     val content = if (canvasBlocks.isNotEmpty()) {
                                         buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
                                     } else html
-                                    // Use the app-private project directory as the preview origin. WebView's
-                                    // built-in file handler serves local media directly, avoiding the
-                                    // custom asset-loader interception path that left videos on poster frames.
+                                    // Use the same HTTPS origin handled by WebViewAssetLoader.
+                                    // Relative media URLs (assets/name.mp4) then resolve to
+                                    // /project/assets/name.mp4 and receive proper byte-range responses.
                                     val baseUrl = if (activeProjectId != null) {
-                                        ProjectAssets.previewBaseUrl(webView.context, activeProjectId)
+                                        "https://appassets.androidplatform.net/project/"
                                     } else {
                                         "https://appstudio.local/"
                                     }
