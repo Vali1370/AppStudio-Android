@@ -3,31 +3,57 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Deep indigo app tile with layered electric-blue depth -->
-    <path android:fillColor="#07152F" android:pathData="M0,0h108v108h-108z" />
-    <path android:fillColor="#102C58" android:pathData="M0,78L108,28v80H0z" />
-    <path android:fillColor="#164B78" android:pathData="M0,94L108,57v51H0z" />
+    <!-- Midnight blue rounded-square field -->
+    <path android:fillColor="#07142F" android:pathData="M0,0h108v108h-108z" />
+    <path android:fillColor="#102D69" android:pathData="M0,70L108,25v83H0z" />
+    <path android:fillColor="#0C5A82" android:pathData="M0,91L108,55v53H0z" />
 
-    <!-- Main device frame -->
-    <path android:fillColor="#21D4C2" android:pathData="M25,9h58c7.2,0 13,5.8 13,13v64c0,7.2 -5.8,13 -13,13H25c-7.2,0 -13,-5.8 -13,-13V22c0,-7.2 5.8,-13 13,-13z" />
-    <path android:fillColor="#F7FBFF" android:pathData="M27,16h54c5,0 9,4 9,9v56c0,5 -4,9 -9,9H27c-5,0 -9,-4 -9,-9V25c0,-5 4,-9 9,-9z" />
-    <path android:fillColor="#102C58" android:pathData="M39,20h30v3H39z" />
-    <path android:fillColor="#21D4C2" android:pathData="M51,82a3,3 0,1 0,6 0a3,3 0,1 0,-6 0" />
+    <!-- Neon orbit -->
+    <path android:fillColor="#00000000" android:strokeColor="#18D9D2" android:strokeWidth="2.4"
+        android:pathData="M7,55C12,20 88,5 101,42C113,77 72,101 35,96C9,93 -1,76 7,55z" />
+    <path android:fillColor="#00000000" android:strokeColor="#2478FF" android:strokeWidth="1.8"
+        android:pathData="M8,64C17,91 68,103 96,76" />
 
-    <!-- App canvas with code brackets -->
-    <path android:fillColor="#EAF5FF" android:pathData="M25,30h58v44H25z" />
-    <path android:fillColor="#237DDA" android:pathData="M39,39l-10,10 10,10 5,-5 -5,-5 5,-5zM69,39l10,10 -10,10 -5,-5 5,-5 -5,-5z" />
-    <path android:fillColor="#13AFA5" android:pathData="M56,36l-9,27h6l9,-27z" />
+    <!-- Smartphone body -->
+    <path android:fillColor="#061329" android:strokeColor="#53E6E0" android:strokeWidth="2.4"
+        android:pathData="M31,7h46c6,0 10,4 10,10v74c0,6 -4,10 -10,10H31c-6,0 -10,-4 -10,-10V17c0,-6 4,-10 10,-10z" />
+    <path android:fillColor="#123C7C" android:pathData="M31,12h46c3,0 6,3 6,6v65H25V18c0,-3 3,-6 6,-6z" />
+    <path android:fillColor="#061329" android:pathData="M43,10h22v2H43z" />
+    <path android:fillColor="#37E5D4" android:pathData="M50,89a4,4 0,1 0,8 0a4,4 0,1 0,-8 0" />
 
-    <!-- Build package cube -->
-    <path android:fillColor="#123B69" android:pathData="M35,64l19,-9 19,9 -19,10z" />
-    <path android:fillColor="#1A6BB2" android:pathData="M35,64l19,10v15L35,79z" />
-    <path android:fillColor="#20BFAF" android:pathData="M73,64L54,74v15l19,-10z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M49,66l5,-2.5 5,2.5 -5,2.7z" />
+    <!-- Glowing code brackets and slash -->
+    <path android:fillColor="#E9FFFF" android:pathData="M43,29L32,39l11,10 4,-5 -6,-5 6,-5zM65,29L76,39 65,49 61,44 67,39 61,34z" />
+    <path android:fillColor="#25E1D1" android:pathData="M57,25L46,54h6l11,-29z" />
 
-    <!-- Play symbol and spark accents -->
-    <path android:fillColor="#FFD166" android:pathData="M54,76l9,5 -9,5z" />
-    <path android:fillColor="#FFD166" android:pathData="M88,8l3,7 7,3 -7,3 -3,7 -3,-7 -7,-3 7,-3z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M12,49l2,5 5,2 -5,2 -2,5 -2,-5 -5,-2 5,-2z" />
-    <path android:fillColor="#55E6C8" android:pathData="M94,70m-3,0a3,3 0,1 0,6 0a3,3 0,1 0,-6 0" />
+    <!-- Large play triangle -->
+    <path android:fillColor="#FFFFFF" android:pathData="M44,56c-2,-1 -4,1 -4,4v19c0,3 3,5 6,3l19,-11c3,-2 3,-6 0,-8z" />
+    <path android:fillColor="#43E9D5" android:pathData="M46,62l15,9 -15,9z" />
+
+    <!-- Media tile: film -->
+    <path android:fillColor="#147DEB" android:pathData="M5,49h25v22H5z" />
+    <path android:fillColor="#EAF7FF" android:pathData="M14,54l9,6 -9,6z" />
+    <path android:fillColor="#0A3D7A" android:pathData="M7,51h4v4H7zM24,51h4v4H24zM7,65h4v4H7zM24,65h4v4H24z" />
+
+    <!-- Document tile -->
+    <path android:fillColor="#FFFFFF" android:pathData="M80,28h19l5,5v26H80z" />
+    <path android:fillColor="#E83D52" android:pathData="M84,36h15v16H84z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M87,45c2,-1 3,-4 4,-7 1,4 3,7 5,8 -3,0 -5,1 -7,3" />
+
+    <!-- Audio waveform tile -->
+    <path android:fillColor="#1267D8" android:pathData="M80,65h24v19H80z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M84,73h2v4h-2zM89,69h2v12h-2zM94,67h2v16h-2zM99,71h2v8h-2z" />
+
+    <!-- Android mascot and glowing APK package -->
+    <path android:fillColor="#78E83E" android:pathData="M14,76c0,-7 6,-12 13,-12s13,5 13,12v12H14z" />
+    <path android:fillColor="#78E83E" android:pathData="M17,63l-4,-6 2,-1 5,6zM34,63l4,-6 -2,-1 -5,6z" />
+    <path android:fillColor="#0A3D2D" android:pathData="M20,72a2,2 0,1 0,4 0a2,2 0,1 0,-4 0M30,72a2,2 0,1 0,4 0a2,2 0,1 0,-4 0" />
+    <path android:fillColor="#FFB51B" android:pathData="M43,77l16,-8 16,8 -16,9z" />
+    <path android:fillColor="#F28A08" android:pathData="M43,77l16,9v14L43,91z" />
+    <path android:fillColor="#FFD34A" android:pathData="M75,77L59,86v14l16,-9z" />
+    <path android:fillColor="#FFF2B0" android:pathData="M55,80l4,-2 4,2 -4,2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M56,87h6v8h-6zM52,90h3v6h-3zM63,90h3v6h-3z" />
+
+    <!-- Spark accents -->
+    <path android:fillColor="#FFE36B" android:pathData="M91,8l2,5 5,2 -5,2 -2,5 -2,-5 -5,-2 5,-2z" />
+    <path android:fillColor="#5BFFE8" android:pathData="M9,29l2,4 4,2 -4,2 -2,4 -2,-4 -4,-2 4,-2z" />
 </vector>
