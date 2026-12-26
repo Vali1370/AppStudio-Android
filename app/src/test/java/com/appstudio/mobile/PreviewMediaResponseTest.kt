@@ -20,6 +20,7 @@ class PreviewMediaResponseTest {
 
             assertEquals(206, response.statusCode)
             assertEquals("video/mp4", response.mimeType)
+            assertEquals("video/mp4", response.responseHeaders["Content-Type"])
             assertEquals("bytes 2-5/10", response.responseHeaders["Content-Range"])
             assertEquals("4", response.responseHeaders["Content-Length"])
             assertArrayEquals(byteArrayOf(2, 3, 4, 5), response.data.readBytes())
@@ -38,6 +39,7 @@ class PreviewMediaResponseTest {
 
             assertEquals(200, response.statusCode)
             assertEquals("video/webm", response.mimeType)
+            assertEquals("video/webm", response.responseHeaders["Content-Type"])
             assertEquals(payload.size.toString(), response.responseHeaders["Content-Length"])
             assertArrayEquals(payload, response.data.readBytes())
         } finally {
