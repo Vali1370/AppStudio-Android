@@ -1334,7 +1334,7 @@ private fun AppStudioApp() {
                                         settings.loadWithOverviewMode = false
                                         settings.builtInZoomControls = true
                                         settings.displayZoomControls = false
-                                        settings.allowFileAccess = false
+                                        settings.allowFileAccess = projectRoot != null
                                         settings.allowContentAccess = false
                                         settings.allowFileAccessFromFileURLs = false
                                         settings.allowUniversalAccessFromFileURLs = false
@@ -1348,8 +1348,11 @@ private fun AppStudioApp() {
                                     val content = if (canvasBlocks.isNotEmpty()) {
                                         buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
                                     } else html
+                                    // Use the app-private project directory as the preview origin. WebView's
+                                    // built-in file handler serves local media directly, avoiding the
+                                    // custom asset-loader interception path that left videos on poster frames.
                                     val baseUrl = if (activeProjectId != null) {
-                                        "https://appassets.androidplatform.net/project/"
+                                        ProjectAssets.previewBaseUrl(webView.context, activeProjectId)
                                     } else {
                                         "https://appstudio.local/"
                                     }
