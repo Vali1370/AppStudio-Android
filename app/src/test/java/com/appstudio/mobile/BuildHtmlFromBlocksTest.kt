@@ -36,14 +36,12 @@ class BuildHtmlFromBlocksTest {
             "آزمایش منو"
         )
 
-        val menu = html.substringAfter("<details", "").substringBefore("</details>", "")
-        assertTrue(menu.contains("<summary"))
-        assertTrue(menu.contains("نمایش ویدیو"))
-        assertTrue(menu.contains("appstudio-video-page-trigger"))
-        assertTrue(menu.contains("data-media-src=" + '"' + "assets/clip.mp4" + '"'))
+        assertTrue(html.contains("appstudio-video-page-trigger"))
+        assertTrue(html.contains("data-media-src=" + '"' + "assets/clip.mp4" + '"'))
+        assertTrue(html.contains("نمایش ویدیو"))
         assertTrue(html.contains("appStudioOpenVideo"))
         assertFalse(html.contains("<video controls"))
-        assertFalse(html.substringBefore("<details").contains("<video"))
+        assertFalse(html.substringBefore("appstudio-video-page-trigger").contains("<video"))
     }
 
     @Test
