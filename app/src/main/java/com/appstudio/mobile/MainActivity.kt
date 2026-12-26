@@ -11,6 +11,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.webkit.WebViewAssetLoader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -1284,7 +1285,25 @@ private fun AppStudioApp() {
                                         .fillMaxHeight(),
                                 factory = { viewContext ->
                                     WebView(viewContext).apply {
-                                        webViewClient = WebViewClient()
+                                        val previewAssetLoader = activeProjectId?.let { projectId ->
+                                            WebViewAssetLoader.Builder()
+                                                .addPathHandler(
+                                                    "/project/",
+                                                    WebViewAssetLoader.InternalStoragePathHandler(
+                                                        viewContext,
+                                                        java.io.File(java.io.File(viewContext.filesDir, "projects"), projectId)
+                                                    )
+                                                )
+                                                .build()
+                                        }
+                                        webViewClient = object : WebViewClient() {
+                                            override fun shouldInterceptRequest(
+                                                view: WebView,
+                                                request: android.webkit.WebResourceRequest
+                                            ): android.webkit.WebResourceResponse? {
+                                                return previewAssetLoader?.shouldInterceptRequest(request.url)
+                                            }
+                                        }
                                         webChromeClient = android.webkit.WebChromeClient()
                                         setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                                         settings.javaScriptEnabled = true
@@ -1294,9 +1313,9 @@ private fun AppStudioApp() {
                                         settings.loadWithOverviewMode = false
                                         settings.builtInZoomControls = true
                                         settings.displayZoomControls = false
-                                        settings.allowFileAccess = true
+                                        settings.allowFileAccess = false
                                         settings.allowContentAccess = false
-                                        settings.allowFileAccessFromFileURLs = true
+                                        settings.allowFileAccessFromFileURLs = false
                                         settings.allowUniversalAccessFromFileURLs = false
                                         isVerticalScrollBarEnabled = true
                                         isHorizontalScrollBarEnabled = true
@@ -1308,7 +1327,11 @@ private fun AppStudioApp() {
                                     val content = if (canvasBlocks.isNotEmpty()) {
                                         buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
                                     } else html
-                                    val baseUrl = activeProjectId?.let { id -> ProjectAssets.previewBaseUrl(context, id) } ?: "https://appstudio.local/"
+                                    val baseUrl = if (activeProjectId != null) {
+                                        "https://appassets.androidplatform.net/project/"
+                                    } else {
+                                        "https://appstudio.local/"
+                                    }
                                     // Include document, project asset root and reload token to avoid stale media.
                                     val documentKey = "$baseUrl\n$content\n$previewReloadKey"
                                     if (webView.tag != documentKey) {
