@@ -130,7 +130,22 @@ internal object BuildHtmlButtonMenu {
             document.body.appendChild(page);
             mediaPage = page;
             activeVideo = video;
-            video.src = src;
+            var resolvedSource;
+            try {
+              resolvedSource = new URL(src, document.baseURI).toString();
+            } catch (e) {
+              status.textContent = 'مسیر فایل ویدیو معتبر نیست.';
+              status.style.display = 'block';
+              return;
+            }
+            video.addEventListener('canplay', function () { status.style.display = 'none'; }, { once: true });
+            video.addEventListener('loadedmetadata', function () { status.style.display = 'none'; }, { once: true });
+            video.addEventListener('error', function () {
+              var code = video.error ? video.error.code : 'unknown';
+              status.textContent = 'پخش ویدیو ناموفق بود (کد ' + code + '). مسیر: ' + resolvedSource;
+              status.style.display = 'block';
+            });
+            video.src = resolvedSource;
             video.load();
             var playback = video.play();
             if (playback && typeof playback.catch === 'function') {
