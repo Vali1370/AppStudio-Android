@@ -39,7 +39,10 @@ class BuildHtmlFromBlocksTest {
         val menu = html.substringAfter("<details", "").substringBefore("</details>", "")
         assertTrue(menu.contains("<summary"))
         assertTrue(menu.contains("نمایش ویدیو"))
-        assertTrue(menu.contains("<video controls"))
+        assertTrue(menu.contains("appstudio-video-page-trigger"))
+        assertTrue(menu.contains("data-media-src=" + '"' + "assets/clip.mp4" + '"'))
+        assertTrue(html.contains("appStudioOpenVideo"))
+        assertFalse(html.contains("<video controls"))
         assertFalse(html.substringBefore("<details").contains("<video"))
     }
 
@@ -101,9 +104,10 @@ class BuildHtmlFromBlocksTest {
             listOf(CanvasBlock(kind = "دکمه", text = "نمایش فایل", buttonAction = "file", buttonTarget = "appstudio-asset:clip.mp4", buttonConfirmation = "فایل را باز می‌کنید؟")),
             "تأیید رسانه"
         )
-        assertTrue(html.contains("return window.confirm('فایل را باز می‌کنید؟')"))
-        assertTrue(html.contains("<summary"))
-        assertTrue(html.contains("<video controls"))
+        assertTrue(html.contains("if(window.confirm('فایل را باز می‌کنید؟')){window.appStudioOpenVideo(this)}"))
+        assertTrue(html.contains("appstudio-video-page-trigger"))
+        assertTrue(html.contains("data-media-src=" + '"' + "assets/clip.mp4" + '"'))
+        assertFalse(html.contains("<video controls"))
     }
 
     @Test
