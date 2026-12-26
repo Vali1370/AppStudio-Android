@@ -11,6 +11,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.webkit.WebViewAssetLoader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,22 +33,60 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.appstudio.mobile.build.AppStudioBuildEngine
+import com.appstudio.mobile.build.AppStudioBuildMedia
+import com.vibe.build.engine.model.BuildStage
+import com.vibe.build.engine.model.BuildStatus
+import com.vibe.build.engine.pipeline.BuildProgressUpdate
+import com.vibe.build.engine.pipeline.BuildProgressState
 
 private val BrandBlue = Color(0xFF258DDF)
 private val DeepNavy = Color(0xFF080B55)
 private val PageGray = Color(0xFFF4F4F6)
 
-private data class CanvasBlock(
+data class ButtonBranchAction(
+    val action: String = "alert",
+    val target: String = "",
+    val condition: String = "always",
+    val conditionMessage: String = "",
+    val conditionValue: String = "",
+    val conditionFalseAction: String = "none",
+    val conditionFalseTarget: String = "",
+    val conditionTrueActions: List<ButtonBranchAction> = emptyList(),
+    val conditionFalseActions: List<ButtonBranchAction> = emptyList()
+)
+
+data class ButtonActionStep(
+    val action: String = "alert",
+    val target: String = "",
+    val condition: String = "always",
+    val conditionMessage: String = "",
+    val conditionValue: String = "",
+    val conditionFalseAction: String = "none",
+    val conditionFalseTarget: String = "",
+    val conditionTrueActions: List<ButtonBranchAction> = emptyList(),
+    val conditionFalseActions: List<ButtonBranchAction> = emptyList()
+)
+
+internal data class CanvasBlock(
     val kind: String,
     val text: String,
     val textColor: String = "#172033",
     val backgroundColor: String = "#FFFFFF",
     val fontSize: Int = 18,
-    val id: String = java.util.UUID.randomUUID().toString()
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val buttonAction: String = "none",
+    val buttonTarget: String = "",
+    val menuGroup: String = "",
+    val buttonConfirmation: String = "",
+    val buttonActions: List<ButtonActionStep> = emptyList()
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -56,6 +96,9 @@ private fun colorFromHex(value: String): Color = try {
 private fun String.escapeHtml(): String = replace("&", "&amp;")
     .replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&#39;")
+
+fun String.escapeJsString(): String = replace("\\", "\\\\")
+    .replace("'", "\\'").replace("\r", "").replace("\n", "")
 
 internal fun htmlSnippetTemplates(): List<Pair<String, String>> = listOf(
     "عنوان" to "<h1>عنوان جدید</h1>",
@@ -107,17 +150,124 @@ $snippet
     }
 }
 
-private fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
+internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
     val safeTitle = title.escapeHtml()
-    val content = blocks.joinToString("\n") { block ->
+    fun renderBlock(block: CanvasBlock): String {
         val text = block.text.escapeHtml()
         val style = "color:${block.textColor};background-color:${block.backgroundColor};font-size:${block.fontSize}px;padding:10px 14px;border-radius:10px"
-        when (block.kind) {
+        return when (block.kind) {
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
-            "دکمه" -> "<button type=\"button\" style=\"$style;border:0;cursor:pointer\">$text</button>"
-            "تصویر" -> { val src = if (ProjectAssets.isStoredAsset(block.text)) ProjectAssets.relativePath(block.text) else block.text; if (ProjectAssets.isStoredAsset(block.text) || block.text.startsWith("data:image/")) "<img src=\"${src.escapeHtml()}\" alt=\"تصویر انتخاب‌شده\" style=\"display:block;max-width:100%;height:auto;margin:12px auto;border-radius:12px;background:${block.backgroundColor}\">" else "<div class=\"image-placeholder\" role=\"img\" aria-label=\"$text\">$text</div>" }
+            "دکمه" -> {
+                fun actionScript(actionName: String, rawTarget: String): String {
+                    val target = rawTarget.escapeJsString().escapeHtml()
+                    return when (actionName) {
+                    "url" -> if (rawTarget.startsWith("https://") || rawTarget.startsWith("http://")) "if(__appstudioNav){__appstudioNav.location.href='$target'}else{window.open('$target','_blank','noopener')}" else ""
+                    "file" -> ""
+                    "section" -> "document.getElementById('$target')?.scrollIntoView({behavior:'smooth'})"
+                    "email" -> if (rawTarget.contains("@")) "location.href='mailto:$target'" else ""
+                    "phone" -> if (rawTarget.any { it.isDigit() }) "location.href='tel:$target'" else ""
+                    "sms" -> if (rawTarget.any { it.isDigit() }) "location.href='sms:$target'" else ""
+                    "alert" -> if (rawTarget.isBlank()) "" else "window.alert('$target')"
+                    "copy" -> "try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText('$target');window.alert('متن کپی شد')}else{window.prompt('متن را کپی کنید','$target')}}catch(e){window.prompt('متن را کپی کنید','$target')}"
+                    "share" -> "try{if(navigator.share){await navigator.share({text:'$target'})}else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText('$target');window.alert('متن کپی شد؛ می‌توانید آن را به اشتراک بگذارید')}else{window.prompt('متن را کپی کنید','$target')}}catch(e){window.prompt('متن را کپی کنید','$target')}"
+                    "delay" -> {
+                        val milliseconds = rawTarget.toLongOrNull()?.coerceIn(0L, 30000L) ?: 0L
+                        "await new Promise(resolve=>setTimeout(resolve,$milliseconds))"
+                    }
+                    "toggle" -> "(()=>{const e=document.getElementById('$target');if(e)e.hidden=!e.hidden;else window.alert('بخش مقصد پیدا نشد')})()"
+                    "back" -> "history.back()"
+                    "refresh" -> "location.reload()"
+                    "map" -> "if(__appstudioNav){__appstudioNav.location.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('$target')}else{window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('$target'),'_blank','noopener')}"
+                    else -> ""
+                    }
+                }
+                fun conditionExpression(step: ButtonActionStep): String {
+                    val message = step.conditionMessage.escapeJsString().escapeHtml()
+                    val expected = step.conditionValue.escapeJsString().escapeHtml()
+                    return when (step.condition) {
+                        "confirm" -> "window.confirm('$message')"
+                        "input_equals" -> "(()=>{const v=window.prompt('$message');return v!==null&&v==='$expected'})()"
+                        "input_not_equals" -> "(()=>{const v=window.prompt('$message');return v!==null&&v!=='$expected'})()"
+                        "input_contains" -> "(()=>{const v=window.prompt('$message');return v!==null&&v.includes('$expected')})()"
+                        "input_not_empty" -> "(()=>{const v=window.prompt('$message');return v!==null&&v.trim().length>0})()"
+                        "element_exists" -> "!!document.getElementById('$expected')"
+                        "element_visible" -> "(()=>{const e=document.getElementById('$expected');if(!e||e.hidden)return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'})()"
+                        else -> "true"
+                    }
+                }
+                val actionParts = if (block.buttonAction == "none" || block.buttonAction == "file") {
+                    ""
+                } else {
+                    val primary = actionScript(block.buttonAction, block.buttonTarget)
+                    val followUps = block.buttonActions.joinToString(";") { step ->
+                        val stepScript = actionScript(step.action, step.target)
+                        val falseScript = actionScript(step.conditionFalseAction, step.conditionFalseTarget)
+                        when {
+                            step.condition == "always" -> stepScript
+                            stepScript.isBlank() && falseScript.isBlank() &&
+                                step.conditionTrueActions.isEmpty() && step.conditionFalseActions.isEmpty() -> ""
+                            else -> {
+                                val condition = conditionExpression(step)
+                                fun renderNestedBranch(branch: ButtonBranchAction, depth: Int): String {
+                                    val own = actionScript(branch.action, branch.target)
+                                    if (branch.condition == "always" || depth >= 2) return own
+                                    val nestedTrue = branch.conditionTrueActions.joinToString(";") { renderNestedBranch(it, depth + 1) }.trim(';')
+                                    val nestedFalse = branch.conditionFalseActions.joinToString(";") { renderNestedBranch(it, depth + 1) }.trim(';')
+                                    val falseOwn = actionScript(branch.conditionFalseAction, branch.conditionFalseTarget)
+                                    val trueCode = listOf(own, nestedTrue).filter { it.isNotBlank() }.joinToString(";")
+                                    val falseCode = listOf(falseOwn, nestedFalse).filter { it.isNotBlank() }.joinToString(";")
+                                    val nestedCondition = conditionExpression(ButtonActionStep(condition = branch.condition, conditionMessage = branch.conditionMessage, conditionValue = branch.conditionValue))
+                                    return if (falseCode.isBlank()) "if($nestedCondition){$trueCode}" else "if($nestedCondition){$trueCode}else{$falseCode}"
+                                }
+                                val trueScripts = listOf(stepScript) + step.conditionTrueActions.map { renderNestedBranch(it, 1) }
+                                val falseScripts = listOf(falseScript) + step.conditionFalseActions.map { renderNestedBranch(it, 1) }
+                                val trueBranch = trueScripts.filter { it.isNotBlank() }.joinToString(";")
+                                val falseBranch = falseScripts.filter { it.isNotBlank() }.joinToString(";")
+                                if (falseBranch.isBlank()) "if($condition){$trueBranch}"
+                                else "if($condition){$trueBranch}else{$falseBranch}"
+                            }
+                        }
+                    }
+                    listOf(primary, followUps).filter { it.isNotBlank() }.joinToString(";")
+                }
+                fun branchNeedsNavigation(branch: ButtonBranchAction, depth: Int = 0): Boolean =
+                    branch.action in setOf("url", "map") || branch.conditionFalseAction in setOf("url", "map") ||
+                        (depth < 2 && (branch.conditionTrueActions + branch.conditionFalseActions).any { branchNeedsNavigation(it, depth + 1) })
+                val hasNavigation = block.buttonAction in setOf("url", "map") ||
+                    block.buttonActions.any { step ->
+                        step.action in setOf("url", "map") || step.conditionFalseAction in setOf("url", "map") ||
+                            (step.conditionTrueActions + step.conditionFalseActions).any { branchNeedsNavigation(it) }
+                    }
+                val action = if (actionParts.isBlank()) "" else {
+                    val reservedWindow = if (hasNavigation) "window.open('about:blank','_blank')" else "null"
+                    "(async()=>{const __appstudioNav=$reservedWindow;if(__appstudioNav)__appstudioNav.opener=null;const __appstudioStop=()=>{if(__appstudioNav&&!__appstudioNav.closed)__appstudioNav.close()};$actionParts;try{if(__appstudioNav&&!__appstudioNav.closed&&__appstudioNav.location.href==='about:blank')__appstudioNav.close()}catch(e){}})()"
+                }
+                if (block.buttonAction == "file" && ProjectAssets.isStoredAsset(block.buttonTarget)) {
+                    BuildHtmlButtonMenu.render(block.id, text, style, block.buttonTarget, block.buttonConfirmation)
+                } else {
+                    val confirmation = block.buttonConfirmation.trim()
+                    val guardedAction = if (action.isNotBlank() && confirmation.isNotBlank()) {
+                        "if(window.confirm('" + confirmation.escapeJsString().escapeHtml() + "')){" + action + "}"
+                    } else action
+                    val handler = if (guardedAction.isBlank()) "" else " onclick=\"$guardedAction\""
+                    "<button type=\"button\"$handler style=\"$style;border:0;cursor:pointer\">$text</button>"
+                }
+            }
+            "تصویر", "ویدیو", "صوت" -> ""
             else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
+    }
+    val grouped = linkedMapOf<String, MutableList<CanvasBlock>>()
+    blocks.forEachIndexed { index, block ->
+        val key = if (block.kind == "دکمه" && block.menuGroup.isNotBlank()) "menu:${block.menuGroup.trim()}" else "block:$index"
+        grouped.getOrPut(key) { mutableListOf() }.add(block)
+    }
+    val content = grouped.entries.joinToString("\n") { (key, items) ->
+        if (key.startsWith("menu:")) {
+            val menuName = key.removePrefix("menu:").escapeHtml()
+            val options = items.joinToString("\n") { renderBlock(it) }
+            "<section class=\"appstudio-menu-group\"><h2>$menuName</h2><div class=\"appstudio-menu-options\">$options</div></section>"
+        } else renderBlock(items.first())
     }
     return """<!doctype html>
 <html lang="fa" dir="rtl">
@@ -132,11 +282,40 @@ main{width:100%;max-width:760px;min-height:240px;margin:0 auto;padding:24px;back
 h1{font-size:clamp(24px,5vw,36px);margin:0 0 16px}
 p{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 button{border:0;border-radius:10px;padding:12px 20px;background:#258DDF;color:white;font-size:16px;cursor:pointer}
-.image-placeholder{min-height:150px;margin:12px 0;border:2px dashed #9bbbd5;border-radius:12px;background:#f3f8fc;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#47718e;font-size:32px}
-.image-placeholder span{font-size:14px}
-@media(max-width:480px){body{padding:10px}main{padding:16px;border-radius:12px}}
+main>button,.appstudio-menu-options>button{display:block;width:100%;min-height:50px;margin:0 0 14px;text-align:center}
+.appstudio-menu-group{margin:18px 0 24px;padding:14px;border:1px solid #dce5f1;border-radius:16px;background:#f8faff}
+.appstudio-menu-group h2{font-size:16px;margin:0 0 14px;color:#17233c}
+.appstudio-menu-options{display:flex;flex-direction:column;gap:14px}
+.appstudio-menu-options>button,.appstudio-menu-options>.appstudio-button-menu{margin:0!important}
+.appstudio-button-menu{display:block;width:100%;margin:0 0 14px!important}
+.appstudio-button-menu>summary{display:flex!important;width:100%;min-height:50px;align-items:center;justify-content:center;text-align:center;padding:12px 18px}
+.appstudio-button-menu[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.appstudio-button-submenu{margin-top:8px!important}
+.image-placeholder{padding:10px}
 </style></head>
-<body><main>$content</main></body></html>"""
+<body><main>$content</main>${BuildHtmlButtonMenu.runtimeScript()}</body></html>"""
+}
+private fun parseBranchAction(json: JSONObject, depth: Int): ButtonBranchAction {
+    if (depth >= 2) return ButtonBranchAction(json.optString("action", "alert"), json.optString("target", ""))
+    fun children(key: String) = json.optJSONArray(key)?.let { array ->
+        (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { parseBranchAction(it, depth + 1) } }
+    } ?: emptyList()
+    return ButtonBranchAction(
+        action = json.optString("action", "alert"), target = json.optString("target", ""),
+        condition = json.optString("condition", "always"), conditionMessage = json.optString("conditionMessage", ""),
+        conditionValue = json.optString("conditionValue", ""), conditionFalseAction = json.optString("conditionFalseAction", "none"),
+        conditionFalseTarget = json.optString("conditionFalseTarget", ""),
+        conditionTrueActions = children("conditionTrueActions"), conditionFalseActions = children("conditionFalseActions")
+    )
+}
+private fun branchActionJson(branch: ButtonBranchAction, depth: Int = 0): JSONObject {
+    val json = JSONObject().put("action", branch.action).put("target", branch.target)
+    if (depth < 2) json.put("condition", branch.condition).put("conditionMessage", branch.conditionMessage)
+        .put("conditionValue", branch.conditionValue).put("conditionFalseAction", branch.conditionFalseAction)
+        .put("conditionFalseTarget", branch.conditionFalseTarget)
+        .put("conditionTrueActions", JSONArray().apply { branch.conditionTrueActions.forEach { put(branchActionJson(it, depth + 1)) } })
+        .put("conditionFalseActions", JSONArray().apply { branch.conditionFalseActions.forEach { put(branchActionJson(it, depth + 1)) } })
+    return json
 }
 
 private fun loadCanvas(context: Context): List<CanvasBlock> {
@@ -151,7 +330,32 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optString("textColor", "#172033"),
                 item.optString("backgroundColor", "#FFFFFF"),
                 item.optInt("fontSize", 18).coerceIn(10, 48),
-                item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
+                item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                item.optString("buttonAction", "none"),
+                item.optString("buttonTarget", ""),
+                item.optString("menuGroup", ""),
+                item.optString("buttonConfirmation", ""),
+                item.optJSONArray("buttonActions")?.let { steps ->
+                    (0 until steps.length()).mapNotNull { index ->
+                        steps.optJSONObject(index)?.let { step ->
+                            ButtonActionStep(
+                                step.optString("action", "alert"),
+                                step.optString("target", ""),
+                                step.optString("condition", "always"),
+                                step.optString("conditionMessage", ""),
+                                step.optString("conditionValue", ""),
+                                step.optString("conditionFalseAction", "none"),
+                                step.optString("conditionFalseTarget", ""),
+                                step.optJSONArray("conditionTrueActions")?.let { actions ->
+                                    (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { parseBranchAction(it, 0) } }
+                                } ?: emptyList(),
+                                step.optJSONArray("conditionFalseActions")?.let { actions ->
+                                    (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { parseBranchAction(it, 0) } }
+                                } ?: emptyList()
+                            )
+                        }
+                    }
+                } ?: emptyList()
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -164,7 +368,22 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("textColor", block.textColor)
                 .put("backgroundColor", block.backgroundColor)
                 .put("fontSize", block.fontSize)
-                .put("id", block.id))
+                .put("id", block.id)
+                .put("buttonAction", block.buttonAction)
+                .put("buttonTarget", block.buttonTarget)
+                .put("menuGroup", block.menuGroup)
+                .put("buttonConfirmation", block.buttonConfirmation)
+                .put("buttonActions", JSONArray().apply {
+                    block.buttonActions.forEach { step ->
+                        put(JSONObject().put("action", step.action).put("target", step.target)
+                            .put("condition", step.condition).put("conditionMessage", step.conditionMessage)
+                            .put("conditionValue", step.conditionValue)
+                            .put("conditionFalseAction", step.conditionFalseAction)
+                            .put("conditionFalseTarget", step.conditionFalseTarget)
+                            .put("conditionTrueActions", JSONArray().apply { step.conditionTrueActions.forEach { put(branchActionJson(it)) } })
+                            .put("conditionFalseActions", JSONArray().apply { step.conditionFalseActions.forEach { put(branchActionJson(it)) } }))
+                    }
+                }))
     }
     context.getSharedPreferences("appstudio_data", Context.MODE_PRIVATE)
         .edit().putString("visual_canvas", array.toString()).apply()
@@ -282,6 +501,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppStudioApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val buildScope = rememberCoroutineScope()
     val exportSettingsStore = remember(context) { ExportSettingsStore(context) }
     val initialExportSettings = remember(exportSettingsStore) { exportSettingsStore.load() }
     var selectedTab by remember { mutableStateOf("ساخت") }
@@ -309,19 +529,21 @@ private fun AppStudioApp() {
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var buildProgress by remember { mutableStateOf<BuildProgressUpdate?>(null) }
 
     fun persistWorkspace(updatedHtml: String = html, updatedBlocks: List<CanvasBlock> = canvasBlocks) {
         val current = projects.firstOrNull { it.id == activeProjectId } ?: return
         val storedBlocks = updatedBlocks.map { block ->
             StudioBlock(
                 block.id,
-                block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize
+                block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks))
@@ -333,7 +555,7 @@ private fun AppStudioApp() {
         files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
@@ -386,6 +608,49 @@ private fun AppStudioApp() {
         }
     }
 
+
+    val visualVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val projectId = activeProjectId ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
+                val mime = context.contentResolver.getType(uri) ?: "video/mp4"
+                require(mime.startsWith("video/")) { "فایل انتخاب‌شده ویدیو نیست." }
+                val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.takeIf { it.isNotBlank() } ?: "video.mp4"
+                val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("خواندن ویدیو ممکن نشد.")
+                val ref = ProjectAssets.storeFile(context, projectId, name, mime, stream)
+                val replacing = selectedBlock in canvasBlocks.indices && canvasBlocks[selectedBlock].kind == "ویدیو"
+                val old = if (replacing) canvasBlocks[selectedBlock].text else null
+                val next = if (replacing) canvasBlocks.toMutableList().also { it[selectedBlock] = it[selectedBlock].copy(text = ref) } else canvasBlocks + CanvasBlock("ویدیو", ref)
+                if (old != null) ProjectAssets.deleteAsset(context, projectId, old)
+                canvasBlocks = next
+                if (!replacing) selectedBlock = next.lastIndex
+                saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                notice = "ویدیو به طراحی اضافه شد."
+            } catch (error: Exception) { notice = error.localizedMessage ?: "افزودن ویدیو ناموفق بود." }
+        }
+    }
+
+    val visualAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val projectId = activeProjectId ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
+                val mime = context.contentResolver.getType(uri) ?: "audio/mpeg"
+                require(mime.startsWith("audio/")) { "فایل انتخاب‌شده صوتی نیست." }
+                val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.takeIf { it.isNotBlank() } ?: "audio.mp3"
+                val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("خواندن فایل صوتی ممکن نشد.")
+                val ref = ProjectAssets.storeFile(context, projectId, name, mime, stream)
+                val replacing = selectedBlock in canvasBlocks.indices && canvasBlocks[selectedBlock].kind == "صوت"
+                val old = if (replacing) canvasBlocks[selectedBlock].text else null
+                val next = if (replacing) canvasBlocks.toMutableList().also { it[selectedBlock] = it[selectedBlock].copy(text = ref) } else canvasBlocks + CanvasBlock("صوت", ref)
+                if (old != null) ProjectAssets.deleteAsset(context, projectId, old)
+                canvasBlocks = next
+                if (!replacing) selectedBlock = next.lastIndex
+                saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                notice = "فایل صوتی به طراحی اضافه شد."
+            } catch (error: Exception) { notice = error.localizedMessage ?: "افزودن فایل صوتی ناموفق بود." }
+        }
+    }
+
     val htmlExportPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/html")
     ) { uri ->
@@ -432,6 +697,78 @@ private fun AppStudioApp() {
                 notice = "پروژه Android Studio به‌صورت ZIP ذخیره شد. برای ساخت APK، آن را در Android Studio باز و Build APK را اجرا کنید."
             } catch (error: Exception) {
                 notice = "ساخت بسته پروژه ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+            }
+        }
+    }
+
+    val apkOutputPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+    ) { uri ->
+        if (uri != null) {
+            val projectId = activeProjectId
+            val label = exportAppLabel.trim()
+            val packageId = exportPackageId.trim()
+            val versionName = exportVersionName.trim()
+            val versionCode = exportVersionCode.toIntOrNull() ?: 1
+            if (projectId == null) {
+                notice = "ابتدا یک پروژه را انتخاب کنید."
+            } else {
+                // Always rebuild from the current visual blocks before APK export so media
+                // cannot leak into the page outside its assigned button submenu.
+                val htmlSnapshot = if (canvasBlocks.isNotEmpty()) {
+                    buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
+                } else html
+                html = htmlSnapshot
+                persistWorkspace(updatedHtml = htmlSnapshot)
+                val iconSnapshot = exportLauncherIcon?.copyOf()
+                buildScope.launch {
+                    val buildStartedAt = android.os.SystemClock.elapsedRealtime()
+                    notice = "ساخت APK روی گوشی آغاز شد؛ زمان مراحل ساخت در گزارش ثبت می‌شود."
+                    try {
+                        val mediaSnapshot = ProjectAssets.listBuildMedia(context, projectId)
+                            .map { (path, file) -> AppStudioBuildMedia(path, file) }
+                        val selectedFileReferences = canvasBlocks
+                            .filter { it.kind == "دکمه" && it.buttonAction == "file" }
+                            .map { it.buttonTarget }
+                        val missingButtonFiles = ProjectAssets.missingButtonMediaReferences(
+                            selectedFileReferences,
+                            mediaSnapshot.map { it.relativePath }.toSet()
+                        )
+                        check(missingButtonFiles.isEmpty()) {
+                            "فایل انتخاب‌شده برای یکی از دکمه‌ها در منابع پروژه پیدا نشد: ${missingButtonFiles.joinToString()}. فایل را دوباره به کتابخانه رسانه اضافه و برای دکمه انتخاب کنید."
+                        }
+                        val result = AppStudioBuildEngine.buildHtmlProject(
+                            context = context,
+                            projectId = projectId,
+                            appLabel = label,
+                            packageName = packageId,
+                            html = htmlSnapshot,
+                            media = mediaSnapshot,
+                            launcherIconPng = iconSnapshot,
+                            versionCode = versionCode,
+                            versionName = versionName,
+                            onProgress = { update ->
+                                buildScope.launch { buildProgress = update }
+                            }
+                        )
+                        check(result.status == BuildStatus.SUCCESS) {
+                            result.errorMessage ?: result.logs.lastOrNull()?.message ?: "ساخت APK ناموفق بود."
+                        }
+                        val signedApk = result.artifacts.firstOrNull { it.stage == BuildStage.SIGN }
+                            ?: throw IllegalStateException("فایل APK امضاشده در خروجی موتور پیدا نشد.")
+                        val apkFile = java.io.File(signedApk.path)
+                        check(apkFile.isFile && apkFile.length() > 0) { "فایل APK خروجی معتبر نیست." }
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            apkFile.inputStream().use { input -> input.copyTo(output) }
+                        } ?: throw IllegalStateException("ذخیره فایل APK ممکن نشد.")
+                        val elapsedSeconds = (android.os.SystemClock.elapsedRealtime() - buildStartedAt) / 1000
+                        notice = "APK در ${elapsedSeconds} ثانیه ساخته و ذخیره شد. این نسخه با کلید آزمایشی امضا شده است."
+                        buildProgress = null
+                    } catch (error: Exception) {
+                        buildProgress = null
+                        notice = "ساخت APK ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                    }
+                }
             }
         }
     }
@@ -503,40 +840,44 @@ private fun AppStudioApp() {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White)
                         }
                         Column {
-                            Text("اپ‌استودیو", fontSize = 20.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("اندروید من", fontSize = 20.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Text("سازنده اپلیکیشن آفلاین", fontSize = 11.sp, color = Color(0xFF8792A8))
-                        }
-                    }
-                    Surface(
-                        onClick = { notice = "ساخت APK مستقیماً روی گوشی هنوز فعال نیست؛ خروجی ZIP قابل ساخت در Android Studio است." },
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFFEEF2FF)
-                    ) {
-                        Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Android, contentDescription = null, tint = Color(0xFF315FEA), modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("خروجی", color = Color(0xFF315FEA), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         }
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf("فایل‌ها", "برنامه", "ویرایشگر", "پرداخت", "تبلیغات", "ساخت").forEach { tab ->
                         val active = selectedTab == tab
+                        val tabIcon = when (tab) {
+                            "فایل‌ها" -> Icons.Default.FolderOpen
+                            "برنامه" -> Icons.Default.Apps
+                            "ویرایشگر" -> Icons.Default.Widgets
+                            "پرداخت" -> Icons.Default.AccountBalanceWallet
+                            "تبلیغات" -> Icons.Default.Campaign
+                            else -> Icons.Default.Code
+                        }
                         Surface(
                             onClick = { selectedTab = tab },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (active) Color(0xFF315FEA) else Color.Transparent
+                            shape = RoundedCornerShape(15.dp),
+                            color = if (active) Color(0xFF315FEA) else Color(0xFFF3F5FA),
+                            border = if (active) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE9EDF5))
                         ) {
-                            Text(
-                                tab,
-                                color = if (active) Color.White else Color(0xFF69758D),
-                                fontSize = 13.sp,
-                                fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
-                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(tabIcon, contentDescription = tab, tint = if (active) Color.White else Color(0xFF71809A), modifier = Modifier.size(17.dp))
+                                Text(
+                                    tab,
+                                    color = if (active) Color.White else Color(0xFF53627B),
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
@@ -562,12 +903,21 @@ private fun AppStudioApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            "فایل‌ها" -> Row(
-                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC))
+            "فایل‌ها" -> Column(
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC)).padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Column(
-                    Modifier.width(92.dp).fillMaxHeight().background(Color.White).padding(horizontal = 5.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("کتابخانه رسانه", fontSize = 22.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("فایل‌های مورد استفاده در پروژه", fontSize = 12.sp, color = Color(0xFF8792A8))
+                    }
+                    Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(11.dp).size(21.dp))
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 15.dp, bottom = 13.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     fileTypes.keys.forEach { type ->
                         val icon = when (type) {
@@ -578,96 +928,97 @@ private fun AppStudioApp() {
                             else -> Icons.Default.FontDownload
                         }
                         val active = selectedFileType == type
-                        Column(
-                            Modifier.fillMaxWidth().clickable { selectedFileType = type }
-                                .background(if (active) Color(0xFFEAF0FF) else Color.Transparent, RoundedCornerShape(14.dp))
-                                .padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        Surface(
+                            onClick = { selectedFileType = type },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (active) Color(0xFF315FEA) else Color.White,
+                            border = if (active) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8ECF4))
                         ) {
-                            Icon(icon, contentDescription = type, tint = if (active) Color(0xFF315FEA) else Color(0xFF8792A8), modifier = Modifier.size(25.dp))
-                            Text(type, fontSize = 11.sp, color = if (active) Color(0xFF315FEA) else Color(0xFF64748B), fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
+                            Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Icon(icon, null, tint = if (active) Color.White else Color(0xFF71809A), modifier = Modifier.size(17.dp))
+                                Text(type, fontSize = 12.sp, color = if (active) Color.White else Color(0xFF53627B), fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium)
+                            }
                         }
                     }
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 14.dp)) {
-                    val visibleFiles = files.filter { it.category == selectedFileType }
-                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("منابع پروژه", fontSize = 20.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                            Text("$selectedFileType · ${visibleFiles.size} فایل", fontSize = 11.sp, color = Color(0xFF8792A8))
-                        }
-                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFEAF0FF)) {
-                            Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(10.dp).size(20.dp))
-                        }
+                val visibleFiles = files.filter { it.category == selectedFileType }
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(selectedFileType, fontSize = 15.sp, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text("${visibleFiles.size} فایل", fontSize = 11.sp, color = Color(0xFF8792A8))
                     }
-                    if (visibleFiles.isEmpty()) {
-                        Card(
-                            Modifier.fillMaxWidth().padding(top = 8.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 28.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.Inventory2, null, tint = Color(0xFF315FEA), modifier = Modifier.size(38.dp))
-                                Text("هنوز فایلی اضافه نشده", color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                Text("منابعی مثل تصویر، ویدیو و فونت را از دستگاه انتخاب کنید.", color = Color(0xFF8792A8), fontSize = 11.sp)
-                                OutlinedButton(onClick = { filePicker.launch(arrayOf(fileTypes[selectedFileType] ?: "*/*")) }, shape = RoundedCornerShape(12.dp)) {
-                                    Icon(Icons.Default.Add, null)
-                                    Text("افزودن فایل")
-                                }
+                    FilledTonalButton(
+                        onClick = { filePicker.launch(arrayOf(fileTypes[selectedFileType] ?: "*/*")) },
+                        shape = RoundedCornerShape(13.dp),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("افزودن فایل", fontSize = 12.sp)
+                    }
+                }
+                if (visibleFiles.isEmpty()) {
+                    Card(
+                        Modifier.fillMaxWidth().weight(1f),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(68.dp).background(Color(0xFFEFF3FF), CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Inventory2, null, tint = Color(0xFF315FEA), modifier = Modifier.size(31.dp))
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Text("کتابخانه خالی است", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Text("برای استفاده در اپلیکیشن، فایل‌های خود را اضافه کنید.", color = Color(0xFF8792A8), fontSize = 12.sp)
+                            Spacer(Modifier.height(13.dp))
+                            OutlinedButton(onClick = { filePicker.launch(arrayOf(fileTypes[selectedFileType] ?: "*/*")) }, shape = RoundedCornerShape(12.dp)) {
+                                Icon(Icons.Default.UploadFile, null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("انتخاب فایل")
                             }
                         }
-                    } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
-                            items(visibleFiles, key = { it.uri }) { file ->
-                                Card(
-                                    Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(Modifier.size(40.dp).background(Color(0xFFF0F4FA), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                            Icon(when (file.category) {
-                                                "عکس" -> Icons.Default.Image
-                                                "موسیقی" -> Icons.Default.MusicNote
-                                                "ویدیو" -> Icons.Default.VideoFile
-                                                "پی‌دی‌اف" -> Icons.Default.PictureAsPdf
-                                                else -> Icons.Default.InsertDriveFile
-                                            }, null, tint = Color(0xFF315FEA))
-                                        }
-                                        Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                            Text(file.displayName, fontSize = 12.sp, maxLines = 2, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                                            Text(file.category, fontSize = 10.sp, color = Color(0xFF8792A8))
-                                            Text(
-                                                ProjectAssets.relativePath(file.uri),
-                                                fontSize = 9.sp,
-                                                color = Color(0xFF64748B),
-                                                maxLines = 1
-                                            )
-                                        }
-                                        IconButton(onClick = {
-                                            val relativePath = ProjectAssets.relativePath(file.uri)
-                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("مسیر منبع پروژه", relativePath))
-                                            notice = "مسیر $relativePath کپی شد؛ آن را در src یا url فایل HTML/CSS قرار دهید."
-                                        }) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = "کپی مسیر فایل", tint = Color(0xFF315FEA))
-                                        }
-                                        IconButton(onClick = {
-                                            files = files.filterNot { it.uri == file.uri }
-                                            saveManagedFiles(context, loadManagedFiles(context).filterNot { it.projectId == file.projectId } + files)
-                                            ProjectAssets.deleteAsset(context, file.projectId, file.uri)
-                                        }) {
-                                            Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل", tint = Color(0xFFDC6470))
-                                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
+                        items(visibleFiles, key = { it.uri }) { file ->
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(17.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 5.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(46.dp).background(Color(0xFFF0F4FF), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                                        Icon(when (file.category) {
+                                            "عکس" -> Icons.Default.Image
+                                            "موسیقی" -> Icons.Default.MusicNote
+                                            "ویدیو" -> Icons.Default.VideoFile
+                                            "پی‌دی‌اف" -> Icons.Default.PictureAsPdf
+                                            else -> Icons.Default.InsertDriveFile
+                                        }, null, tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
+                                    }
+                                    Column(Modifier.weight(1f).padding(horizontal = 11.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(file.displayName, fontSize = 12.sp, maxLines = 1, color = Color(0xFF17233C), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                        Text(ProjectAssets.relativePath(file.uri), fontSize = 10.sp, color = Color(0xFF8792A8), maxLines = 1)
+                                    }
+                                    IconButton(onClick = {
+                                        val relativePath = ProjectAssets.relativePath(file.uri)
+                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("مسیر منبع پروژه", relativePath))
+                                        notice = "مسیر $relativePath کپی شد؛ آن را در src یا url فایل HTML/CSS قرار دهید."
+                                    }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "کپی مسیر فایل", tint = Color(0xFF64748B), modifier = Modifier.size(19.dp))
+                                    }
+                                    IconButton(onClick = {
+                                        files = files.filterNot { it.uri == file.uri }
+                                        saveManagedFiles(context, loadManagedFiles(context).filterNot { it.projectId == file.projectId } + files)
+                                        ProjectAssets.deleteAsset(context, file.projectId, file.uri)
+                                    }) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "حذف فایل", tint = Color(0xFFDC6470), modifier = Modifier.size(19.dp))
                                     }
                                 }
                             }
@@ -677,14 +1028,14 @@ private fun AppStudioApp() {
             }
 
             "برنامه", "پروژه‌ها" -> Column(
-                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).padding(18.dp)
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC)).padding(horizontal = 16.dp, vertical = 15.dp)
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("پروژه‌های من", color = Color(0xFF17233C), fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("فضای پروژه‌ها", color = Color(0xFF17233C), fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         Text("${projects.size} پروژه ذخیره‌شده روی دستگاه", color = Color(0xFF8792A8), fontSize = 12.sp)
                     }
                     Button(
@@ -721,13 +1072,14 @@ private fun AppStudioApp() {
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(11.dp),
                         contentPadding = PaddingValues(bottom = 20.dp)
                     ) {
                         items(projects, key = { it.id }) { project ->
                             Card(
                                 Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
@@ -744,10 +1096,10 @@ private fun AppStudioApp() {
                                     },
                                     leadingContent = {
                                         Box(
-                                            Modifier.size(44.dp).background(Color(0xFFEEF2FF), RoundedCornerShape(14.dp)),
+                                            Modifier.size(48.dp).background(if (project.id == activeProjectId) Color(0xFFE7F7F3) else Color(0xFFEEF2FF), RoundedCornerShape(15.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Default.Android, null, tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
+                                            Icon(Icons.Default.Apps, null, tint = if (project.id == activeProjectId) Color(0xFF159887) else Color(0xFF315FEA), modifier = Modifier.size(24.dp))
                                         }
                                     },
                                     trailingContent = {
@@ -791,7 +1143,11 @@ private fun AppStudioApp() {
                 },
                 blocks = canvasBlocks,
                 selectedIndex = selectedBlock,
+                previewBaseUrl = activeProjectId?.let { ProjectAssets.previewBaseUrl(context, it) } ?: "",
+                buttonMedia = activeProjectId?.let { id -> ProjectAssets.listBuildMedia(context, id).map { (_, file) -> file.name to ("appstudio-asset:" + file.name) } } ?: emptyList(),
                 onPickImage = { visualImagePicker.launch("image/*") },
+                onPickVideo = { visualVideoPicker.launch("video/*") },
+                onPickAudio = { visualAudioPicker.launch("audio/*") },
                 onMove = { index, delta ->
                     val target = index + delta
                     if (target in canvasBlocks.indices) {
@@ -818,6 +1174,36 @@ private fun AppStudioApp() {
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
+                onButtonConfig = { index, action, target ->
+                    val next = canvasBlocks.toMutableList().also {
+                        it[index] = it[index].copy(
+                            buttonAction = action,
+                            buttonTarget = target,
+                            buttonActions = if (action == "none" || action == "file") emptyList() else it[index].buttonActions
+                        )
+                    }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
+                onButtonMenuGroup = { index, menuGroup ->
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(menuGroup = menuGroup) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
+                onButtonConfirmation = { index, message ->
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonConfirmation = message) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
+                onButtonActions = { index, steps ->
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonActions = steps) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
                 onStyle = { index, textColor, backgroundColor, fontSize ->
                     val next = canvasBlocks.toMutableList().also {
                         it[index] = it[index].copy(textColor = textColor, backgroundColor = backgroundColor, fontSize = fontSize.coerceIn(10, 48))
@@ -828,7 +1214,7 @@ private fun AppStudioApp() {
                 },
                 onDelete = { index ->
                     val removedBlock = canvasBlocks[index]
-                    if (removedBlock.kind == "تصویر" && ProjectAssets.isStoredAsset(removedBlock.text)) activeProjectId?.let { ProjectAssets.deleteAsset(context, it, removedBlock.text) }
+                    if (removedBlock.kind in setOf("تصویر", "ویدیو", "صوت") && ProjectAssets.isStoredAsset(removedBlock.text)) activeProjectId?.let { ProjectAssets.deleteAsset(context, it, removedBlock.text) }
                     val next = canvasBlocks.filterIndexed { i, _ -> i != index }
                     canvasBlocks = next
                     selectedBlock = -1
@@ -899,14 +1285,69 @@ private fun AppStudioApp() {
                                         .fillMaxHeight(),
                                 factory = { viewContext ->
                                     WebView(viewContext).apply {
-                                        webViewClient = WebViewClient()
+                                        val projectRoot = activeProjectId?.let { projectId ->
+                                            java.io.File(java.io.File(viewContext.filesDir, "projects"), projectId).canonicalFile
+                                        }
+                                        val previewAssetLoader = projectRoot?.let { root ->
+                                            WebViewAssetLoader.Builder()
+                                                .addPathHandler(
+                                                    "/project/",
+                                                    WebViewAssetLoader.InternalStoragePathHandler(viewContext, root)
+                                                )
+                                                .build()
+                                        }
+                                        webViewClient = object : WebViewClient() {
+                                            override fun shouldInterceptRequest(
+                                                view: WebView,
+                                                request: android.webkit.WebResourceRequest
+                                            ): android.webkit.WebResourceResponse? {
+                                                val uri = request.url
+                                                val path = uri.path.orEmpty()
+                                                val isProjectMedia = uri.host == "appassets.androidplatform.net" &&
+                                                    path.startsWith("/project/") &&
+                                                    (path.endsWith(".mp4", ignoreCase = true) || path.endsWith(".webm", ignoreCase = true))
+                                                if (isProjectMedia) {
+                                                    if (projectRoot == null) {
+                                                        android.util.Log.e("AppStudioPreview", "No active project root for media request: $uri")
+                                                        return android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Project Not Found", mapOf("Cache-Control" to "no-store"), "پروژهٔ فعالی برای این ویدیو وجود ندارد.".byteInputStream())
+                                                    }
+                                                    return try {
+                                                        val relativePath = path.removePrefix("/project/")
+                                                        val mediaFile = java.io.File(projectRoot, relativePath).canonicalFile
+                                                        val rootPath = projectRoot.canonicalPath
+                                                        if (!mediaFile.canonicalPath.startsWith(rootPath + java.io.File.separator)) {
+                                                            android.util.Log.e("AppStudioPreview", "Blocked media path outside project: $uri")
+                                                            android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", emptyMap(), ByteArray(0).inputStream())
+                                                        } else if (!mediaFile.isFile || !mediaFile.canRead()) {
+                                                            android.util.Log.e("AppStudioPreview", "Preview media file missing: $mediaFile")
+                                                            android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Media Not Found", emptyMap(), ByteArray(0).inputStream())
+                                                        } else {
+                                                            val rangeHeader = request.requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+                                                            android.util.Log.d("AppStudioPreview", "Serving ${mediaFile.name}, ${mediaFile.length()} bytes, method=${request.method}, range=$rangeHeader")
+                                                            PreviewMediaResponse.create(mediaFile, rangeHeader)
+                                                        }
+                                                    } catch (error: Exception) {
+                                                        android.util.Log.e("AppStudioPreview", "Unable to serve preview media: $uri", error)
+                                                        android.webkit.WebResourceResponse("text/plain", "UTF-8", 500, "Preview Media Error", emptyMap(), ByteArray(0).inputStream())
+                                                    }
+                                                }
+                                                return previewAssetLoader?.shouldInterceptRequest(uri)
+                                            }
+                                        }
+                                        webChromeClient = android.webkit.WebChromeClient()
+                                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                                         settings.javaScriptEnabled = true
+                                        settings.mediaPlaybackRequiresUserGesture = false
                                         settings.domStorageEnabled = true
                                         settings.useWideViewPort = true
                                         settings.loadWithOverviewMode = false
                                         settings.builtInZoomControls = true
                                         settings.displayZoomControls = false
-                                        settings.allowFileAccess = true
+                                        // Preview assets are served through WebViewAssetLoader at
+                                        // https://appassets.androidplatform.net/project/. Do not use file://
+                                        // URLs here: Chromium's file media path can show controls/poster
+                                        // without reliably streaming MP4 byte ranges.
+                                        settings.allowFileAccess = false
                                         settings.allowContentAccess = false
                                         settings.allowFileAccessFromFileURLs = false
                                         settings.allowUniversalAccessFromFileURLs = false
@@ -915,11 +1356,25 @@ private fun AppStudioApp() {
                                     }
                                 },
                                 update = { webView ->
-                                    val content = html
-                                    if (webView.tag != content) {
-                                        webView.tag = content
+                                    // Render the current visual blocks, not the last manually saved HTML snapshot.
+                                    // File-button assignments update canvasBlocks immediately and must appear in preview.
+                                    val content = if (canvasBlocks.isNotEmpty()) {
+                                        buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
+                                    } else html
+                                    // Use the same HTTPS origin handled by WebViewAssetLoader.
+                                    // Relative media URLs (assets/name.mp4) then resolve to
+                                    // /project/assets/name.mp4 and receive proper byte-range responses.
+                                    val baseUrl = if (activeProjectId != null) {
+                                        "https://appassets.androidplatform.net/project/"
+                                    } else {
+                                        "https://appstudio.local/"
+                                    }
+                                    // Include document, project asset root and reload token to avoid stale media.
+                                    val documentKey = "$baseUrl\n$content\n$previewReloadKey"
+                                    if (webView.tag != documentKey) {
+                                        webView.tag = documentKey
                                         webView.loadDataWithBaseURL(
-                                            activeProjectId?.let { id -> ProjectAssets.previewBaseUrl(context, id) } ?: "https://appstudio.local/",
+                                            baseUrl,
                                             content,
                                             "text/html",
                                             "UTF-8",
@@ -1030,8 +1485,8 @@ private fun AppStudioApp() {
                                                         val snippet = when (asset.displayName.substringAfterLast('.', "").lowercase()) {
                                                             "jpg", "jpeg", "png", "webp", "gif" -> "<img src=\"$relativePath\" alt=\"$safeName\" style=\"max-width:100%;height:auto\">"
                                                             "mp3", "m4a", "wav", "ogg" -> "<audio controls src=\"$relativePath\"></audio>"
-                                                            "mp4", "webm" -> "<video controls playsinline src=\"$relativePath\" style=\"max-width:100%\"></video>"
-                                                            "pdf" -> "<iframe src=\"$relativePath\" title=\"$safeName\" style=\"width:100%;height:70vh\"></iframe>"
+                                                            "mp4", "webm" -> "<video class=\"appstudio-video\" controls playsinline preload=\"metadata\" src=\"$relativePath\" style=\"display:block;width:100%;max-width:420px;max-height:65vh;height:auto;object-fit:contain;margin:16px auto;background:#000;border-radius:12px\"></video>"
+                                                            "pdf" -> "<a href=\"appstudio-pdf://open/$relativePath\" class=\"pdf-document-link\">مشاهده فایل PDF: $safeName</a>"
                                                             "css" -> "<link rel=\"stylesheet\" href=\"$relativePath\">"
                                                             "js" -> "<script src=\"$relativePath\"></script>"
                                                             "ttf", "otf", "woff", "woff2" -> "<style>@font-face{font-family:'ProjectFont';src:url('$relativePath')} body{font-family:'ProjectFont',sans-serif}</style>"
@@ -1078,113 +1533,107 @@ private fun AppStudioApp() {
                                 }
                             }
                         }
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF))
-                        ) {
-                            Row(Modifier.padding(15.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                                Icon(Icons.Default.Android, null, tint = Color(0xFF315FEA))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("بسته اندروید", color = Color(0xFF2446B8), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                    Text("پروژه کامل Android Studio را به‌صورت ZIP دریافت کنید؛ ساخت APK نهایی در Android Studio انجام می‌شود.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 18.sp)
-                                    TextButton(
-                                        onClick = {
-                                            val report = BuildEnvironmentInspector.inspect(
-                                                context.filesDir,
-                                                java.io.File(context.applicationInfo.nativeLibraryDir),
-                                                context.filesDir.usableSpace
-                                            )
-                                            notice = report.toPersianSummary()
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text("بررسی ابزارهای ساخت آفلاین روی گوشی")
-                                        Icon(Icons.Default.Build, null, modifier = Modifier.size(16.dp))
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            exportAppLabel = (activeProject?.name ?: "برنامه من").take(40)
-                                            exportSettingsStore.saveAppLabel(exportAppLabel)
-                                            exportLauncherIcon = null
-                                            showExportDialog = true
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text("تنظیم و دریافت پروژه Android (ZIP)")
-                                        Icon(Icons.Default.ArrowBack, null, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
-                        }
+
                     }
                 }
             }
 
             "خانه" -> Column(
-                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC))
-                    .verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC))
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Box(
-                    Modifier.fillMaxWidth().background(
-                        Brush.linearGradient(listOf(Color(0xFF243FBA), Color(0xFF4779F5), Color(0xFF16A69B))),
-                        RoundedCornerShape(26.dp)
-                    ).padding(22.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("سلام، خوش آمدی 👋", color = Color(0xFF8792A8), fontSize = 12.sp)
+                        Text("فضای ساخت تو", color = Color(0xFF17233C), fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Surface(color = Color.White, shape = CircleShape, shadowElevation = 2.dp) {
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "اندروید من", tint = Color(0xFF315FEA), modifier = Modifier.size(23.dp))
+                        }
+                    }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF233FBA)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("وقت ساختن چیزهای تازه‌ست ✨", color = Color.White, fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text("ایده‌ات را به یک اپلیکیشن تبدیل کن؛ از طراحی صفحه تا پیش‌نمایش و خروجی اندروید.", color = Color(0xFFE7EEFF), fontSize = 13.sp, lineHeight = 21.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                onClick = { showProjectDialog = true },
-                                color = Color.White,
-                                shape = RoundedCornerShape(13.dp)
-                            ) {
-                                Row(Modifier.padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF315FEA), modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("شروع پروژه جدید", color = Color(0xFF315FEA), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 13.sp)
+                    Box(
+                        Modifier.fillMaxWidth().background(
+                            Brush.linearGradient(listOf(Color(0xFF233FBA), Color(0xFF456EF0), Color(0xFF12A69C)))
+                        ).padding(20.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(color = Color.White.copy(alpha = 0.16f), shape = RoundedCornerShape(30.dp)) {
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Text("ایده‌ات را بساز", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                }
+                            }
+                            Text("از یک ایده تا یک اپلیکیشن", color = Color.White, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("پروژه بساز، فایل‌هایت را اضافه کن و نتیجه را همان‌جا پیش‌نمایش بگیر.", color = Color(0xFFE7EEFF), fontSize = 12.sp, lineHeight = 19.sp)
+                            Surface(onClick = { showProjectDialog = true }, color = Color.White, shape = RoundedCornerShape(14.dp)) {
+                                Row(Modifier.padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Icon(Icons.Default.Add, null, tint = Color(0xFF315FEA), modifier = Modifier.size(18.dp))
+                                    Text("پروژه جدید", color = Color(0xFF315FEA), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 }
                             }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeStatCard("پروژه‌ها", projects.size.toString(), Icons.Default.Folder, Modifier.weight(1f))
-                    HomeStatCard("فایل‌ها", files.size.toString(), Icons.Default.PermMedia, Modifier.weight(1f))
+                    HomeStatCard("پروژه‌های من", projects.size.toString(), Icons.Default.Folder, Modifier.weight(1f))
+                    HomeStatCard("فایل‌های رسانه", files.size.toString(), Icons.Default.PermMedia, Modifier.weight(1f))
                 }
-                Text("ابزارهای سریع", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                HomeAction("مدیریت پروژه‌ها", "همه پروژه‌ها، نام‌ها و وضعیت ویرایش", Icons.Default.Apps) {
-                    selectedTab = "پروژه‌ها"
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("دسترسی سریع", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text("ابزارهای اصلی", color = Color(0xFF9AA4B6), fontSize = 11.sp)
                 }
-                HomeAction("مدیریت فایل‌ها", "عکس، موسیقی، ویدیو، PDF و فونت", Icons.Default.FolderOpen) {
-                    selectedTab = "فایل‌ها"
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeAction("پروژه‌ها", "مدیریت و ادامه کار", Icons.Default.Apps, Modifier.weight(1f)) { selectedTab = "پروژه‌ها" }
+                    HomeAction("فایل‌ها", "رسانه و منابع", Icons.Default.FolderOpen, Modifier.weight(1f)) { selectedTab = "فایل‌ها" }
                 }
-                HomeAction("ویرایشگر بصری", "ساخت صفحه با متن، تصویر و دکمه", Icons.Default.Widgets) {
-                    selectedTab = "ویرایشگر"
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeAction("ویرایشگر", "طراحی بصری صفحه", Icons.Default.Widgets, Modifier.weight(1f)) { selectedTab = "ویرایشگر" }
+                    HomeAction("ساخت و کد", "HTML و پیش‌نمایش", Icons.Default.Code, Modifier.weight(1f)) { selectedTab = "ساخت" }
                 }
-                HomeAction("کدنویسی و پیش‌نمایش", "ویرایش HTML و مشاهده نتیجه", Icons.Default.Code) {
-                    selectedTab = "ساخت"
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { selectedTab = "تنظیمات" },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Box(Modifier.size(40.dp).background(Color(0xFFEAF7F5), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Tune, null, tint = Color(0xFF159887))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("تنظیمات و شخصی‌سازی", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Text("مدیریت فضای کاری و ترجیحات برنامه", color = Color(0xFF8792A8), fontSize = 11.sp)
+                        }
+                        Icon(Icons.Default.ChevronLeft, null, tint = Color(0xFFAAB3C4))
+                    }
                 }
             }
 
             "تنظیمات" -> Column(
-                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC))
-                    .verticalScroll(rememberScrollState()).padding(18.dp),
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC))
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("تنظیمات", color = Color(0xFF17233C), fontSize = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text("مدیریت تجربه و اطلاعات AppStudio", color = Color(0xFF8792A8), fontSize = 13.sp)
+                    Text("مرکز تنظیمات", color = Color(0xFF17233C), fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("مدیریت فضای کاری و ابزارهای برنامه", color = Color(0xFF8792A8), fontSize = 12.sp)
                 }
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(50.dp).background(Brush.linearGradient(listOf(Color(0xFF315FEA), Color(0xFF13A89E))), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(26.dp))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("اپ‌استودیو", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("اندروید من", color = Color(0xFF17233C), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Text("نسخه محلی · بدون نیاز به حساب کاربری", color = Color(0xFF8792A8), fontSize = 11.sp)
                         }
                         Surface(color = Color(0xFFE8F7F2), shape = RoundedCornerShape(20.dp)) {
@@ -1192,8 +1641,8 @@ private fun AppStudioApp() {
                         }
                     }
                 }
-                Text("فضای کاری", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Text("فضای کاری", color = Color(0xFF17233C), fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                     Column {
                         ListItem(headlineContent = { Text("پروژه فعال") }, supportingContent = { Text(activeProject?.name ?: "پروژه‌ای انتخاب نشده است") }, leadingContent = { Icon(Icons.Default.Folder, null, tint = Color(0xFF315FEA)) }, trailingContent = { Icon(Icons.Default.ChevronLeft, null, tint = Color(0xFF8792A8)) }, modifier = Modifier.clickable { selectedTab = "پروژه‌ها" })
                         HorizontalDivider(color = Color(0xFFF0F2F7))
@@ -1202,7 +1651,7 @@ private fun AppStudioApp() {
                         ListItem(headlineContent = { Text("منابع و فایل‌ها") }, supportingContent = { Text("${files.size} فایل ثبت‌شده در فهرست منابع") }, leadingContent = { Icon(Icons.Default.PermMedia, null, tint = Color(0xFF13A89E)) }, trailingContent = { Icon(Icons.Default.ChevronLeft, null, tint = Color(0xFF8792A8)) }, modifier = Modifier.clickable { selectedTab = "فایل‌ها" })
                     }
                 }
-                Text("ابزارها", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("ابزارهای توسعه", color = Color(0xFF17233C), fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column {
                         ListItem(headlineContent = { Text("ویرایشگر بصری") }, supportingContent = { Text("طراحی صفحه با بلوک‌های آماده") }, leadingContent = { Icon(Icons.Default.Widgets, null, tint = Color(0xFF315FEA)) }, modifier = Modifier.clickable { selectedTab = "ویرایشگر" })
@@ -1216,17 +1665,8 @@ private fun AppStudioApp() {
                         })
                     }
                 }
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF))) {
-                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Default.Info, null, tint = Color(0xFF315FEA))
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("درباره ساخت APK", color = Color(0xFF2446B8), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                            Text("AppStudio پروژه Android Studio را به‌صورت ZIP آماده می‌کند. برای ساخت APK و امضای نسخه انتشار، ZIP را در Android Studio باز کنید. ساخت مستقیم APK روی گوشی هنوز در دسترس نیست.", color = Color(0xFF52658F), fontSize = 12.sp, lineHeight = 19.sp)
-                        }
-                    }
-                }
                 Text("اطلاعات نسخه", color = Color(0xFF17233C), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Text("AppStudio · نسخه 0.1.0", color = Color(0xFF8792A8), fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+                Text("اندروید من · نسخه 0.1.0", color = Color(0xFF8792A8), fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
             }
 
             else -> Column(
@@ -1335,7 +1775,7 @@ private fun AppStudioApp() {
                         }
                     }
                     Text(
-                        if (exportLauncherIcon == null) "آیکون پیش‌فرض AppStudio استفاده می‌شود."
+                        if (exportLauncherIcon == null) "آیکون پیش‌فرض اندروید من استفاده می‌شود."
                         else "آیکون سفارشی انتخاب شده و به PNG مربعی ۵۱۲ پیکسل تبدیل می‌شود.",
                         fontSize = 12.sp,
                         color = Color.Gray
@@ -1352,14 +1792,28 @@ private fun AppStudioApp() {
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = exportAppLabel.isNotBlank() && ProjectPackageExporter.isValidPackageId(exportPackageId.trim()) && ProjectPackageExporter.isValidVersionName(exportVersionName) && exportVersionCode.toIntOrNull()?.let { it > 0 } == true,
-                    onClick = {
-                        val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".zip"
-                        showExportDialog = false
-                        projectZipPicker.launch(fileName)
-                    }
-                ) { Text("ساخت فایل ZIP") }
+                val validExportSettings = exportAppLabel.isNotBlank() &&
+                    ProjectPackageExporter.isValidPackageId(exportPackageId.trim()) &&
+                    ProjectPackageExporter.isValidVersionName(exportVersionName) &&
+                    exportVersionCode.toIntOrNull()?.let { it > 0 } == true
+                Column(horizontalAlignment = Alignment.End) {
+                    Button(
+                        enabled = validExportSettings,
+                        onClick = {
+                            val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".apk"
+                            showExportDialog = false
+                            apkOutputPicker.launch(fileName)
+                        }
+                    ) { Text("ساخت APK روی گوشی") }
+                    TextButton(
+                        enabled = validExportSettings,
+                        onClick = {
+                            val fileName = ProjectPackageExporter.safeFileName(exportAppLabel) + ".zip"
+                            showExportDialog = false
+                            projectZipPicker.launch(fileName)
+                        }
+                    ) { Text("دریافت پروژه Android (ZIP)") }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showExportDialog = false }) { Text("انصراف") }
@@ -1395,6 +1849,37 @@ private fun AppStudioApp() {
         )
     }
 
+    buildProgress?.let { progress ->
+        val fraction = if (progress.totalSteps > 0) {
+            (progress.completedSteps.toFloat() / progress.totalSteps).coerceIn(0f, 1f)
+        } else 0f
+        val stageLabel = when (progress.stage) {
+            BuildStage.PREPARE -> "آماده‌سازی پروژه"
+            BuildStage.RESOURCE -> "آماده‌سازی منابع"
+            BuildStage.COMPILE -> "کامپایل کد"
+            BuildStage.DEX -> "تبدیل کد به DEX"
+            BuildStage.PACKAGE -> "بسته‌بندی APK"
+            BuildStage.SIGN -> "امضای APK"
+            BuildStage.INSTALL -> "نصب برنامه"
+        }
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("در حال ساخت APK") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stageLabel)
+                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                    Text("مرحله ${progress.completedSteps.coerceAtMost(progress.totalSteps)} از ${progress.totalSteps}")
+                    Text(
+                        if (progress.state == BuildProgressState.COMPLETED) "این مرحله با موفقیت تمام شد."
+                        else "لطفاً تا پایان ساخت، برنامه را نبندید."
+                    )
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
     notice?.let { text ->
         AlertDialog(
             onDismissRequest = { notice = null },
@@ -1426,9 +1911,9 @@ private fun HomeStatCard(title: String, value: String, icon: androidx.compose.ui
 }
 
 @Composable
-private fun HomeAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun HomeAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1449,22 +1934,91 @@ private fun HomeAction(title: String, subtitle: String, icon: androidx.compose.u
 
 
 @Composable
+private fun VideoPreview(source: String) {
+    var playing by remember(source) { mutableStateOf(false) }
+    val thumbnail by produceState<android.graphics.Bitmap?>(initialValue = null, key1 = source) {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                val path = Uri.parse(source).path ?: return@withContext null
+                retriever.setDataSource(path)
+                retriever.getFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } catch (_: Exception) {
+                null
+            } finally {
+                try { retriever.release() } catch (_: Exception) { }
+            }
+        }
+    }
+    if (playing) {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(180.dp),
+            factory = { viewContext ->
+                android.widget.VideoView(viewContext).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    val controller = android.widget.MediaController(viewContext)
+                    controller.setAnchorView(this)
+                    setMediaController(controller)
+                    tag = source
+                    setVideoURI(Uri.parse(source))
+                    setOnPreparedListener { player -> player.isLooping = false; start() }
+                    setOnCompletionListener { playing = false }
+                }
+            },
+            update = { view -> if (view.tag != source) { view.tag = source; view.setVideoURI(Uri.parse(source)); view.start() } }
+        )
+    } else {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(180.dp)
+                .background(Color(0xFF101827), RoundedCornerShape(12.dp))
+                .clickable { playing = true },
+            contentAlignment = Alignment.Center
+        ) {
+            if (thumbnail != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = thumbnail!!.asImageBitmap(),
+                    contentDescription = "پیش‌نمایش ویدیو",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                )
+            } else {
+                Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
+            }
+            Surface(color = Color(0xCC172033), shape = CircleShape) {
+                Icon(Icons.Default.PlayArrow, contentDescription = "پخش ویدیو", tint = Color.White, modifier = Modifier.padding(10.dp).size(28.dp))
+            }
+        }
+    }
+}
+
+@Composable
 private fun VisualEditorScreen(
     onSyncHtml: () -> Unit,
     blocks: List<CanvasBlock>,
     selectedIndex: Int,
+    previewBaseUrl: String,
+    buttonMedia: List<Pair<String, String>>,
     onPickImage: () -> Unit,
+    onPickVideo: () -> Unit,
+    onPickAudio: () -> Unit,
     onMove: (Int, Int) -> Unit,
     onSelect: (Int) -> Unit,
     onAdd: (String, String) -> Unit,
     onEdit: (Int, String) -> Unit,
     onStyle: (Int, String, String, Int) -> Unit,
+    onButtonConfig: (Int, String, String) -> Unit,
+    onButtonMenuGroup: (Int, String) -> Unit,
+    onButtonConfirmation: (Int, String) -> Unit,
+    onButtonActions: (Int, List<ButtonActionStep>) -> Unit,
     onDelete: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     Column(
-        modifier.background(Color(0xFFF4F6FC)).padding(16.dp),
+        modifier
+            .background(Color(0xFFF5F7FC))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1477,21 +2031,32 @@ private fun VisualEditorScreen(
             }
         }
         Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("افزودن جزء", fontSize = 13.sp, color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("ساخت منوی دکمه‌ای", fontSize = 13.sp, color = Color(0xFF64748B), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Text("برای ساخت فهرست، چند گزینه اضافه کنید؛ هر گزینه به شکل مستطیل جداگانه با فاصله نمایش داده می‌شود.", fontSize = 11.sp, color = Color(0xFF8792A8))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(onClick = { onAdd("عنوان", "عنوان جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    FilledTonalButton(onClick = { onAdd("عنوان", "عنوان جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Default.Title, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("عنوان", fontSize = 12.sp)
                     }
-                    OutlinedButton(onClick = { onAdd("دکمه", "دکمه جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                        Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("دکمه", fontSize = 12.sp)
+                    FilledTonalButton(onClick = { onAdd("دکمه", "دکمه جدید") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("گزینه منو", fontSize = 12.sp)
                     }
-                    OutlinedButton(onClick = onPickImage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    FilledTonalButton(onClick = onPickImage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Icon(Icons.Default.AddPhotoAlternate, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("تصویر", fontSize = 12.sp)
                     }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FilledTonalButton(onClick = onPickVideo, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Icon(Icons.Default.VideoLibrary, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("ویدیو", fontSize = 12.sp)
+                    }
+                    FilledTonalButton(onClick = onPickAudio, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("صوت", fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -1503,15 +2068,15 @@ private fun VisualEditorScreen(
         ) {
             Icon(Icons.Default.Visibility, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("ساخت HTML و مشاهده پیش‌نمایش")
+            Text("اعمال تغییرات و پیش‌نمایش")
         }
         Card(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(23.dp)
         ) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+                Modifier.fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1558,6 +2123,8 @@ private fun VisualEditorScreen(
                                 Icon(when (block.kind) {
                                     "دکمه" -> Icons.Default.SmartButton
                                     "تصویر" -> Icons.Default.Image
+                                    "ویدیو" -> Icons.Default.VideoLibrary
+                                    "صوت" -> Icons.Default.MusicNote
                                     else -> Icons.Default.Title
                                 }, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(8.dp).size(19.dp))
                             }
@@ -1565,6 +2132,10 @@ private fun VisualEditorScreen(
                                 when (block.kind) {
                                     "دکمه" -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "تصویر" -> Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
+                                    "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) {
+                                        VideoPreview(source = previewBaseUrl + ProjectAssets.relativePath(block.text))
+                                    } else Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
+                                    "صوت" -> Text(if (ProjectAssets.isStoredAsset(block.text)) "فایل صوتی ذخیره‌شده · پخش در پیش‌نمایش" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     else -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                 }
                             }
@@ -1611,7 +2182,379 @@ private fun VisualEditorScreen(
                             }
                         }
                     }
-                    if (blocks[selectedIndex].kind != "تصویر") {
+                    if (blocks[selectedIndex].kind == "دکمه") {
+                        var actionExpanded by remember(selectedIndex) { mutableStateOf(false) }
+                        val button = blocks[selectedIndex]
+                        val actions = listOf("none" to "بدون عملکرد", "url" to "بازکردن پیوند اینترنتی", "file" to "بازکردن فایل پروژه", "section" to "رفتن به بخش صفحه", "email" to "ارسال ایمیل", "phone" to "تماس تلفنی", "sms" to "ارسال پیامک", "alert" to "نمایش پیام", "copy" to "کپی متن", "share" to "اشتراک‌گذاری متن", "delay" to "مکث بین مراحل", "toggle" to "نمایش یا مخفی‌کردن بخش", "map" to "نمایش مکان روی نقشه", "back" to "بازگشت به صفحه قبل", "refresh" to "بارگذاری دوباره صفحه")
+                        OutlinedTextField(value = editedText, onValueChange = { editedText = it; onEdit(selectedIndex, it) }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان دکمه") }, singleLine = true, shape = RoundedCornerShape(13.dp))
+                        OutlinedTextField(
+                            value = button.menuGroup,
+                            onValueChange = { onButtonMenuGroup(selectedIndex, it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("نام منو (برای گروه‌بندی دکمه‌ها)") },
+                            supportingText = { Text("دکمه‌هایی با نام منوی یکسان در یک فهرست مستقل قرار می‌گیرند.") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(13.dp)
+                        )
+                        Text("عملکرد هنگام لمس", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Box {
+                            OutlinedButton(onClick = { actionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(actions.firstOrNull { it.first == button.buttonAction }?.second ?: "بدون عملکرد")
+                                Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                            }
+                            DropdownMenu(expanded = actionExpanded, onDismissRequest = { actionExpanded = false }) {
+                                actions.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onButtonConfig(selectedIndex, value, button.buttonTarget); actionExpanded = false }) }
+                            }
+                        }
+                        if (button.buttonAction != "none") {
+                            Text("مراحل بعدی پس از عملکرد اصلی", fontSize = 12.sp, color = Color(0xFF64748B))
+                            button.buttonActions.forEachIndexed { stepIndex, step ->
+                                var stepExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
+                                val stepLabel = actions.firstOrNull { it.first == step.action }?.second ?: "نمایش پیام"
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(Modifier.weight(1f)) {
+                                        OutlinedButton(onClick = { stepExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                            Text("${stepIndex + 2}. $stepLabel")
+                                            Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                        }
+                                        DropdownMenu(expanded = stepExpanded, onDismissRequest = { stepExpanded = false }) {
+                                            actions.filter { it.first !in setOf("none", "file") }.forEach { (value, label) ->
+                                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                    onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(action = value) })
+                                                    stepExpanded = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onButtonActions(selectedIndex, button.buttonActions.toMutableList().apply {
+                                                add(stepIndex - 1, removeAt(stepIndex))
+                                            })
+                                        },
+                                        enabled = stepIndex > 0
+                                    ) { Icon(Icons.Default.KeyboardArrowUp, "انتقال مرحله به بالا") }
+                                    IconButton(
+                                        onClick = {
+                                            onButtonActions(selectedIndex, button.buttonActions.toMutableList().apply {
+                                                add(stepIndex + 1, removeAt(stepIndex))
+                                            })
+                                        },
+                                        enabled = stepIndex < button.buttonActions.lastIndex
+                                    ) { Icon(Icons.Default.KeyboardArrowDown, "انتقال مرحله به پایین") }
+                                    IconButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.filterIndexed { i, _ -> i != stepIndex }) }) {
+                                        Icon(Icons.Default.Delete, "حذف مرحله")
+                                    }
+                                }
+                                var conditionExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
+                                OutlinedButton(onClick = { conditionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(when (step.condition) { "confirm" -> "شرط: تأیید کاربر"; "input_equals" -> "شرط: تطبیق مقدار ورودی"; "input_not_equals" -> "شرط: متفاوت بودن مقدار ورودی"; "input_contains" -> "شرط: شامل بودن عبارت"; "input_not_empty" -> "شرط: ورودی خالی نباشد"; "element_exists" -> "شرط: وجود یک بخش در صفحه"; "element_visible" -> "شرط: قابل مشاهده بودن بخش"; else -> "شرط: همیشه اجرا شود" })
+                                    Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                }
+                                DropdownMenu(expanded = conditionExpanded, onDismissRequest = { conditionExpanded = false }) {
+                                    DropdownMenuItem(text = { Text("همیشه اجرا شود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "always", conditionMessage = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("فقط با تأیید کاربر") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "confirm", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("اگر ورودی با مقدار مشخص برابر بود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_equals", conditionMessage = "مقدار را وارد کنید", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("اگر ورودی با مقدار مشخص برابر نبود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_not_equals", conditionMessage = "مقدار را وارد کنید", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("اگر ورودی شامل عبارت مشخص بود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_contains", conditionMessage = "متن را وارد کنید", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("اگر ورودی خالی نبود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "input_not_empty", conditionMessage = "مقداری وارد کنید", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("اگر بخش موردنظر در صفحه وجود داشت") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "element_exists", conditionMessage = "", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text("اگر بخش موردنظر قابل مشاهده بود") }, onClick = {
+                                        onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(condition = "element_visible", conditionMessage = "", conditionValue = "") })
+                                        conditionExpanded = false
+                                    })
+                                }
+                                if (step.condition == "confirm" || step.condition == "input_equals" || step.condition == "input_not_equals" || step.condition == "input_contains" || step.condition == "input_not_empty") {
+                                    OutlinedTextField(
+                                        value = step.conditionMessage,
+                                        onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionMessage = value) }) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text(if (step.condition == "confirm") "پیام پرسش پیش از این مرحله" else "متن درخواست ورود مقدار") },
+                                        singleLine = true, shape = RoundedCornerShape(13.dp)
+                                    )
+                                }
+                                if (step.condition == "input_equals" || step.condition == "input_not_equals" || step.condition == "input_contains" || step.condition == "element_exists" || step.condition == "element_visible") {
+                                    OutlinedTextField(
+                                        value = step.conditionValue,
+                                        onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionValue = value) }) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text(if (step.condition == "element_exists" || step.condition == "element_visible") "شناسه بخش (ID)" else "مقدار مورد انتظار") },
+                                        singleLine = true, shape = RoundedCornerShape(13.dp)
+                                    )
+                                }
+                                if (step.condition != "always") {
+                                    var falseActionExpanded by remember(selectedIndex, stepIndex) { mutableStateOf(false) }
+                                    Text("در صورت برقرار نبودن شرط", fontSize = 12.sp, color = Color(0xFF64748B))
+                                    Box {
+                                        OutlinedButton(onClick = { falseActionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                            Text(actions.firstOrNull { it.first == step.conditionFalseAction }?.second ?: "بدون عملکرد")
+                                            Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                        }
+                                        DropdownMenu(expanded = falseActionExpanded, onDismissRequest = { falseActionExpanded = false }) {
+                                            actions.filter { it.first !in setOf("file") }.forEach { (value, label) ->
+                                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                    onButtonActions(selectedIndex, button.buttonActions.toMutableList().also {
+                                                        it[stepIndex] = step.copy(conditionFalseAction = value, conditionFalseTarget = if (value == "none") "" else step.conditionFalseTarget)
+                                                    })
+                                                    falseActionExpanded = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                    if (step.conditionFalseAction != "none") {
+                                        OutlinedTextField(
+                                            value = step.conditionFalseTarget,
+                                            onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(conditionFalseTarget = value) }) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("مقصد عملکرد جایگزین") },
+                                            singleLine = true, shape = RoundedCornerShape(13.dp)
+                                        )
+                                    }
+                                }
+                                if (step.condition != "always") {
+                                    Text("مراحل مسیر برقرار بودن شرط (حداکثر ۵ عملکرد)", fontSize = 12.sp, color = Color(0xFF64748B))
+                                    step.conditionTrueActions.forEachIndexed { branchIndex, branchAction ->
+                                        var branchExpanded by remember(selectedIndex, stepIndex, branchIndex) { mutableStateOf(false) }
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Box(Modifier.weight(1f)) {
+                                                OutlinedButton(onClick = { branchExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                                    Text(actions.firstOrNull { it.first == branchAction.action }?.second ?: "نمایش پیام")
+                                                    Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                                }
+                                                DropdownMenu(expanded = branchExpanded, onDismissRequest = { branchExpanded = false }) {
+                                                    actions.filter { it.first !in setOf("none", "file") }.forEach { (value, label) ->
+                                                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                            onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                                list[stepIndex] = step.copy(conditionTrueActions = step.conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(action = value) })
+                                                            })
+                                                            branchExpanded = false
+                                                        })
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = {
+                                                onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                    list[stepIndex] = step.copy(conditionTrueActions = step.conditionTrueActions.filterIndexed { i, _ -> i != branchIndex })
+                                                })
+                                            }) { Icon(Icons.Default.Delete, "حذف عملکرد مسیر بله") }
+                                        }
+                                        OutlinedTextField(
+                                            value = branchAction.target,
+                                            onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = step.copy(conditionTrueActions = step.conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(target = value) })
+                                            }) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("مقصد عملکرد مسیر بله ${branchIndex + 1}") },
+                                            singleLine = true, shape = RoundedCornerShape(13.dp)
+                                        )
+                                        OutlinedButton(
+                                            onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                val current = list[stepIndex].conditionTrueActions
+                                                list[stepIndex] = list[stepIndex].copy(conditionTrueActions = current.toMutableList().also { it[branchIndex] = branchAction.copy(action = if (branchAction.condition == "always") "none" else "alert", condition = if (branchAction.condition == "always") "confirm" else "always", conditionMessage = if (branchAction.condition == "always") "شرط تو در تو را تأیید می‌کنید؟" else "") })
+                                            }) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(if (branchAction.condition == "always") "＋ افزودن شرط تو در تو به این عملکرد" else "حذف شرط تو در تو") }
+                                        if (branchAction.condition != "always") {
+                                            OutlinedTextField(
+                                                value = branchAction.conditionMessage,
+                                                onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                    list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionMessage = value) })
+                                                }) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                label = { Text("متن پرسش شرط تو در تو") },
+                                                singleLine = true, shape = RoundedCornerShape(13.dp)
+                                            )
+                                            Text("عملکردهای مسیر بله شرط تو در تو", fontSize = 11.sp, color = Color(0xFF64748B))
+                                            branchAction.conditionTrueActions.forEachIndexed { nestedIndex, nested ->
+                                                OutlinedTextField(
+                                                    value = nested.target,
+                                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                        list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionTrueActions = branchAction.conditionTrueActions.toMutableList().also { it[nestedIndex] = nested.copy(target = value) }) })
+                                                    }) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("پیام مسیر بله ${nestedIndex + 1}") },
+                                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                                )
+                                            }
+                                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionTrueActions = branchAction.conditionTrueActions + ButtonBranchAction()) })
+                                            }) }, enabled = branchAction.conditionTrueActions.size < 3, modifier = Modifier.fillMaxWidth()) { Text("＋ افزودن عملکرد مسیر بله") }
+                                            Text("عملکردهای مسیر خیر شرط تو در تو", fontSize = 11.sp, color = Color(0xFF64748B))
+                                            branchAction.conditionFalseActions.forEachIndexed { nestedIndex, nested ->
+                                                OutlinedTextField(
+                                                    value = nested.target,
+                                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                        list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionFalseActions = branchAction.conditionFalseActions.toMutableList().also { it[nestedIndex] = nested.copy(target = value) }) })
+                                                    }) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("پیام مسیر خیر ${nestedIndex + 1}") },
+                                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                                )
+                                            }
+                                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = list[stepIndex].copy(conditionTrueActions = list[stepIndex].conditionTrueActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionFalseActions = branchAction.conditionFalseActions + ButtonBranchAction()) })
+                                            }) }, enabled = branchAction.conditionFalseActions.size < 3, modifier = Modifier.fillMaxWidth()) { Text("＋ افزودن عملکرد مسیر خیر") }
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                            list[stepIndex] = step.copy(conditionTrueActions = step.conditionTrueActions + ButtonBranchAction())
+                                        }) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = step.conditionTrueActions.size < 5
+                                    ) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("افزودن عملکرد به مسیر بله") }
+
+                                    Text("مراحل مسیر برقرار نبودن شرط (حداکثر ۵ عملکرد)", fontSize = 12.sp, color = Color(0xFF64748B))
+                                    step.conditionFalseActions.forEachIndexed { branchIndex, branchAction ->
+                                        var branchExpanded by remember(selectedIndex, stepIndex, branchIndex, "false") { mutableStateOf(false) }
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Box(Modifier.weight(1f)) {
+                                                OutlinedButton(onClick = { branchExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                                    Text(actions.firstOrNull { it.first == branchAction.action }?.second ?: "نمایش پیام")
+                                                    Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                                                }
+                                                DropdownMenu(expanded = branchExpanded, onDismissRequest = { branchExpanded = false }) {
+                                                    actions.filter { it.first !in setOf("none", "file") }.forEach { (value, label) ->
+                                                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                            onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                                list[stepIndex] = step.copy(conditionFalseActions = step.conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(action = value) })
+                                                            })
+                                                            branchExpanded = false
+                                                        })
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = {
+                                                onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                    list[stepIndex] = step.copy(conditionFalseActions = step.conditionFalseActions.filterIndexed { i, _ -> i != branchIndex })
+                                                })
+                                            }) { Icon(Icons.Default.Delete, "حذف عملکرد مسیر خیر") }
+                                        }
+                                        OutlinedTextField(
+                                            value = branchAction.target,
+                                            onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = step.copy(conditionFalseActions = step.conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(target = value) })
+                                            }) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("مقصد عملکرد مسیر خیر ${branchIndex + 1}") },
+                                            singleLine = true, shape = RoundedCornerShape(13.dp)
+                                        )
+                                        OutlinedButton(
+                                            onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                val current = list[stepIndex].conditionFalseActions
+                                                list[stepIndex] = list[stepIndex].copy(conditionFalseActions = current.toMutableList().also { it[branchIndex] = branchAction.copy(condition = if (branchAction.condition == "always") "confirm" else "always", conditionMessage = if (branchAction.condition == "always") "شرط تو در تو را تأیید می‌کنید؟" else "") })
+                                            }) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(if (branchAction.condition == "always") "＋ افزودن شرط تو در تو به این عملکرد" else "حذف شرط تو در تو") }
+                                        if (branchAction.condition != "always") {
+                                            OutlinedTextField(
+                                                value = branchAction.conditionMessage,
+                                                onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                    list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionMessage = value) })
+                                                }) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                label = { Text("متن پرسش شرط تو در تو") },
+                                                singleLine = true, shape = RoundedCornerShape(13.dp)
+                                            )
+                                            Text("عملکردهای مسیر بله شرط تو در تو", fontSize = 11.sp, color = Color(0xFF64748B))
+                                            branchAction.conditionTrueActions.forEachIndexed { nestedIndex, nested ->
+                                                OutlinedTextField(
+                                                    value = nested.target,
+                                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                        list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionTrueActions = branchAction.conditionTrueActions.toMutableList().also { it[nestedIndex] = nested.copy(target = value) }) })
+                                                    }) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("پیام مسیر بله ${nestedIndex + 1}") },
+                                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                                )
+                                            }
+                                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionTrueActions = branchAction.conditionTrueActions + ButtonBranchAction()) })
+                                            }) }, enabled = branchAction.conditionTrueActions.size < 3, modifier = Modifier.fillMaxWidth()) { Text("＋ افزودن عملکرد مسیر بله") }
+                                            Text("عملکردهای مسیر خیر شرط تو در تو", fontSize = 11.sp, color = Color(0xFF64748B))
+                                            branchAction.conditionFalseActions.forEachIndexed { nestedIndex, nested ->
+                                                OutlinedTextField(
+                                                    value = nested.target,
+                                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                        list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionFalseActions = branchAction.conditionFalseActions.toMutableList().also { it[nestedIndex] = nested.copy(target = value) }) })
+                                                    }) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    label = { Text("پیام مسیر خیر ${nestedIndex + 1}") },
+                                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                                )
+                                            }
+                                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                                list[stepIndex] = list[stepIndex].copy(conditionFalseActions = list[stepIndex].conditionFalseActions.toMutableList().also { it[branchIndex] = branchAction.copy(conditionFalseActions = branchAction.conditionFalseActions + ButtonBranchAction()) })
+                                            }) }, enabled = branchAction.conditionFalseActions.size < 3, modifier = Modifier.fillMaxWidth()) { Text("＋ افزودن عملکرد مسیر خیر") }
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { list ->
+                                            list[stepIndex] = step.copy(conditionFalseActions = step.conditionFalseActions + ButtonBranchAction())
+                                        }) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = step.conditionFalseActions.size < 5
+                                    ) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("افزودن عملکرد به مسیر خیر") }
+                                }
+                                OutlinedTextField(
+                                    value = step.target,
+                                    onValueChange = { value -> onButtonActions(selectedIndex, button.buttonActions.toMutableList().also { it[stepIndex] = step.copy(target = value) }) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text(if (step.action == "delay") "مدت مکث به میلی‌ثانیه (حداکثر ۳۰٬۰۰۰)" else "مقصد مرحله ${stepIndex + 2}") },
+                                    singleLine = true, shape = RoundedCornerShape(13.dp)
+                                )
+                            }
+                            OutlinedButton(onClick = { onButtonActions(selectedIndex, button.buttonActions + ButtonActionStep("alert", "")) }, modifier = Modifier.fillMaxWidth(), enabled = button.buttonAction != "file" && button.buttonActions.size < 8) {
+                                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("افزودن مرحله بعدی")
+                            }
+                            if (button.buttonAction == "file") Text("برای دکمه‌های فایل، فعلاً فقط همان نمایش رسانه اجرا می‌شود.", fontSize = 11.sp, color = Color(0xFF8792A8))
+                            OutlinedTextField(
+                                value = button.buttonConfirmation,
+                                onValueChange = { onButtonConfirmation(selectedIndex, it) },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("پیام تأیید پیش از اجرای زنجیره (اختیاری)") },
+                                singleLine = true, shape = RoundedCornerShape(13.dp)
+                            )
+                        }
+                        if (button.buttonAction == "file") {
+                            var fileExpanded by remember(selectedIndex) { mutableStateOf(false) }
+                            OutlinedButton(onClick = { fileExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(buttonMedia.firstOrNull { it.second == button.buttonTarget }?.first ?: "انتخاب فایل از کتابخانه رسانه")
+                                Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                            }
+                            DropdownMenu(expanded = fileExpanded, onDismissRequest = { fileExpanded = false }) {
+                                buttonMedia.forEach { (name, reference) ->
+                                    DropdownMenuItem(text = { Text(name) }, onClick = {
+                                        onButtonConfig(selectedIndex, "file", reference)
+                                        fileExpanded = false
+                                    })
+                                }
+                            }
+                            if (buttonMedia.isEmpty()) Text("ابتدا فایل موردنظر را به منابع همین پروژه اضافه کنید.", fontSize = 11.sp, color = Color(0xFF8792A8))
+                        } else if (button.buttonAction != "none") {
+                            OutlinedTextField(value = button.buttonTarget, onValueChange = { onButtonConfig(selectedIndex, button.buttonAction, it) }, modifier = Modifier.fillMaxWidth(), label = { Text(when(button.buttonAction) { "url" -> "نشانی کامل پیوند (https://...)"; "section", "toggle" -> "شناسه بخش مقصد در صفحه"; "email" -> "نشانی ایمیل"; "phone", "sms" -> "شماره تلفن"; "alert" -> "متن پیام نمایشی"; "copy", "share" -> "متن برای کپی یا اشتراک"; "map" -> "آدرس یا نام مکان"; "delay" -> "مدت مکث به میلی‌ثانیه (حداکثر ۳۰٬۰۰۰)"; else -> "مقصد" }) }, singleLine = true, shape = RoundedCornerShape(13.dp))
+                        }
+                    } else if (blocks[selectedIndex].kind !in setOf("تصویر", "ویدیو", "صوت")) {
                         Text("اندازه متن: ${blocks[selectedIndex].fontSize}", fontSize = 12.sp, color = Color(0xFF64748B))
                         Slider(value = blocks[selectedIndex].fontSize.toFloat(), onValueChange = { size ->
                             onStyle(selectedIndex, blocks[selectedIndex].textColor, blocks[selectedIndex].backgroundColor, size.toInt())
@@ -1620,6 +2563,11 @@ private fun VisualEditorScreen(
                     if (blocks[selectedIndex].kind == "تصویر" && (blocks[selectedIndex].text.startsWith("data:image/") || ProjectAssets.isStoredAsset(blocks[selectedIndex].text))) {
                         Text("تصویر داخل پروژه ذخیره شده است.", color = Color(0xFF8792A8), fontSize = 12.sp)
                         OutlinedButton(onClick = onPickImage, shape = RoundedCornerShape(12.dp)) { Text("جایگزینی تصویر") }
+                    } else if (blocks[selectedIndex].kind == "ویدیو" || blocks[selectedIndex].kind == "صوت") {
+                        Text("رسانه داخل منابع پروژه ذخیره شده است.", color = Color(0xFF8792A8), fontSize = 12.sp)
+                        OutlinedButton(onClick = if (blocks[selectedIndex].kind == "ویدیو") onPickVideo else onPickAudio, shape = RoundedCornerShape(12.dp)) {
+                            Text(if (blocks[selectedIndex].kind == "ویدیو") "جایگزینی ویدیو" else "جایگزینی فایل صوتی")
+                        }
                     } else {
                         OutlinedTextField(
                             value = editedText,

@@ -137,7 +137,7 @@ object ProjectPackageExporter {
                         compileSdk 35
                         defaultConfig {
                             applicationId '$packageId'
-                            minSdk 24
+                            minSdk 29
                             targetSdk 35
                             versionCode ${versionCodeInput}
                             versionName '$versionName'
@@ -160,6 +160,7 @@ object ProjectPackageExporter {
                 addText(zip, "app/src/main/AndroidManifest.xml", """
                     <?xml version="1.0" encoding="utf-8"?>
                     <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                        <uses-permission android:name="android.permission.INTERNET" />
                         <application
                             android:label="$appLabel"
                             android:icon="@drawable/ic_launcher"
@@ -356,7 +357,7 @@ object ProjectPackageExporter {
         }
 
         require(appGradle.contains("compileSdk 35") &&
-            appGradle.contains("minSdk 24") &&
+            appGradle.contains("minSdk 29") &&
             appGradle.contains("targetSdk 35")
         ) { "تنظیمات SDK در فایل Gradle خروجی معتبر نیست." }
     }

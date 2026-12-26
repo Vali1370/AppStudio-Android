@@ -24,8 +24,36 @@ data class StudioBlock(
     val text: String,
     val textColor: String = "#172033",
     val backgroundColor: String = "#FFFFFF",
-    val fontSize: Int = 18
+    val fontSize: Int = 18,
+    val buttonAction: String = "none",
+    val buttonTarget: String = "",
+    val menuGroup: String = "",
+    val buttonConfirmation: String = "",
+    val buttonActions: List<ButtonActionStep> = emptyList()
 )
+
+private fun parseProjectBranch(json: JSONObject, depth: Int): ButtonBranchAction {
+    if (depth >= 2) return ButtonBranchAction(json.optString("action", "alert"), json.optString("target", ""))
+    fun children(key: String) = json.optJSONArray(key)?.let { array ->
+        (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { parseProjectBranch(it, depth + 1) } }
+    } ?: emptyList()
+    return ButtonBranchAction(
+        action = json.optString("action", "alert"), target = json.optString("target", ""),
+        condition = json.optString("condition", "always"), conditionMessage = json.optString("conditionMessage", ""),
+        conditionValue = json.optString("conditionValue", ""), conditionFalseAction = json.optString("conditionFalseAction", "none"),
+        conditionFalseTarget = json.optString("conditionFalseTarget", ""),
+        conditionTrueActions = children("conditionTrueActions"), conditionFalseActions = children("conditionFalseActions")
+    )
+}
+private fun projectBranchJson(branch: ButtonBranchAction, depth: Int = 0): JSONObject {
+    val json = JSONObject().put("action", branch.action).put("target", branch.target)
+    if (depth < 2) json.put("condition", branch.condition).put("conditionMessage", branch.conditionMessage)
+        .put("conditionValue", branch.conditionValue).put("conditionFalseAction", branch.conditionFalseAction)
+        .put("conditionFalseTarget", branch.conditionFalseTarget)
+        .put("conditionTrueActions", JSONArray().apply { branch.conditionTrueActions.forEach { put(projectBranchJson(it, depth + 1)) } })
+        .put("conditionFalseActions", JSONArray().apply { branch.conditionFalseActions.forEach { put(projectBranchJson(it, depth + 1)) } })
+    return json
+}
 
 object ProjectRepository {
     private const val PREFS = "appstudio_projects"
@@ -47,7 +75,30 @@ object ProjectRepository {
                         text = block.optString("text", ""),
                         textColor = block.optString("textColor", "#172033"),
                         backgroundColor = block.optString("backgroundColor", "#FFFFFF"),
-                        fontSize = block.optInt("fontSize", 18).coerceIn(10, 48)
+                        fontSize = block.optInt("fontSize", 18).coerceIn(10, 48),
+                        buttonAction = block.optString("buttonAction", "none"),
+                        buttonTarget = block.optString("buttonTarget", ""),
+                        menuGroup = block.optString("menuGroup", ""),
+                        buttonConfirmation = block.optString("buttonConfirmation", ""),
+                        buttonActions = block.optJSONArray("buttonActions")?.let { steps ->
+                            (0 until steps.length()).mapNotNull { stepIndex ->
+                                steps.optJSONObject(stepIndex)?.let { step -> ButtonActionStep(
+                                    step.optString("action", "alert"),
+                                    step.optString("target", ""),
+                                    step.optString("condition", "always"),
+                                    step.optString("conditionMessage", ""),
+                                    step.optString("conditionValue", ""),
+                                    step.optString("conditionFalseAction", "none"),
+                                    step.optString("conditionFalseTarget", ""),
+                                    step.optJSONArray("conditionTrueActions")?.let { actions ->
+                                        (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { parseProjectBranch(it, 0) } }
+                                    } ?: emptyList(),
+                                    step.optJSONArray("conditionFalseActions")?.let { actions ->
+                                        (0 until actions.length()).mapNotNull { i -> actions.optJSONObject(i)?.let { parseProjectBranch(it, 0) } }
+                                    } ?: emptyList()
+                                ) }
+                            }
+                        } ?: emptyList()
                     )
                 }
                 StudioProject(
@@ -77,6 +128,21 @@ object ProjectRepository {
                         .put("textColor", block.textColor)
                         .put("backgroundColor", block.backgroundColor)
                         .put("fontSize", block.fontSize)
+                        .put("buttonAction", block.buttonAction)
+                        .put("buttonTarget", block.buttonTarget)
+                        .put("menuGroup", block.menuGroup)
+                        .put("buttonConfirmation", block.buttonConfirmation)
+                        .put("buttonActions", JSONArray().apply {
+                            block.buttonActions.forEach { step ->
+                                put(JSONObject().put("action", step.action).put("target", step.target)
+                                    .put("condition", step.condition).put("conditionMessage", step.conditionMessage)
+                                    .put("conditionValue", step.conditionValue)
+                                    .put("conditionFalseAction", step.conditionFalseAction)
+                                    .put("conditionFalseTarget", step.conditionFalseTarget)
+                                    .put("conditionTrueActions", JSONArray().apply { step.conditionTrueActions.forEach { put(projectBranchJson(it)) } })
+                                    .put("conditionFalseActions", JSONArray().apply { step.conditionFalseActions.forEach { put(projectBranchJson(it)) } }))
+                            }
+                        })
                 )
             }
             array.put(
@@ -200,7 +266,7 @@ footer{text-align:center;color:#64748b;padding:28px 16px;font-size:13px}
     <p id="greeting" aria-live="polite">منتظر نام شما هستیم.</p>
   </section>
 </main>
-<footer>ساخته‌شده با AppStudio · این متن و همه بخش‌ها قابل ویرایش هستند.</footer>
+<footer>ساخته‌شده با اندروید من · این متن و همه بخش‌ها قابل ویرایش هستند.</footer>
 <script>
 (() => {
   let count = 0;

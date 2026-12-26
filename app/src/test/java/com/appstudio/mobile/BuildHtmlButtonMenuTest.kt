@@ -1,0 +1,72 @@
+package com.appstudio.mobile
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BuildHtmlButtonMenuTest {
+    @Test
+    fun rendersImageOnlyInsideCollapsedButtonSubmenu() {
+        val html = BuildHtmlButtonMenu.render("button-1", "نمایش عکس", "color:#fff", "appstudio-asset:photo.png")
+        assertTrue(html.contains("<details"))
+        assertTrue(html.contains("<summary"))
+        assertTrue(html.contains("نمایش عکس"))
+        assertTrue(html.contains("<img src=\"assets/photo.png\""))
+        assertFalse(html.contains("window.open"))
+    }
+
+    @Test
+    fun rendersVideoAsDedicatedPageTriggerInsteadOfInlinePlayer() {
+        val video = BuildHtmlButtonMenu.render("v1", "ویدیو", "color:#fff", "appstudio-asset:clip.mp4")
+        assertTrue(video.contains("appstudio-video-page-trigger"))
+        assertTrue(video.contains("data-media-src=\"assets/clip.mp4\""))
+        assertTrue(video.contains("window.appStudioOpenVideo(this)"))
+        assertFalse(video.contains("<video"))
+        assertFalse(video.contains("<details"))
+    }
+
+    @Test
+    fun runtimeOpensFullScreenVideoPageAndSupportsBackNavigation() {
+        val script = BuildHtmlButtonMenu.runtimeScript()
+        assertTrue(script.contains("position:fixed;inset:0"))
+        assertTrue(script.contains("video.controls = true"))
+        assertTrue(script.contains("video.play()"))
+        assertTrue(script.contains("new URL(src, document.baseURI)"))
+        assertTrue(script.contains("video.src = resolvedSource"))
+        assertTrue(script.contains("history.pushState"))
+        assertTrue(script.contains("addEventListener('popstate'"))
+        assertTrue(script.contains("closeMediaPage(false)"))
+    }
+
+    @Test
+    fun generatedPreviewIncludesDedicatedVideoPageRuntime() {
+        val html = buildHtmlFromBlocks(
+            listOf(
+                CanvasBlock(
+                    kind = "دکمه",
+                    text = "ویدیو",
+                    buttonAction = "file",
+                    buttonTarget = "appstudio-asset:clip.mp4"
+                )
+            ),
+            "آزمایش"
+        )
+        assertTrue(html.contains("appStudioOpenVideo"))
+        assertTrue(html.contains("history.pushState"))
+        assertTrue(html.contains("data-media-src=" + '"' + "assets/clip.mp4" + '"'))
+    }
+
+    @Test
+    fun rendersAudioControlsInsideCollapsedSubmenu() {
+        val audio = BuildHtmlButtonMenu.render("a1", "موسیقی", "", "appstudio-asset:track.mp3")
+        assertTrue(audio.contains("<audio controls"))
+        assertTrue(audio.contains("<details"))
+    }
+
+    @Test
+    fun rendersPdfUsingNativeViewerRoute() {
+        val html = BuildHtmlButtonMenu.render("pdf1", "جزوه", "", "appstudio-asset:manual.pdf")
+        assertTrue(html.contains("appstudio-pdf://open/assets/manual.pdf"))
+        assertTrue(html.contains("<details"))
+    }
+}
