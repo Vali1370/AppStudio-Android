@@ -1306,20 +1306,29 @@ private fun AppStudioApp() {
                                                 val isProjectMedia = uri.host == "appassets.androidplatform.net" &&
                                                     path.startsWith("/project/") &&
                                                     (path.endsWith(".mp4", ignoreCase = true) || path.endsWith(".webm", ignoreCase = true))
-                                                if (isProjectMedia && projectRoot != null) {
+                                                if (isProjectMedia) {
+                                                    if (projectRoot == null) {
+                                                        android.util.Log.e("AppStudioPreview", "No active project root for media request: $uri")
+                                                        return android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Project Not Found", mapOf("Cache-Control" to "no-store"), "پروژهٔ فعالی برای این ویدیو وجود ندارد.".byteInputStream())
+                                                    }
                                                     return try {
                                                         val relativePath = path.removePrefix("/project/")
                                                         val mediaFile = java.io.File(projectRoot, relativePath).canonicalFile
                                                         val rootPath = projectRoot.canonicalPath
-                                                        if (!mediaFile.isFile || !mediaFile.canonicalPath.startsWith(rootPath + java.io.File.separator)) {
-                                                            null
+                                                        if (!mediaFile.canonicalPath.startsWith(rootPath + java.io.File.separator)) {
+                                                            android.util.Log.e("AppStudioPreview", "Blocked media path outside project: $uri")
+                                                            android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", emptyMap(), ByteArray(0).inputStream())
+                                                        } else if (!mediaFile.isFile || !mediaFile.canRead()) {
+                                                            android.util.Log.e("AppStudioPreview", "Preview media file missing: $mediaFile")
+                                                            android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Media Not Found", emptyMap(), ByteArray(0).inputStream())
                                                         } else {
-                                                            val rangeHeader = request.requestHeaders.entries
-                                                                .firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+                                                            val rangeHeader = request.requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+                                                            android.util.Log.d("AppStudioPreview", "Serving ${mediaFile.name}, ${mediaFile.length()} bytes, method=${request.method}, range=$rangeHeader")
                                                             PreviewMediaResponse.create(mediaFile, rangeHeader)
                                                         }
-                                                    } catch (_: Exception) {
-                                                        null
+                                                    } catch (error: Exception) {
+                                                        android.util.Log.e("AppStudioPreview", "Unable to serve preview media: $uri", error)
+                                                        android.webkit.WebResourceResponse("text/plain", "UTF-8", 500, "Preview Media Error", emptyMap(), ByteArray(0).inputStream())
                                                     }
                                                 }
                                                 return previewAssetLoader?.shouldInterceptRequest(uri)
