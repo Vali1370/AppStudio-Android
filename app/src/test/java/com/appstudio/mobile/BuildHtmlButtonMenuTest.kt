@@ -16,12 +16,30 @@ class BuildHtmlButtonMenuTest {
     }
 
     @Test
-    fun rendersVideoAndAudioControlsInsideSubmenu() {
-        val video = BuildHtmlButtonMenu.render("v1", "ویدیو", "", "appstudio-asset:clip.mp4")
+    fun rendersVideoAsDedicatedPageTriggerInsteadOfInlinePlayer() {
+        val video = BuildHtmlButtonMenu.render("v1", "ویدیو", "color:#fff", "appstudio-asset:clip.mp4")
+        assertTrue(video.contains("appstudio-video-page-trigger"))
+        assertTrue(video.contains("data-media-src=\"assets/clip.mp4\""))
+        assertTrue(video.contains("window.appStudioOpenVideo(this)"))
+        assertFalse(video.contains("<video"))
+        assertFalse(video.contains("<details"))
+    }
+
+    @Test
+    fun runtimeOpensFullScreenVideoPageAndSupportsBackNavigation() {
+        val script = BuildHtmlButtonMenu.runtimeScript()
+        assertTrue(script.contains("position:fixed;inset:0"))
+        assertTrue(script.contains("video.controls = true"))
+        assertTrue(script.contains("video.play()"))
+        assertTrue(script.contains("history.pushState"))
+        assertTrue(script.contains("addEventListener('popstate'"))
+        assertTrue(script.contains("closeMediaPage(false)"))
+    }
+
+    @Test
+    fun rendersAudioControlsInsideCollapsedSubmenu() {
         val audio = BuildHtmlButtonMenu.render("a1", "موسیقی", "", "appstudio-asset:track.mp3")
-        assertTrue(video.contains("<video controls"))
         assertTrue(audio.contains("<audio controls"))
-        assertTrue(video.contains("<details"))
         assertTrue(audio.contains("<details"))
     }
 
