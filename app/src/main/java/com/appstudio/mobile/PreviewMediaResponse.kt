@@ -7,8 +7,8 @@ import java.io.FilterInputStream
 import java.io.InputStream
 
 /**
- * Serves project-local video files to the preview WebView with byte-range support.
- * Chromium uses Range requests for media metadata, seeking and progressive playback.
+ * Serves project-local video files to the preview WebView with explicit media
+ * headers and byte-range support for Chromium metadata reads and seeking.
  */
 internal object PreviewMediaResponse {
     private data class ByteRange(val start: Long, val end: Long)
@@ -22,9 +22,13 @@ internal object PreviewMediaResponse {
         }
         val range = parseRange(rangeHeader, length)
         val headers = linkedMapOf(
+            "Content-Type" to mimeType,
             "Accept-Ranges" to "bytes",
-            "Cache-Control" to "no-cache",
-            "Content-Disposition" to "inline"
+            "Cache-Control" to "no-store",
+            "Content-Disposition" to "inline",
+            // Keep media requests readable when the preview document is hosted
+            // by WebViewAssetLoader's appassets.androidplatform.net origin.
+            "Access-Control-Allow-Origin" to "*"
         )
 
         if (range == null) {
