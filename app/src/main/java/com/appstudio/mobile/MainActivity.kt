@@ -293,7 +293,7 @@ main>button,.appstudio-menu-options>button{display:block;width:100%;min-height:5
 .appstudio-button-submenu{margin-top:8px!important}
 .image-placeholder{padding:10px}
 </style></head>
-<body><main>$content</main></body></html>"""
+<body><main>$content</main>${BuildHtmlButtonMenu.runtimeScript()}</body></html>"""
 }
 private fun parseBranchAction(json: JSONObject, depth: Int): ButtonBranchAction {
     if (depth >= 2) return ButtonBranchAction(json.optString("action", "alert"), json.optString("target", ""))
@@ -1285,14 +1285,14 @@ private fun AppStudioApp() {
                                         .fillMaxHeight(),
                                 factory = { viewContext ->
                                     WebView(viewContext).apply {
-                                        val previewAssetLoader = activeProjectId?.let { projectId ->
+                                        val projectRoot = activeProjectId?.let { projectId ->
+                                            java.io.File(java.io.File(viewContext.filesDir, "projects"), projectId).canonicalFile
+                                        }
+                                        val previewAssetLoader = projectRoot?.let { root ->
                                             WebViewAssetLoader.Builder()
                                                 .addPathHandler(
                                                     "/project/",
-                                                    WebViewAssetLoader.InternalStoragePathHandler(
-                                                        viewContext,
-                                                        java.io.File(java.io.File(viewContext.filesDir, "projects"), projectId)
-                                                    )
+                                                    WebViewAssetLoader.InternalStoragePathHandler(viewContext, root)
                                                 )
                                                 .build()
                                         }
@@ -1301,7 +1301,28 @@ private fun AppStudioApp() {
                                                 view: WebView,
                                                 request: android.webkit.WebResourceRequest
                                             ): android.webkit.WebResourceResponse? {
-                                                return previewAssetLoader?.shouldInterceptRequest(request.url)
+                                                val uri = request.url
+                                                val path = uri.path.orEmpty()
+                                                val isProjectMedia = uri.host == "appassets.androidplatform.net" &&
+                                                    path.startsWith("/project/") &&
+                                                    (path.endsWith(".mp4", ignoreCase = true) || path.endsWith(".webm", ignoreCase = true))
+                                                if (isProjectMedia && projectRoot != null) {
+                                                    return try {
+                                                        val relativePath = path.removePrefix("/project/")
+                                                        val mediaFile = java.io.File(projectRoot, relativePath).canonicalFile
+                                                        val rootPath = projectRoot.canonicalPath
+                                                        if (!mediaFile.isFile || !mediaFile.canonicalPath.startsWith(rootPath + java.io.File.separator)) {
+                                                            null
+                                                        } else {
+                                                            val rangeHeader = request.requestHeaders.entries
+                                                                .firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+                                                            PreviewMediaResponse.create(mediaFile, rangeHeader)
+                                                        }
+                                                    } catch (_: Exception) {
+                                                        null
+                                                    }
+                                                }
+                                                return previewAssetLoader?.shouldInterceptRequest(uri)
                                             }
                                         }
                                         webChromeClient = android.webkit.WebChromeClient()
