@@ -37,6 +37,24 @@ class BuildHtmlButtonMenuTest {
     }
 
     @Test
+    fun generatedPreviewIncludesDedicatedVideoPageRuntime() {
+        val html = buildHtmlFromBlocks(
+            listOf(
+                CanvasBlock(
+                    kind = "دکمه",
+                    text = "ویدیو",
+                    buttonAction = "file",
+                    buttonTarget = "appstudio-asset:clip.mp4"
+                )
+            ),
+            "آزمایش"
+        )
+        assertTrue(html.contains("appStudioOpenVideo"))
+        assertTrue(html.contains("history.pushState"))
+        assertTrue(html.contains("data-media-src=\\"assets/clip.mp4\\""))
+    }
+
+    @Test
     fun rendersAudioControlsInsideCollapsedSubmenu() {
         val audio = BuildHtmlButtonMenu.render("a1", "موسیقی", "", "appstudio-asset:track.mp3")
         assertTrue(audio.contains("<audio controls"))
