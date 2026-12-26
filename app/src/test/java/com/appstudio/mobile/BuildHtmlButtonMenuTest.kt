@@ -51,7 +51,7 @@ class BuildHtmlButtonMenuTest {
         )
         assertTrue(html.contains("appStudioOpenVideo"))
         assertTrue(html.contains("history.pushState"))
-        assertTrue(html.contains("data-media-src=\\"assets/clip.mp4\\""))
+        assertTrue(html.contains("data-media-src=" + '"' + "assets/clip.mp4" + '"'))
     }
 
     @Test
