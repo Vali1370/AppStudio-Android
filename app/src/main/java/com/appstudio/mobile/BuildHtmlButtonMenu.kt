@@ -29,6 +29,19 @@ internal object BuildHtmlButtonMenu {
             """.trimIndent()
         }
 
+        if (extension == "pdf") {
+            val openPdf = "window.location.href='appstudio-pdf://open/$safePath'"
+            val onclick = if (cleanConfirmation.isBlank()) openPdf
+                else "if(window.confirm('$cleanConfirmation')){$openPdf}"
+            return """
+                <button type="button" class="appstudio-pdf-button" id="pdf-button-$safeId"
+                    data-appstudio-pdf="$safePath" onclick="$onclick"
+                    style="$style;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:14px 18px;border-radius:12px">
+                    <span aria-hidden="true">📄</span><span>$buttonText</span>
+                </button>
+            """.trimIndent()
+        }
+
         val confirmHandler = cleanConfirmation.takeIf { it.isNotBlank() }?.let {
             " onclick=\"return window.confirm('$it')\""
         } ?: ""
