@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -46,8 +47,8 @@ internal fun PdfPreviewDialog(file: File, onDismiss: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f),
-            shape = MaterialTheme.shapes.extraLarge,
+            modifier = Modifier.fillMaxSize(),
+            shape = RectangleShape,
             color = MaterialTheme.colorScheme.surface
         ) {
             Column {
@@ -61,7 +62,7 @@ internal fun PdfPreviewDialog(file: File, onDismiss: () -> Unit) {
                         maxLines = 1,
                         style = MaterialTheme.typography.titleMedium
                     )
-                    TextButton(onClick = onDismiss) { Text("بستن") }
+                    TextButton(onClick = onDismiss) { Text("بازگشت") }
                 }
                 Divider()
                 if (pageCount <= 0) {
