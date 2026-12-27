@@ -253,7 +253,23 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): Stri
                     "<button type=\"button\"$handler style=\"$style;border:0;cursor:pointer\">$text</button>"
                 }
             }
-            "تصویر", "ویدیو", "صوت" -> ""
+            "تصویر" -> when {
+                block.text.startsWith("data:image/") ->
+                    "<img src=\"$text\" alt=\"تصویر\" style=\"display:block;max-width:100%;max-height:70vh;height:auto;object-fit:contain;margin:16px auto\">"
+                ProjectAssets.isStoredAsset(block.text) -> {
+                    val source = ProjectAssets.relativePath(block.text).escapeHtml()
+                    "<img src=\"$source\" alt=\"تصویر\" style=\"display:block;max-width:100%;max-height:70vh;height:auto;object-fit:contain;margin:16px auto\">"
+                }
+                else -> ""
+            }
+            "ویدیو" -> if (ProjectAssets.isStoredAsset(block.text)) {
+                val source = ProjectAssets.relativePath(block.text).escapeHtml()
+                "<video controls playsinline preload=\"metadata\" src=\"$source\" style=\"display:block;width:100%;max-width:100%;max-height:70vh;height:auto;object-fit:contain;margin:16px auto;background:#000;border-radius:12px\"></video>"
+            } else ""
+            "صوت" -> if (ProjectAssets.isStoredAsset(block.text)) {
+                val source = ProjectAssets.relativePath(block.text).escapeHtml()
+                "<audio controls preload=\"none\" src=\"$source\" style=\"display:block;width:100%;max-width:560px;margin:16px auto\"></audio>"
+            } else ""
             else -> "<p style=\"$style;white-space:pre-wrap;overflow-wrap:anywhere\">$text</p>"
         }
     }
@@ -526,6 +542,7 @@ private fun AppStudioApp() {
     var showPreview by remember { mutableStateOf(false) }
     var previewDevice by remember { mutableStateOf("موبایل") }
     var previewReloadKey by remember { mutableIntStateOf(0) }
+    var previewPdfFile by remember { mutableStateOf<java.io.File?>(null) }
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
@@ -1297,6 +1314,39 @@ private fun AppStudioApp() {
                                                 .build()
                                         }
                                         webViewClient = object : WebViewClient() {
+                                            override fun shouldOverrideUrlLoading(
+                                                view: WebView,
+                                                request: android.webkit.WebResourceRequest
+                                            ): Boolean {
+                                                val uri = request.url
+                                                if (uri.scheme == "appstudio-pdf" && uri.host == "open") {
+                                                    val root = projectRoot
+                                                    if (root == null) {
+                                                        notice = "پروژهٔ فعالی برای بازکردن PDF وجود ندارد."
+                                                        return true
+                                                    }
+                                                    return try {
+                                                        val relativePath = uri.path.orEmpty().removePrefix("/")
+                                                        val pdfFile = java.io.File(root, relativePath).canonicalFile
+                                                        val rootPath = root.canonicalPath
+                                                        if (pdfFile.canonicalPath.startsWith(rootPath + java.io.File.separator) &&
+                                                            pdfFile.isFile && pdfFile.canRead() &&
+                                                            pdfFile.extension.equals("pdf", ignoreCase = true)
+                                                        ) {
+                                                            previewPdfFile = pdfFile
+                                                        } else {
+                                                            notice = "فایل PDF پیدا نشد یا مسیر آن معتبر نیست."
+                                                        }
+                                                        true
+                                                    } catch (error: Exception) {
+                                                        android.util.Log.e("AppStudioPreview", "PDF_PREVIEW_ERROR url=$uri", error)
+                                                        notice = "بازکردن فایل PDF ناموفق بود."
+                                                        true
+                                                    }
+                                                }
+                                                return false
+                                            }
+
                                             override fun shouldInterceptRequest(
                                                 view: WebView,
                                                 request: android.webkit.WebResourceRequest
@@ -1312,31 +1362,21 @@ private fun AppStudioApp() {
                                                         "AppStudioPreview",
                                                         "MEDIA_REQUEST method=${request.method} url=$uri range=$rangeHeader mainFrame=${request.isForMainFrame} gesture=${request.hasGesture()}"
                                                     )
-                                                    if (projectRoot == null) {
-                                                        android.util.Log.e("AppStudioPreview", "MEDIA_RESPONSE status=404 reason=no_project_root url=$uri")
-                                                        return android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Project Not Found", mapOf("Cache-Control" to "no-store"), "پروژهٔ فعالی برای این ویدیو وجود ندارد.".byteInputStream())
-                                                    }
+                                                    // Use the exact same WebViewAssetLoader path that already serves project images/audio.
+                                                    // This avoids the custom 206/InputStream response path while isolating the video-preview failure.
                                                     return try {
-                                                        val relativePath = path.removePrefix("/project/")
-                                                        val mediaFile = java.io.File(projectRoot, relativePath).canonicalFile
-                                                        val rootPath = projectRoot.canonicalPath
-                                                        if (!mediaFile.canonicalPath.startsWith(rootPath + java.io.File.separator)) {
-                                                            android.util.Log.e("AppStudioPreview", "MEDIA_RESPONSE status=403 reason=outside_project url=$uri")
-                                                            android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", emptyMap(), ByteArray(0).inputStream())
-                                                        } else if (!mediaFile.isFile || !mediaFile.canRead()) {
-                                                            android.util.Log.e("AppStudioPreview", "MEDIA_RESPONSE status=404 reason=file_missing file=$mediaFile")
-                                                            android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Media Not Found", emptyMap(), ByteArray(0).inputStream())
-                                                        } else {
-                                                            val response = PreviewMediaResponse.create(mediaFile, rangeHeader)
-                                                            android.util.Log.i(
-                                                                "AppStudioPreview",
-                                                                "MEDIA_RESPONSE status=${response.statusCode} mime=${response.mimeType} length=${mediaFile.length()} range=$rangeHeader file=${mediaFile.name}"
-                                                            )
-                                                            response
-                                                        }
+                                                        val response = previewAssetLoader?.shouldInterceptRequest(uri)
+                                                        android.util.Log.i(
+                                                            "AppStudioPreview",
+                                                            "MEDIA_ASSET_LOADER_RESPONSE status=${response?.statusCode} mime=${response?.mimeType} headers=${response?.responseHeaders} range=$rangeHeader"
+                                                        )
+                                                        response
                                                     } catch (error: Exception) {
-                                                        android.util.Log.e("AppStudioPreview", "MEDIA_RESPONSE status=500 url=$uri", error)
-                                                        android.webkit.WebResourceResponse("text/plain", "UTF-8", 500, "Preview Media Error", emptyMap(), ByteArray(0).inputStream())
+                                                        android.util.Log.e("AppStudioPreview", "MEDIA_ASSET_LOADER_ERROR url=$uri", error)
+                                                        android.webkit.WebResourceResponse(
+                                                            "text/plain", "UTF-8", 500, "Preview Media Error",
+                                                            emptyMap(), ByteArray(0).inputStream()
+                                                        )
                                                     }
                                                 }
                                                 return previewAssetLoader?.shouldInterceptRequest(uri)
@@ -1924,6 +1964,10 @@ private fun AppStudioApp() {
             },
             confirmButton = {}
         )
+    }
+
+    previewPdfFile?.let { pdfFile ->
+        PdfPreviewDialog(file = pdfFile, onDismiss = { previewPdfFile = null })
     }
 
     notice?.let { text ->
