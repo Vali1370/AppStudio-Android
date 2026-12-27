@@ -91,10 +91,9 @@ private fun PdfPreviewPage(file: File, pageIndex: Int) {
         }
     }
 
-    DisposableEffect(bitmap) {
-        onDispose { bitmap?.recycle() }
-    }
-
+    // Do not recycle a Bitmap while Compose may still be drawing its ImageBitmap.
+    // The draw layer can retain the native bitmap briefly after this item leaves composition;
+    // eager recycle here can crash during GraphicsLayer drawing on some devices.
     if (bitmap == null) {
         Box(
             modifier = Modifier.fillMaxWidth().height(160.dp),
@@ -104,7 +103,7 @@ private fun PdfPreviewPage(file: File, pageIndex: Int) {
         }
     } else {
         Image(
-            bitmap = bitmap!!.asImageBitmap(),
+            bitmap = requireNotNull(bitmap).asImageBitmap(),
             contentDescription = "صفحه " + (pageIndex + 1),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
         )
