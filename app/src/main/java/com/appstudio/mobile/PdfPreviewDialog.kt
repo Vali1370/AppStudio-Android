@@ -129,7 +129,7 @@ private fun renderPdfPage(file: File, pageIndex: Int): Bitmap? {
             val height = (page.height * scale).toInt().coerceAtLeast(1)
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            bitmap
+            return bitmap
         } finally {
             page.close()
         }
