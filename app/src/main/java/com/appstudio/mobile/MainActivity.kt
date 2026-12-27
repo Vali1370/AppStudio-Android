@@ -127,6 +127,41 @@ internal fun htmlSnippetTemplates(): List<Pair<String, String>> = listOf(
 </nav>"""
 )
 
+/**
+ * Converts legacy project-local PDF anchors into the same in-app PDF action used by
+ * newly inserted PDF buttons. This runs at preview time, so old saved/imported HTML
+ * does not need to be edited or re-imported.
+ */
+internal fun normalizeLegacyPdfLinks(document: String): String {
+    val anchorPattern = Regex("""(?is)<a\\b([^>]*)>(.*?)</a\\s*>""")
+    val hrefPattern = Regex("""(?is)\\bhref\\s*=\\s*(['"])(.*?)\\1""")
+    val localPdfName = Regex("""[A-Za-z0-9-]+\\.pdf""", RegexOption.IGNORE_CASE)
+
+    return anchorPattern.replace(document) { anchor ->
+        val attributes = anchor.groupValues[1]
+        val href = hrefPattern.find(attributes)?.groupValues?.get(2)
+            ?.replace("&amp;", "&")
+            ?.trim()
+            ?: return@replace anchor.value
+
+        // Never intercept external web links or non-local URI schemes.
+        if (href.contains("://") || href.startsWith("mailto:", true) ||
+            href.startsWith("tel:", true) || href.startsWith("data:", true) ||
+            href.startsWith("javascript:", true) || href.startsWith("appstudio-pdf:", true)
+        ) return@replace anchor.value
+
+        val localPath = href.substringBefore('?').substringBefore('#')
+            .removePrefix("./").removePrefix("/")
+        val fileName = localPath.substringAfterLast('/')
+        if (!localPdfName.matches(fileName)) return@replace anchor.value
+
+        // Project assets are stored under assets/ regardless of the legacy relative URL.
+        val relativePath = "assets/$fileName"
+        val label = anchor.groupValues[2].ifBlank { "باز کردن PDF: $fileName" }
+        """<button type="button" class="pdf-document-button" data-appstudio-pdf="$relativePath" onclick="window.location.href='appstudio-pdf://open/$relativePath'" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:420px;margin:16px auto;padding:14px 18px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:600;cursor:pointer">$label</button>"""
+    }
+}
+
 internal fun appendHtmlSnippet(document: String, snippet: String): String {
     if (document.isBlank()) {
         return """<!doctype html>
@@ -1444,9 +1479,11 @@ private fun AppStudioApp() {
                                 update = { webView ->
                                     // Render the current visual blocks, not the last manually saved HTML snapshot.
                                     // File-button assignments update canvasBlocks immediately and must appear in preview.
-                                    val content = if (canvasBlocks.isNotEmpty()) {
+                                    val rawContent = if (canvasBlocks.isNotEmpty()) {
                                         buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
                                     } else html
+                                    // Normalize older saved/imported PDF links before WebView renders them.
+                                    val content = normalizeLegacyPdfLinks(rawContent)
                                     // Use the same HTTPS origin handled by WebViewAssetLoader.
                                     // Relative media URLs (assets/name.mp4) then resolve to
                                     // /project/assets/name.mp4 and receive proper byte-range responses.
