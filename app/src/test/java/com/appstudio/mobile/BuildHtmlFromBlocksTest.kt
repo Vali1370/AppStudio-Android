@@ -6,7 +6,7 @@ import org.junit.Test
 
 class BuildHtmlFromBlocksTest {
     @Test
-    fun unassignedImageVideoAndAudioAreNotRenderedOnThePage() {
+    fun rendersStoredImageVideoAndAudioBlocksOnThePreviewPage() {
         val html = buildHtmlFromBlocks(
             listOf(
                 CanvasBlock(kind = "تصویر", text = "appstudio-asset:photo.png"),
@@ -16,13 +16,15 @@ class BuildHtmlFromBlocksTest {
             "آزمایش رسانه"
         )
 
-        assertFalse(html.contains("<img"))
-        assertFalse(html.contains("<video"))
-        assertFalse(html.contains("<audio"))
+        assertTrue(html.contains("<img src=\"assets/photo.png\""))
+        assertTrue(html.contains("<video controls"))
+        assertTrue(html.contains("src=\"assets/clip.mp4\""))
+        assertTrue(html.contains("<audio controls"))
+        assertTrue(html.contains("src=\"assets/track.mp3\""))
     }
 
     @Test
-    fun selectedMediaAppearsOnlyInsideItsCollapsedButtonSubmenu() {
+    fun fileButtonAndVisualVideoBlockBothAppearInTheGeneratedPage() {
         val html = buildHtmlFromBlocks(
             listOf(
                 CanvasBlock(
@@ -40,8 +42,8 @@ class BuildHtmlFromBlocksTest {
         assertTrue(html.contains("data-media-src=" + '"' + "assets/clip.mp4" + '"'))
         assertTrue(html.contains("نمایش ویدیو"))
         assertTrue(html.contains("appStudioOpenVideo"))
-        assertFalse(html.contains("<video controls"))
-        assertFalse(html.substringBefore("appstudio-video-page-trigger").contains("<video"))
+        assertTrue(html.contains("<video controls"))
+        assertTrue(html.contains("src=\"assets/clip.mp4\""))
     }
 
     @Test
