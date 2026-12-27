@@ -67,6 +67,10 @@ class BuildHtmlButtonMenuTest {
     fun rendersPdfUsingNativeViewerRoute() {
         val html = BuildHtmlButtonMenu.render("pdf1", "جزوه", "", "appstudio-asset:manual.pdf")
         assertTrue(html.contains("appstudio-pdf://open/assets/manual.pdf"))
-        assertTrue(html.contains("<details"))
+        assertTrue(html.contains("class=\\"appstudio-pdf-button\\""))
+        assertTrue(html.contains("window.location.href"))
+        assertTrue(html.contains("data-appstudio-pdf=\\"assets/manual.pdf\\""))
+        assertFalse(html.contains("<details"))
+        assertFalse(html.contains("<a class=\\"appstudio-pdf-link\\""))
     }
 }
