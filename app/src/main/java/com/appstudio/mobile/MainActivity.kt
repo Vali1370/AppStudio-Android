@@ -133,9 +133,9 @@ internal fun htmlSnippetTemplates(): List<Pair<String, String>> = listOf(
  * does not need to be edited or re-imported.
  */
 internal fun normalizeLegacyPdfLinks(document: String): String {
-    val anchorPattern = Regex("""(?is)<a\\b([^>]*)>(.*?)</a\\s*>""")
-    val hrefPattern = Regex("""(?is)\\bhref\\s*=\\s*(['"])(.*?)\\1""")
-    val localPdfName = Regex("""[A-Za-z0-9-]+\\.pdf""", RegexOption.IGNORE_CASE)
+    val anchorPattern = Regex("""(?is)<a\b([^>]*)>(.*?)</a\s*>""")
+    val hrefPattern = Regex("""(?is)\bhref\s*=\s*(['"])(.*?)\1""")
+    val localPdfName = Regex("""[A-Za-z0-9-]+\.pdf""", RegexOption.IGNORE_CASE)
 
     return anchorPattern.replace(document) { anchor ->
         val attributes = anchor.groupValues[1]
