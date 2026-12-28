@@ -19,6 +19,19 @@ class BuildHtmlButtonMenuTest {
     }
 
     @Test
+    fun confirmationAndImageLoadingShareOneSummaryClickHandler() {
+        val html = BuildHtmlButtonMenu.render(
+            "button-confirmed", "نمایش عکس", "color:#fff", "appstudio-asset:photo.png",
+            confirmation = "آیا مطمئن هستید؟"
+        )
+        val summary = html.substringAfter("<summary ").substringBefore(">")
+        assertTrue(summary.contains("window.confirm('آیا مطمئن هستید؟')"))
+        assertTrue(summary.contains("data-appstudio-image-src"))
+        assertTrue(summary.contains("new URL("))
+        assertFalse(summary.contains("onclick=", summary.indexOf("onclick=") + 1))
+    }
+
+    @Test
     fun rendersVideoAsDedicatedPageTriggerInsteadOfInlinePlayer() {
         val video = BuildHtmlButtonMenu.render("v1", "ویدیو", "color:#fff", "appstudio-asset:clip.mp4")
         assertTrue(video.contains("appstudio-video-page-trigger"))
