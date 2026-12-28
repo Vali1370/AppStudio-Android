@@ -12,7 +12,8 @@ class BuildHtmlButtonMenuTest {
         assertTrue(html.contains("<summary"))
         assertTrue(html.contains("نمایش عکس"))
         assertTrue(html.contains("data-appstudio-image-src=\"assets/photo.png\""))
-        assertTrue(html.contains("ontoggle=\"if(this.open)"))
+        assertTrue(html.contains("onclick=\"var d=this.parentElement;setTimeout(function()"))
+        assertFalse(html.contains("ontoggle="))
         assertTrue(html.contains("بارگذاری تصویر ناموفق بود."))
         assertFalse(html.contains("window.open"))
     }
