@@ -42,9 +42,16 @@ internal object BuildHtmlButtonMenu {
             """.trimIndent()
         }
 
-        val confirmHandler = cleanConfirmation.takeIf { it.isNotBlank() }?.let {
-            " onclick=\"return window.confirm('$it')\""
-        } ?: ""
+        val summaryClickHandler = buildString {
+            if (cleanConfirmation.isNotBlank()) {
+                append("if(!window.confirm('$cleanConfirmation'))return false;")
+            }
+            append("var d=this.parentElement;setTimeout(function(){")
+            append("var image=d.querySelector('img[data-appstudio-image-src]');")
+            append("if(image&&!image.getAttribute('src')){")
+            append("image.src=new URL(image.getAttribute('data-appstudio-image-src'),document.baseURI).toString();")
+            append("}},0)")
+        }
         val viewer = when (extension) {
             "jpg", "jpeg", "png", "webp", "gif" ->
                 """<img data-appstudio-image-src="$safePath" alt="$safeName" style="display:block;width:auto;max-width:100%;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<p style=&quot;text-align:center;color:#b91c1c&quot;>بارگذاری تصویر ناموفق بود.</p>')">"""
@@ -57,7 +64,7 @@ internal object BuildHtmlButtonMenu {
         }
         return """
             <details class="appstudio-button-menu" id="media-menu-$safeId" style="margin:10px 0">
-              <summary$confirmHandler onclick="var d=this.parentElement;setTimeout(function(){var image=d.querySelector('img[data-appstudio-image-src]');if(image&&!image.getAttribute('src')){image.src=image.getAttribute('data-appstudio-image-src');}},0)" style="$style;border:0;cursor:pointer;list-style:none;display:block">
+              <summary onclick="$summaryClickHandler" style="$style;border:0;cursor:pointer;list-style:none;display:block">
                 $buttonText
               </summary>
               <div class="appstudio-button-submenu" style="margin-top:8px;padding:12px;border:1px solid #dbe3ee;border-radius:12px;background:#fff;overflow:hidden">
