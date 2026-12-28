@@ -47,7 +47,7 @@ internal object BuildHtmlButtonMenu {
         } ?: ""
         val viewer = when (extension) {
             "jpg", "jpeg", "png", "webp", "gif" ->
-                """<img src="$safePath" alt="$safeName" loading="eager" decoding="sync" style="display:block;width:auto;max-width:100%;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px">"""
+                """<img data-appstudio-image-src="$safePath" alt="$safeName" style="display:block;width:auto;max-width:100%;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<p style=&quot;text-align:center;color:#b91c1c&quot;>بارگذاری تصویر ناموفق بود.</p>')">"""
             "mp3", "m4a", "wav", "ogg" ->
                 """<audio controls preload="none" style="display:block;width:100%;max-width:560px;margin:12px auto"><source src="$safePath"></audio>"""
             "pdf" ->
@@ -56,7 +56,7 @@ internal object BuildHtmlButtonMenu {
                 """<a href="$safePath" download="$safeName" rel="noopener">دریافت فایل: $safeName</a>"""
         }
         return """
-            <details class="appstudio-button-menu" id="media-menu-$safeId" style="margin:10px 0">
+            <details class="appstudio-button-menu" id="media-menu-$safeId" style="margin:10px 0" ontoggle="if(this.open){var image=this.querySelector('img[data-appstudio-image-src]');if(image&&!image.getAttribute('src')){image.setAttribute('src',image.getAttribute('data-appstudio-image-src'));}}">
               <summary$confirmHandler style="$style;border:0;cursor:pointer;list-style:none;display:block">
                 $buttonText
               </summary>
