@@ -56,8 +56,8 @@ internal object BuildHtmlButtonMenu {
                 """<a href="$safePath" download="$safeName" rel="noopener">دریافت فایل: $safeName</a>"""
         }
         return """
-            <details class="appstudio-button-menu" id="media-menu-$safeId" style="margin:10px 0" ontoggle="if(this.open){var image=this.querySelector('img[data-appstudio-image-src]');if(image&&!image.getAttribute('src')){image.setAttribute('src',image.getAttribute('data-appstudio-image-src'));}}">
-              <summary$confirmHandler style="$style;border:0;cursor:pointer;list-style:none;display:block">
+            <details class="appstudio-button-menu" id="media-menu-$safeId" style="margin:10px 0">
+              <summary$confirmHandler onclick="var d=this.parentElement;setTimeout(function(){var image=d.querySelector('img[data-appstudio-image-src]');if(image&&!image.getAttribute('src')){image.src=image.getAttribute('data-appstudio-image-src');}},0)" style="$style;border:0;cursor:pointer;list-style:none;display:block">
                 $buttonText
               </summary>
               <div class="appstudio-button-submenu" style="margin-top:8px;padding:12px;border:1px solid #dbe3ee;border-radius:12px;background:#fff;overflow:hidden">
