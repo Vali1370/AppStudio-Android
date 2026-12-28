@@ -28,7 +28,7 @@ class BuildHtmlButtonMenuTest {
         assertTrue(summary.contains("window.confirm('آیا مطمئن هستید؟')"))
         assertTrue(summary.contains("data-appstudio-image-src"))
         assertTrue(summary.contains("new URL("))
-        assertFalse(summary.contains("onclick=", summary.indexOf("onclick=") + 1))
+        assertTrue(summary.split("onclick=").size == 2)
     }
 
     @Test
