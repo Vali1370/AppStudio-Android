@@ -47,7 +47,7 @@ internal object BuildHtmlButtonMenu {
         } ?: ""
         val viewer = when (extension) {
             "jpg", "jpeg", "png", "webp", "gif" ->
-                """<img src="$safePath" alt="$safeName" loading="lazy" style="display:block;max-width:100%;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px">"""
+                """<img src="$safePath" alt="$safeName" loading="eager" decoding="sync" style="display:block;width:auto;max-width:100%;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px">"""
             "mp3", "m4a", "wav", "ogg" ->
                 """<audio controls preload="none" style="display:block;width:100%;max-width:560px;margin:12px auto"><source src="$safePath"></audio>"""
             "pdf" ->
