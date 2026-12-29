@@ -29,6 +29,38 @@ internal object BuildHtmlButtonMenu {
             """.trimIndent()
         }
 
+        if (extension in setOf("jpg", "jpeg", "png", "webp", "gif")) {
+            val onclick = if (cleanConfirmation.isBlank()) {
+                "window.appStudioOpenImage(this)"
+            } else {
+                "if(window.confirm('$cleanConfirmation')){window.appStudioOpenImage(this)}"
+            }
+            return """
+                <button type="button" class="appstudio-image-page-trigger" id="image-menu-$safeId"
+                    data-media-src="$safePath" data-media-title="$safeName"
+                    onclick="$onclick"
+                    style="$style;border:0;cursor:pointer;display:block;width:100%;min-height:50px">
+                    $buttonText
+                </button>
+            """.trimIndent()
+        }
+
+        if (extension in setOf("mp3", "m4a", "wav", "ogg")) {
+            val onclick = if (cleanConfirmation.isBlank()) {
+                "window.appStudioOpenAudio(this)"
+            } else {
+                "if(window.confirm('$cleanConfirmation')){window.appStudioOpenAudio(this)}"
+            }
+            return """
+                <button type="button" class="appstudio-audio-page-trigger" id="audio-menu-$safeId"
+                    data-media-src="$safePath" data-media-title="$safeName"
+                    onclick="$onclick"
+                    style="$style;border:0;cursor:pointer;display:block;width:100%;min-height:50px">
+                    $buttonText
+                </button>
+            """.trimIndent()
+        }
+
         if (extension == "pdf") {
             val openPdf = "window.location.href='appstudio-pdf://open/$safePath'"
             val onclick = if (cleanConfirmation.isBlank()) openPdf
@@ -77,6 +109,8 @@ internal object BuildHtmlButtonMenu {
           window.__appStudioMediaRuntimeLoaded = true;
           var mediaPage = null;
           var activeVideo = null;
+          var activeAudio = null;
+          var activeImage = null;
 
           function closeMediaPage(fromBrowserBack) {
             if (!mediaPage) return;
@@ -85,6 +119,14 @@ internal object BuildHtmlButtonMenu {
             if (activeVideo) {
               try { activeVideo.pause(); activeVideo.removeAttribute('src'); activeVideo.load(); } catch (e) {}
               activeVideo = null;
+            }
+            if (activeAudio) {
+              try { activeAudio.pause(); activeAudio.removeAttribute('src'); activeAudio.load(); } catch (e) {}
+              activeAudio = null;
+            }
+            if (activeImage) {
+              try { activeImage.removeAttribute('src'); } catch (e) {}
+              activeImage = null;
             }
             oldPage.remove();
             if (!fromBrowserBack && window.history.state && window.history.state.appStudioMediaPage) {
@@ -183,6 +225,101 @@ internal object BuildHtmlButtonMenu {
               playback.catch(function () { status.style.display = 'block'; });
             }
           };
+
+          function openDedicatedMediaPage(trigger, kind) {
+            if (!trigger) return;
+            var src = trigger.getAttribute('data-media-src');
+            var title = trigger.getAttribute('data-media-title') || (kind === 'image' ? 'نمایش تصویر' : 'پخش موسیقی');
+            if (!src) return;
+            if (mediaPage) closeMediaPage(true);
+            window.history.pushState({ appStudioMediaPage: true, appStudioMediaKind: kind }, '', window.location.pathname + window.location.search + '#appstudio-' + kind);
+
+            var page = document.createElement('section');
+            page.setAttribute('role', 'dialog');
+            page.setAttribute('aria-modal', 'true');
+            page.setAttribute('aria-label', title);
+            page.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;background:#05070b;color:#fff;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);';
+
+            var header = document.createElement('header');
+            header.style.cssText = 'height:56px;min-height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#111827;border-bottom:1px solid #263244;direction:rtl;';
+            var back = document.createElement('button');
+            back.type = 'button';
+            back.textContent = '‹';
+            back.setAttribute('aria-label', 'بازگشت');
+            back.style.cssText = 'width:42px;height:42px;border:0;border-radius:12px;background:#263244;color:#fff;font-size:30px;line-height:1;cursor:pointer;';
+            back.addEventListener('click', function () { closeMediaPage(false); });
+            var heading = document.createElement('div');
+            heading.textContent = title;
+            heading.style.cssText = 'font:16px Tahoma,Arial,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
+            header.appendChild(back);
+            header.appendChild(heading);
+
+            var status = document.createElement('div');
+            status.textContent = 'در حال بارگذاری…';
+            status.style.cssText = 'padding:12px 16px;text-align:center;color:#e5e7eb;font:13px Tahoma,Arial,sans-serif;';
+            page.appendChild(header);
+
+            if (kind === 'image') {
+              var image = document.createElement('img');
+              image.alt = title;
+              image.style.cssText = 'display:block;width:100%;height:100%;min-height:0;flex:1;object-fit:contain;background:#000;';
+              image.addEventListener('load', function () { status.style.display = 'none'; });
+              image.addEventListener('error', function () {
+                status.textContent = 'بارگذاری تصویر ناموفق بود. مسیر فایل یا فرمت آن را بررسی کنید.';
+                status.style.display = 'block';
+              });
+              page.appendChild(image);
+              page.appendChild(status);
+              activeImage = image;
+              mediaPage = page;
+              document.body.appendChild(page);
+              try {
+                image.src = new URL(src, document.baseURI).toString();
+              } catch (e) {
+                status.textContent = 'مسیر تصویر معتبر نیست.';
+              }
+              return;
+            }
+
+            var audio = document.createElement('audio');
+            audio.controls = true;
+            audio.autoplay = true;
+            audio.preload = 'auto';
+            audio.setAttribute('aria-label', title);
+            audio.style.cssText = 'display:block;width:calc(100% - 32px);max-width:680px;margin:32px auto 16px;';
+            audio.addEventListener('canplay', function () { status.style.display = 'none'; }, { once: true });
+            audio.addEventListener('error', function () {
+              var code = audio.error ? audio.error.code : 'unknown';
+              status.textContent = 'پخش موسیقی ناموفق بود (کد خطا: ' + code + '). فرمت و مسیر فایل را بررسی کنید.';
+              status.style.display = 'block';
+            });
+            var hint = document.createElement('div');
+            hint.textContent = 'برای پخش یا مکث از کنترل‌های موسیقی استفاده کنید.';
+            hint.style.cssText = 'padding:8px 16px;text-align:center;color:#cbd5e1;font:13px Tahoma,Arial,sans-serif;';
+            page.appendChild(audio);
+            page.appendChild(status);
+            page.appendChild(hint);
+            mediaPage = page;
+            activeAudio = audio;
+            document.body.appendChild(page);
+            try {
+              audio.src = new URL(src, document.baseURI).toString();
+            } catch (e) {
+              status.textContent = 'مسیر فایل موسیقی معتبر نیست.';
+              return;
+            }
+            audio.load();
+            var playback = audio.play();
+            if (playback && typeof playback.catch === 'function') {
+              playback.catch(function () {
+                status.textContent = 'برای شروع پخش، دکمهٔ پخش را لمس کنید.';
+                status.style.display = 'block';
+              });
+            }
+          }
+
+          window.appStudioOpenImage = function (trigger) { openDedicatedMediaPage(trigger, 'image'); };
+          window.appStudioOpenAudio = function (trigger) { openDedicatedMediaPage(trigger, 'audio'); };
         })();
         </script>
     """.trimIndent()
