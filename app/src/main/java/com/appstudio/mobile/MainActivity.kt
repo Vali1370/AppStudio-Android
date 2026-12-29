@@ -922,7 +922,7 @@ private fun AppStudioApp() {
             try {
                 val project = projects.firstOrNull { it.id == activeProjectId }
                     ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
-                val current = project.copy(html = html)
+                val current = project.copy(html = html, appSettings = appSettings)
                 val bytes = ProjectPackageExporter.createZip(context, current, exportAppLabel, exportPackageId, exportLauncherIcon, exportVersionName, exportVersionCode.toInt())
                 context.contentResolver.openOutputStream(uri)?.use { output ->
                     output.write(bytes)
