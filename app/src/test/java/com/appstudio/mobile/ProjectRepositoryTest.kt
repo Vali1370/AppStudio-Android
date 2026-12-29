@@ -96,6 +96,58 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun appSettingsSurviveProjectSaveAndReload() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val settings = StudioAppSettings(
+            darkMode = true,
+            fontScale = 1.25f,
+            appSoundEnabled = false,
+            backgroundMusicRef = "appstudio-asset:ambient.mp3",
+            backgroundMusicEnabled = true,
+            backgroundMusicLoop = false,
+            backgroundMusicVolume = 0.35f,
+            showSettingsButton = false
+        )
+        val project = StudioProject(
+            id = projectId,
+            name = "تنظیمات مستقل",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = ProjectRepository.defaultHtml(),
+            blocks = emptyList(),
+            appSettings = settings
+        )
+        ProjectRepository.save(context, listOf(project))
+        val restored = ProjectRepository.load(context).single { it.id == projectId }
+        assertEquals(settings, restored.appSettings)
+    }
+
+    @Test
+    fun standaloneHtmlExportEmbedsBackgroundMusicConfiguredInRuntimeJson() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val payload = "background-music-fixture".toByteArray(Charsets.UTF_8)
+        val reference = ProjectAssets.storeFile(
+            context = context,
+            projectId = projectId,
+            displayName = "ambient.mp3",
+            mimeType = "audio/mpeg",
+            input = java.io.ByteArrayInputStream(payload)
+        )
+        try {
+            val settings = StudioAppSettings(backgroundMusicRef = reference, backgroundMusicEnabled = true)
+            val html = AppStudioRuntimeSettings.inject("<html><body>hello</body></html>", settings, projectId)
+            val exported = ProjectAssets.exportHtml(context, projectId, html)
+            val expected = android.util.Base64.encodeToString(payload, android.util.Base64.NO_WRAP)
+            assertTrue(exported.contains("data:audio/mpeg;base64,$expected"))
+            assertTrue(!exported.contains("assets/ambient.mp3"))
+        } finally {
+            ProjectAssets.deleteProject(context, projectId)
+        }
+    }
+
+    @Test
     fun projectBlockIdsSurviveLocalSaveAndReload() {
         val context = RuntimeEnvironment.getApplication()
         val projectId = java.util.UUID.randomUUID().toString()
