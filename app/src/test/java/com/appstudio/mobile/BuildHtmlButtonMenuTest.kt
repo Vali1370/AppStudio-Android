@@ -6,32 +6,26 @@ import org.junit.Test
 
 class BuildHtmlButtonMenuTest {
     @Test
-    fun rendersImageOnlyInsideCollapsedButtonSubmenu() {
+    fun rendersImageAsDedicatedPageTrigger() {
         val html = BuildHtmlButtonMenu.render("button-1", "نمایش عکس", "color:#fff", "appstudio-asset:photo.png")
-        assertTrue(html.contains("<details"))
-        assertTrue(html.contains("<summary"))
-        assertTrue(html.contains("نمایش عکس"))
-        assertTrue(html.contains("<img src=\"assets/photo.png\""))
-        assertTrue(html.contains("loading=\"eager\""))
-        assertTrue(html.contains("decoding=\"async\""))
-        assertFalse(html.contains("data-appstudio-image-src"))
-        assertTrue(html.contains("<summary onclick=\"\""))
-        assertTrue(html.contains("بارگذاری تصویر ناموفق بود."))
+        assertTrue(html.contains("appstudio-image-page-trigger"))
+        assertTrue(html.contains("data-media-src=\"assets/photo.png\""))
+        assertTrue(html.contains("data-media-title=\"photo.png\""))
+        assertTrue(html.contains("window.appStudioOpenImage(this)"))
+        assertFalse(html.contains("<details"))
+        assertFalse(html.contains("<img"))
         assertFalse(html.contains("window.open"))
     }
 
     @Test
-    fun confirmationRemainsOnSummaryWithoutChangingDirectImageSource() {
+    fun imageConfirmationIsPreservedOnDedicatedPageTrigger() {
         val html = BuildHtmlButtonMenu.render(
             "button-confirmed", "نمایش عکس", "color:#fff", "appstudio-asset:photo.png",
             confirmation = "آیا مطمئن هستید؟"
         )
-        val summary = html.substringAfter("<summary ").substringBefore(">")
-        assertTrue(summary.contains("window.confirm('آیا مطمئن هستید؟')"))
-        assertTrue(html.contains("<img src=\"assets/photo.png\""))
-        assertFalse(summary.contains("new URL("))
-        assertFalse(summary.contains("data-appstudio-image-src"))
-        assertTrue(summary.split("onclick=").size == 2)
+        assertTrue(html.contains("if(window.confirm('آیا مطمئن هستید؟')){window.appStudioOpenImage(this)}"))
+        assertTrue(html.contains("data-media-src=\"assets/photo.png\""))
+        assertFalse(html.contains("<details"))
     }
 
     @Test
@@ -76,10 +70,27 @@ class BuildHtmlButtonMenuTest {
     }
 
     @Test
-    fun rendersAudioControlsInsideCollapsedSubmenu() {
+    fun rendersAudioAsDedicatedPageTrigger() {
         val audio = BuildHtmlButtonMenu.render("a1", "موسیقی", "", "appstudio-asset:track.mp3")
-        assertTrue(audio.contains("<audio controls"))
-        assertTrue(audio.contains("<details"))
+        assertTrue(audio.contains("appstudio-audio-page-trigger"))
+        assertTrue(audio.contains("data-media-src=\"assets/track.mp3\""))
+        assertTrue(audio.contains("window.appStudioOpenAudio(this)"))
+        assertFalse(audio.contains("<audio"))
+        assertFalse(audio.contains("<details"))
+    }
+
+    @Test
+    fun runtimeOpensDedicatedImageAndAudioPagesAndCleansUpPlayback() {
+        val script = BuildHtmlButtonMenu.runtimeScript()
+        assertTrue(script.contains("window.appStudioOpenImage"))
+        assertTrue(script.contains("window.appStudioOpenAudio"))
+        assertTrue(script.contains("object-fit:contain"))
+        assertTrue(script.contains("audio.controls = true"))
+        assertTrue(script.contains("audio.play()"))
+        assertTrue(script.contains("activeAudio.pause()"))
+        assertTrue(script.contains("activeImage.removeAttribute('src')"))
+        assertTrue(script.contains("history.pushState"))
+        assertTrue(script.contains("addEventListener('popstate'"))
     }
 
     @Test
@@ -104,7 +115,7 @@ class BuildHtmlButtonMenuTest {
         assertTrue(previewScript.contains("closeImagePage(false)"))
         assertTrue(previewScript.contains("object-fit:contain"))
         val exportedImage = BuildHtmlButtonMenu.render("img1", "عکس", "", "appstudio-asset:photo.png")
-        assertTrue(exportedImage.contains("<img src=\"assets/photo.png\""))
+        assertTrue(exportedImage.contains("appstudio-image-page-trigger"))
         assertFalse(exportedImage.contains("appStudioPreviewImagePage"))
     }
 }
