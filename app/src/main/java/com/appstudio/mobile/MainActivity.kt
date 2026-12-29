@@ -1388,9 +1388,32 @@ private fun AppStudioApp() {
                                             ): android.webkit.WebResourceResponse? {
                                                 val uri = request.url
                                                 val path = uri.path.orEmpty()
+                                                val isProjectImage = uri.host == "appassets.androidplatform.net" &&
+                                                    path.startsWith("/project/") &&
+                                                    listOf(".jpg", ".jpeg", ".png", ".webp", ".gif").any { path.endsWith(it, ignoreCase = true) }
                                                 val isProjectMedia = uri.host == "appassets.androidplatform.net" &&
                                                     path.startsWith("/project/") &&
                                                     (path.endsWith(".mp4", ignoreCase = true) || path.endsWith(".webm", ignoreCase = true))
+                                                if (isProjectImage) {
+                                                    android.util.Log.i(
+                                                        "AppStudioPreview",
+                                                        "IMAGE_REQUEST method=${request.method} url=$uri mainFrame=${request.isForMainFrame}"
+                                                    )
+                                                    return try {
+                                                        val response = previewAssetLoader?.shouldInterceptRequest(uri)
+                                                        android.util.Log.i(
+                                                            "AppStudioPreview",
+                                                            "IMAGE_ASSET_LOADER_RESPONSE status=${response?.statusCode} mime=${response?.mimeType} url=$uri"
+                                                        )
+                                                        response
+                                                    } catch (error: Exception) {
+                                                        android.util.Log.e("AppStudioPreview", "IMAGE_ASSET_LOADER_ERROR url=$uri", error)
+                                                        android.webkit.WebResourceResponse(
+                                                            "text/plain", "UTF-8", 500, "Preview Image Error",
+                                                            emptyMap(), ByteArray(0).inputStream()
+                                                        )
+                                                    }
+                                                }
                                                 if (isProjectMedia) {
                                                     val rangeHeader = request.requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
                                                     android.util.Log.i(
@@ -1423,10 +1446,16 @@ private fun AppStudioApp() {
                                                 errorResponse: android.webkit.WebResourceResponse
                                             ) {
                                                 val uri = request.url
-                                                if (uri.path.orEmpty().let { it.endsWith(".mp4", true) || it.endsWith(".webm", true) }) {
+                                                val errorPath = uri.path.orEmpty()
+                                                if (errorPath.let { it.endsWith(".mp4", true) || it.endsWith(".webm", true) }) {
                                                     android.util.Log.e(
                                                         "AppStudioPreview",
                                                         "MEDIA_HTTP_ERROR status=${errorResponse.statusCode} reason=${errorResponse.reasonPhrase} url=$uri headers=${errorResponse.responseHeaders}"
+                                                    )
+                                                } else if (listOf(".jpg", ".jpeg", ".png", ".webp", ".gif").any { errorPath.endsWith(it, true) }) {
+                                                    android.util.Log.e(
+                                                        "AppStudioPreview",
+                                                        "IMAGE_HTTP_ERROR status=${errorResponse.statusCode} reason=${errorResponse.reasonPhrase} url=$uri headers=${errorResponse.responseHeaders}"
                                                     )
                                                 }
                                                 super.onReceivedHttpError(view, request, errorResponse)
@@ -1438,10 +1467,16 @@ private fun AppStudioApp() {
                                                 error: android.webkit.WebResourceError
                                             ) {
                                                 val uri = request.url
-                                                if (uri.path.orEmpty().let { it.endsWith(".mp4", true) || it.endsWith(".webm", true) }) {
+                                                val errorPath = uri.path.orEmpty()
+                                                if (errorPath.let { it.endsWith(".mp4", true) || it.endsWith(".webm", true) }) {
                                                     android.util.Log.e(
                                                         "AppStudioPreview",
                                                         "MEDIA_LOAD_ERROR code=${error.errorCode} description=${error.description} url=$uri"
+                                                    )
+                                                } else if (listOf(".jpg", ".jpeg", ".png", ".webp", ".gif").any { errorPath.endsWith(it, true) }) {
+                                                    android.util.Log.e(
+                                                        "AppStudioPreview",
+                                                        "IMAGE_LOAD_ERROR code=${error.errorCode} description=${error.description} url=$uri"
                                                     )
                                                 }
                                                 super.onReceivedError(view, request, error)
