@@ -42,19 +42,14 @@ internal object BuildHtmlButtonMenu {
             """.trimIndent()
         }
 
-        val summaryClickHandler = buildString {
-            if (cleanConfirmation.isNotBlank()) {
-                append("if(!window.confirm('$cleanConfirmation'))return false;")
-            }
-            append("var d=this.parentElement;setTimeout(function(){")
-            append("var image=d.querySelector('img[data-appstudio-image-src]');")
-            append("if(image&&!image.getAttribute('src')){")
-            append("image.src=new URL(image.getAttribute('data-appstudio-image-src'),document.baseURI).toString();")
-            append("}},0)")
+        val summaryClickHandler = if (cleanConfirmation.isBlank()) {
+            ""
+        } else {
+            "if(!window.confirm('$cleanConfirmation'))return false;"
         }
         val viewer = when (extension) {
             "jpg", "jpeg", "png", "webp", "gif" ->
-                """<img data-appstudio-image-src="$safePath" alt="$safeName" style="display:block;width:auto;max-width:100%;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<p style=&quot;text-align:center;color:#b91c1c&quot;>بارگذاری تصویر ناموفق بود.</p>')">"""
+                """<img src="$safePath" alt="$safeName" loading="eager" decoding="async" style="display:block;width:auto;max-width:100%;max-height:65vh;height:auto;object-fit:contain;margin:12px auto;border-radius:10px" onerror="this.insertAdjacentHTML('afterend','<p style=&quot;text-align:center;color:#b91c1c&quot;>بارگذاری تصویر ناموفق بود.</p>')">"""
             "mp3", "m4a", "wav", "ogg" ->
                 """<audio controls preload="none" style="display:block;width:100%;max-width:560px;margin:12px auto"><source src="$safePath"></audio>"""
             "pdf" ->
