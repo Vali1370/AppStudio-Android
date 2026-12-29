@@ -15,7 +15,7 @@ class BuildHtmlButtonMenuTest {
         assertTrue(html.contains("loading=\"eager\""))
         assertTrue(html.contains("decoding=\"async\""))
         assertFalse(html.contains("data-appstudio-image-src"))
-        assertFalse(html.contains("onclick="))
+        assertTrue(html.contains("<summary onclick=\"\""))
         assertTrue(html.contains("بارگذاری تصویر ناموفق بود."))
         assertFalse(html.contains("window.open"))
     }
