@@ -11,23 +11,26 @@ class BuildHtmlButtonMenuTest {
         assertTrue(html.contains("<details"))
         assertTrue(html.contains("<summary"))
         assertTrue(html.contains("نمایش عکس"))
-        assertTrue(html.contains("data-appstudio-image-src=\"assets/photo.png\""))
-        assertTrue(html.contains("onclick=\"var d=this.parentElement;setTimeout(function()"))
-        assertFalse(html.contains("ontoggle="))
+        assertTrue(html.contains("<img src=\"assets/photo.png\""))
+        assertTrue(html.contains("loading=\"eager\""))
+        assertTrue(html.contains("decoding=\"async\""))
+        assertFalse(html.contains("data-appstudio-image-src"))
+        assertFalse(html.contains("onclick="))
         assertTrue(html.contains("بارگذاری تصویر ناموفق بود."))
         assertFalse(html.contains("window.open"))
     }
 
     @Test
-    fun confirmationAndImageLoadingShareOneSummaryClickHandler() {
+    fun confirmationRemainsOnSummaryWithoutChangingDirectImageSource() {
         val html = BuildHtmlButtonMenu.render(
             "button-confirmed", "نمایش عکس", "color:#fff", "appstudio-asset:photo.png",
             confirmation = "آیا مطمئن هستید؟"
         )
         val summary = html.substringAfter("<summary ").substringBefore(">")
         assertTrue(summary.contains("window.confirm('آیا مطمئن هستید؟')"))
-        assertTrue(summary.contains("data-appstudio-image-src"))
-        assertTrue(summary.contains("new URL("))
+        assertTrue(html.contains("<img src=\"assets/photo.png\""))
+        assertFalse(summary.contains("new URL("))
+        assertFalse(summary.contains("data-appstudio-image-src"))
         assertTrue(summary.split("onclick=").size == 2)
     }
 
