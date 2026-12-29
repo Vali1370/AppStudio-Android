@@ -92,4 +92,19 @@ class BuildHtmlButtonMenuTest {
         assertFalse(html.contains("<details"))
         assertFalse(html.contains("<a class=" + '"' + "appstudio-pdf-link" + '"'))
     }
+
+    @Test
+    fun previewImageOpensDedicatedPageWithoutChangingExportedMenuMarkup() {
+        val previewScript = previewImagePageScript()
+        assertTrue(previewScript.contains("details.appstudio-button-menu > summary"))
+        assertTrue(previewScript.contains("appStudioPreviewImagePage"))
+        assertTrue(previewScript.contains("new URL(src, document.baseURI)"))
+        assertTrue(previewScript.contains("history.pushState"))
+        assertTrue(previewScript.contains("addEventListener('popstate'"))
+        assertTrue(previewScript.contains("closeImagePage(false)"))
+        assertTrue(previewScript.contains("object-fit:contain"))
+        val exportedImage = BuildHtmlButtonMenu.render("img1", "عکس", "", "appstudio-asset:photo.png")
+        assertTrue(exportedImage.contains("<img src=\"assets/photo.png\""))
+        assertFalse(exportedImage.contains("appStudioPreviewImagePage"))
+    }
 }
