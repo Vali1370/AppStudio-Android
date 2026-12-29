@@ -27,7 +27,8 @@ object ProjectPackageExporter {
         require(isValidVersionName(versionName)) { "نام نسخه فقط می‌تواند شامل حروف لاتین، عدد، نقطه، خط تیره و + باشد (حداکثر ۳۲ نویسه)." }
         require(versionCodeInput > 0) { "کد نسخه باید عدد صحیح مثبت باشد." }
         val safeLabel = appLabelInput.trim().ifBlank { project.name }.take(40)
-        val html = ProjectAssets.exportHtml(context, project.id, project.html)
+        val configuredHtml = AppStudioRuntimeSettings.inject(project.html, project.appSettings, project.id)
+        val html = ProjectAssets.exportHtml(context, project.id, configuredHtml)
         val assetEntries = ProjectAssets.exportEntries(context, project.id)
         val manifest = JSONObject()
             .put("format", "appstudio-android-project")

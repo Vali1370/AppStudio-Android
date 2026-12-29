@@ -339,7 +339,7 @@ $snippet
     }
 }
 
-internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String): String {
+internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String, appSettings: StudioAppSettings = StudioAppSettings(), settingsKey: String = "app"): String {
     val safeTitle = title.escapeHtml()
     fun renderBlock(block: CanvasBlock): String {
         val text = block.text.escapeHtml()
@@ -498,7 +498,7 @@ main>button,.appstudio-menu-options>button{display:block;width:100%;min-height:5
 .appstudio-button-submenu{margin-top:8px!important}
 .image-placeholder{padding:10px}
 </style></head>
-<body><main>$content</main>${BuildHtmlButtonMenu.runtimeScript()}</body></html>"""
+<body><main>$content</main>${BuildHtmlButtonMenu.runtimeScript()}${AppStudioRuntimeSettings.inject("", appSettings, settingsKey)}</body></html>"""
 }
 private fun parseBranchAction(json: JSONObject, depth: Int): ButtonBranchAction {
     if (depth >= 2) return ButtonBranchAction(json.optString("action", "alert"), json.optString("target", ""))
@@ -732,7 +732,9 @@ private fun AppStudioApp() {
     var previewDevice by remember { mutableStateOf("موبایل") }
     var previewReloadKey by remember { mutableIntStateOf(0) }
     var previewPdfFile by remember { mutableStateOf<java.io.File?>(null) }
+    var selectingBackgroundMusic by remember { mutableStateOf(false) }
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
+    var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
             CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions)
@@ -752,14 +754,27 @@ private fun AppStudioApp() {
                 block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions
             )
         }
-        ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks))
+        ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
         projects = ProjectRepository.load(context)
+    }
+
+    fun saveAppSettings(updated: StudioAppSettings) {
+        appSettings = updated.copy(
+            fontScale = updated.fontScale.coerceIn(0.8f, 1.4f),
+            backgroundMusicVolume = updated.backgroundMusicVolume.coerceIn(0f, 1f)
+        )
+        val updatedHtml = if (canvasBlocks.isNotEmpty()) {
+            buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "برنامه من", appSettings, activeProjectId ?: "app")
+        } else html
+        html = updatedHtml
+        persistWorkspace(updatedHtml = updatedHtml)
     }
 
     fun openProject(project: StudioProject) {
         activeProjectId = project.id
         files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
+        appSettings = project.appSettings
         canvasBlocks = project.blocks.map {
             CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions)
         }
@@ -845,15 +860,27 @@ private fun AppStudioApp() {
                 val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.takeIf { it.isNotBlank() } ?: "audio.mp3"
                 val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("خواندن فایل صوتی ممکن نشد.")
                 val ref = ProjectAssets.storeFile(context, projectId, name, mime, stream)
-                val replacing = selectedBlock in canvasBlocks.indices && canvasBlocks[selectedBlock].kind == "صوت"
-                val old = if (replacing) canvasBlocks[selectedBlock].text else null
-                val next = if (replacing) canvasBlocks.toMutableList().also { it[selectedBlock] = it[selectedBlock].copy(text = ref) } else canvasBlocks + CanvasBlock("صوت", ref)
-                if (old != null) ProjectAssets.deleteAsset(context, projectId, old)
-                canvasBlocks = next
-                if (!replacing) selectedBlock = next.lastIndex
-                saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
-                notice = "فایل صوتی به طراحی اضافه شد."
-            } catch (error: Exception) { notice = error.localizedMessage ?: "افزودن فایل صوتی ناموفق بود." }
+                if (selectingBackgroundMusic) {
+                    saveAppSettings(appSettings.copy(backgroundMusicRef = ref, backgroundMusicEnabled = true))
+                    selectingBackgroundMusic = false
+                    notice = "موسیقی زمینه به پروژه اضافه شد."
+                } else {
+                    val replacing = selectedBlock in canvasBlocks.indices && canvasBlocks[selectedBlock].kind == "صوت"
+                    val old = if (replacing) canvasBlocks[selectedBlock].text else null
+                    val next = if (replacing) canvasBlocks.toMutableList().also { it[selectedBlock] = it[selectedBlock].copy(text = ref) } else canvasBlocks + CanvasBlock("صوت", ref)
+                    if (old != null) ProjectAssets.deleteAsset(context, projectId, old)
+                    canvasBlocks = next
+                    if (!replacing) selectedBlock = next.lastIndex
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                    notice = "فایل صوتی به طراحی اضافه شد."
+                }
+            } catch (error: Exception) {
+                selectingBackgroundMusic = false
+                notice = error.localizedMessage ?: "افزودن فایل صوتی ناموفق بود."
+            }
+        } else {
+            selectingBackgroundMusic = false
         }
     }
 
@@ -863,7 +890,8 @@ private fun AppStudioApp() {
         if (uri != null) {
             try {
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                    it.write(activeProjectId?.let { id -> ProjectAssets.exportHtml(context, id, html) } ?: html)
+                    val settingsHtml = AppStudioRuntimeSettings.inject(html, appSettings, activeProjectId ?: "app")
+                    it.write(activeProjectId?.let { id -> ProjectAssets.exportHtml(context, id, settingsHtml) } ?: settingsHtml)
                 }
                 notice = "فایل HTML با موفقیت ذخیره شد."
             } catch (error: Exception) {
@@ -1055,12 +1083,13 @@ private fun AppStudioApp() {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("فایل‌ها", "برنامه", "ویرایشگر", "پرداخت", "تبلیغات", "ساخت").forEach { tab ->
+                    listOf("فایل‌ها", "برنامه", "ویرایشگر", "تنظیمات اپ", "پرداخت", "تبلیغات", "ساخت").forEach { tab ->
                         val active = selectedTab == tab
                         val tabIcon = when (tab) {
                             "فایل‌ها" -> Icons.Default.FolderOpen
                             "برنامه" -> Icons.Default.Apps
                             "ویرایشگر" -> Icons.Default.Widgets
+                            "تنظیمات اپ" -> Icons.Default.Settings
                             "پرداخت" -> Icons.Default.AccountBalanceWallet
                             "تبلیغات" -> Icons.Default.Campaign
                             else -> Icons.Default.Code
@@ -1099,7 +1128,7 @@ private fun AppStudioApp() {
                         else -> Icons.Default.Settings
                     }
                     NavigationBarItem(
-                        selected = if (label == "خانه") selectedTab !in listOf("پروژه‌ها", "برنامه", "تنظیمات") else selectedTab == label,
+                        selected = if (label == "خانه") selectedTab !in listOf("پروژه‌ها", "برنامه", "تنظیمات", "تنظیمات اپ") else selectedTab == label,
                         onClick = { selectedTab = label },
                         icon = { Icon(icon, contentDescription = label) },
                         label = { Text(label) }
@@ -1342,7 +1371,7 @@ private fun AppStudioApp() {
 
             "ویرایشگر" -> VisualEditorScreen(
                 onSyncHtml = {
-                    html = buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "برنامه من")
+                    html = buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "برنامه من", appSettings, activeProjectId ?: "app")
                     persistWorkspace(updatedHtml = html)
                     selectedTab = "ساخت"
                     showPreview = true
@@ -1429,6 +1458,79 @@ private fun AppStudioApp() {
                 },
                 modifier = Modifier.fillMaxSize().padding(padding)
             )
+
+            "تنظیمات اپ" -> Column(
+                Modifier.fillMaxSize().padding(padding).background(Color(0xFFF5F7FC))
+                    .verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("تنظیمات اپلیکیشن خروجی", color = Color(0xFF17233C), fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(activeProject?.name ?: "ابتدا یک پروژه انتخاب کنید", color = Color(0xFF8792A8), fontSize = 12.sp)
+                if (activeProject == null) {
+                    Text("برای ویرایش تنظیمات، ابتدا یک پروژه بسازید یا انتخاب کنید.")
+                } else {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("ظاهر برنامه", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF17233C))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("حالت تاریک")
+                                    Text("کاربر می‌تواند در تنظیمات اپ خروجی آن را تغییر دهد.", fontSize = 11.sp, color = Color.Gray)
+                                }
+                                Switch(checked = appSettings.darkMode, onCheckedChange = { saveAppSettings(appSettings.copy(darkMode = it)) })
+                            }
+                            Text("اندازه نوشته: ${(appSettings.fontScale * 100).toInt()}%")
+                            Slider(value = appSettings.fontScale, onValueChange = { saveAppSettings(appSettings.copy(fontScale = it)) }, valueRange = 0.8f..1.4f)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("نمایش دکمه تنظیمات در اپ خروجی")
+                                    Text("دکمه چرخ‌دنده برای بازکردن تنظیمات داخل برنامه.", fontSize = 11.sp, color = Color.Gray)
+                                }
+                                Switch(checked = appSettings.showSettingsButton, onCheckedChange = { saveAppSettings(appSettings.copy(showSettingsButton = it)) })
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("صدای رسانه‌های داخل برنامه")
+                                    Text("این گزینه صدای فایل‌های صوتی و ویدیویی صفحه را کنترل می‌کند.", fontSize = 11.sp, color = Color.Gray)
+                                }
+                                Switch(checked = appSettings.appSoundEnabled, onCheckedChange = { saveAppSettings(appSettings.copy(appSoundEnabled = it)) })
+                            }
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("موسیقی زمینه", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF17233C))
+                            Text(if (appSettings.backgroundMusicRef.isBlank()) "هنوز فایلی انتخاب نشده است." else "فایل انتخاب‌شده: ${ProjectAssets.relativePath(appSettings.backgroundMusicRef).substringAfterLast('/')}", fontSize = 12.sp, color = Color.Gray)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { selectingBackgroundMusic = true; visualAudioPicker.launch("audio/*") }) {
+                                    Icon(Icons.Default.MusicNote, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (appSettings.backgroundMusicRef.isBlank()) "انتخاب موسیقی" else "تغییر موسیقی")
+                                }
+                                if (appSettings.backgroundMusicRef.isNotBlank()) {
+                                    OutlinedButton(onClick = { saveAppSettings(appSettings.copy(backgroundMusicRef = "", backgroundMusicEnabled = false)) }) { Text("حذف انتخاب") }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("فعال‌بودن موسیقی زمینه", Modifier.weight(1f))
+                                Switch(checked = appSettings.backgroundMusicEnabled && appSettings.backgroundMusicRef.isNotBlank(), onCheckedChange = { saveAppSettings(appSettings.copy(backgroundMusicEnabled = it && appSettings.backgroundMusicRef.isNotBlank())) }, enabled = appSettings.backgroundMusicRef.isNotBlank())
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("تکرار خودکار", Modifier.weight(1f))
+                                Switch(checked = appSettings.backgroundMusicLoop, onCheckedChange = { saveAppSettings(appSettings.copy(backgroundMusicLoop = it)) }, enabled = appSettings.backgroundMusicRef.isNotBlank())
+                            }
+                            Text("بلندی صدا: ${(appSettings.backgroundMusicVolume * 100).toInt()}%")
+                            Slider(value = appSettings.backgroundMusicVolume, onValueChange = { saveAppSettings(appSettings.copy(backgroundMusicVolume = it)) }, valueRange = 0f..1f, enabled = appSettings.backgroundMusicRef.isNotBlank())
+                            Text("به‌دلیل محدودیت مرورگرها، پخش موسیقی پس از اولین لمس کاربر آغاز می‌شود؛ با رفتن برنامه به پس‌زمینه متوقف و پس از بازگشت قابل ادامه است.", fontSize = 11.sp, color = Color.Gray, lineHeight = 17.sp)
+                        }
+                    }
+                    OutlinedButton(onClick = { saveAppSettings(StudioAppSettings()) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("بازنشانی تنظیمات پروژه")
+                    }
+                }
+            }
 
             "ساخت" -> {
                 if (showPreview) {
@@ -1669,10 +1771,12 @@ private fun AppStudioApp() {
                                     // Render the current visual blocks, not the last manually saved HTML snapshot.
                                     // File-button assignments update canvasBlocks immediately and must appear in preview.
                                     val rawContent = if (canvasBlocks.isNotEmpty()) {
-                                        buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
+                                        buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش", appSettings, activeProjectId ?: "app")
                                     } else html
                                     // Normalize older saved/imported PDF links before WebView renders them.
-                                    val normalizedContent = normalizeLegacyPdfLinks(rawContent)
+                                    val normalizedContent = AppStudioRuntimeSettings.inject(
+                                        normalizeLegacyPdfLinks(rawContent), appSettings, activeProjectId ?: "app"
+                                    )
                                     // DOM diagnostics are injected only into the in-app preview, never exported HTML/APKs.
                                     val content = if (activeProjectId != null) {
                                         appendHtmlSnippet(normalizedContent, previewImageDiagnosticsScript() + previewImagePageScript())

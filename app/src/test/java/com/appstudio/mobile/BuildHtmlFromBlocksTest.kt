@@ -24,6 +24,30 @@ class BuildHtmlFromBlocksTest {
     }
 
     @Test
+    fun generatedPageIncludesProjectScopedSettingsAndBackgroundMusicRuntime() {
+        val html = buildHtmlFromBlocks(
+            emptyList(),
+            "تنظیمات آزمایش",
+            StudioAppSettings(
+                backgroundMusicRef = "appstudio-asset:ambient.mp3",
+                backgroundMusicEnabled = true,
+                backgroundMusicLoop = true,
+                backgroundMusicVolume = 0.4f
+            ),
+            "project-settings-test"
+        )
+
+        assertTrue(html.contains("assets/ambient.mp3"))
+        assertTrue(html.contains("musicEnabled"))
+        assertTrue(html.contains("musicLoop"))
+        assertTrue(html.contains("appstudio-user-settings-v1:"))
+        assertTrue(html.contains("project-settings-test"))
+        assertTrue(html.contains("appstudio-settings-panel"))
+        assertTrue(html.contains("appstudio:media-open"))
+        assertTrue(html.contains("appstudio:media-closed"))
+    }
+
+    @Test
     fun fileButtonAndVisualVideoBlockBothAppearInTheGeneratedPage() {
         val html = buildHtmlFromBlocks(
             listOf(

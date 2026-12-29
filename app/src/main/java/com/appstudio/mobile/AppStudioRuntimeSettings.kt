@@ -1,0 +1,143 @@
+package com.appstudio.mobile
+
+import org.json.JSONObject
+
+/** Project-specific runtime settings shared by preview and exported web apps. */
+internal object AppStudioRuntimeSettings {
+    private const val START_MARKER = "<!--APPSTUDIO_SETTINGS_START-->"
+    private const val END_MARKER = "<!--APPSTUDIO_SETTINGS_END-->"
+
+    fun inject(html: String, settings: StudioAppSettings, settingsKey: String = "app"): String {
+        val clean = html.replace(Regex("(?s)" + Regex.escape(START_MARKER) + ".*?" + Regex.escape(END_MARKER)), "")
+        val script = START_MARKER + runtimeScript(settings, settingsKey) + END_MARKER
+        val bodyEnd = clean.lastIndexOf("</body>", ignoreCase = true)
+        return if (bodyEnd >= 0) clean.substring(0, bodyEnd) + script + clean.substring(bodyEnd) else clean + script
+    }
+
+    fun runtimeScript(settings: StudioAppSettings, settingsKey: String = "app"): String {
+        val musicPath = if (ProjectAssets.isStoredAsset(settings.backgroundMusicRef)) {
+            ProjectAssets.relativePath(settings.backgroundMusicRef)
+        } else ""
+        val config = JSONObject()
+            .put("darkMode", settings.darkMode)
+            .put("fontScale", settings.fontScale.coerceIn(0.8f, 1.4f).toDouble())
+            .put("appSoundEnabled", settings.appSoundEnabled)
+            .put("musicSrc", musicPath)
+            .put("musicEnabled", settings.backgroundMusicEnabled && musicPath.isNotBlank())
+            .put("musicLoop", settings.backgroundMusicLoop)
+            .put("musicVolume", settings.backgroundMusicVolume.coerceIn(0f, 1f).toDouble())
+            .put("showSettingsButton", settings.showSettingsButton)
+            .put("settingsKey", settingsKey)
+            .toString()
+
+        return """
+<script>
+(function () {
+  'use strict';
+  if (window.__appStudioSettingsRuntime) return;
+  window.__appStudioSettingsRuntime = true;
+  var defaults = $config;
+  var storageKey = 'appstudio-user-settings-v1:' + String(defaults.settingsKey || 'app');
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (e) {}
+  var state = {
+    darkMode: typeof saved.darkMode === 'boolean' ? saved.darkMode : defaults.darkMode,
+    fontScale: Number.isFinite(Number(saved.fontScale)) ? Math.max(0.8, Math.min(1.4, Number(saved.fontScale))) : defaults.fontScale,
+    appSoundEnabled: typeof saved.appSoundEnabled === 'boolean' ? saved.appSoundEnabled : defaults.appSoundEnabled,
+    musicEnabled: typeof saved.musicEnabled === 'boolean' ? saved.musicEnabled : defaults.musicEnabled,
+    musicLoop: typeof saved.musicLoop === 'boolean' ? saved.musicLoop : defaults.musicLoop,
+    musicVolume: Number.isFinite(Number(saved.musicVolume)) ? Math.max(0, Math.min(1, Number(saved.musicVolume))) : defaults.musicVolume
+  };
+  function persist() { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) {} }
+  function applyAppearance() {
+    document.documentElement.style.fontSize = (16 * state.fontScale) + 'px';
+    document.body.style.zoom = String(state.fontScale);
+    document.body.style.backgroundColor = state.darkMode ? '#101827' : '';
+    document.body.style.color = state.darkMode ? '#e5e7eb' : '';
+    Array.prototype.forEach.call(document.querySelectorAll('main,.card,.appstudio-menu-group,.appstudio-button-submenu'), function (el) {
+      el.style.backgroundColor = state.darkMode ? '#182235' : '';
+      el.style.color = state.darkMode ? '#e5e7eb' : '';
+      el.style.borderColor = state.darkMode ? '#334155' : '';
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (el) { el.muted = !state.appSoundEnabled; });
+  }
+  var music = null, resumeAfterMedia = false;
+  if (defaults.musicSrc) {
+    music = new Audio(defaults.musicSrc);
+    music.loop = state.musicLoop;
+    music.volume = state.musicVolume;
+    music.preload = 'auto';
+  }
+  function stopMusic() { if (music) music.pause(); }
+  function startMusic() {
+    if (!music || !state.musicEnabled || document.hidden) return;
+    music.loop = state.musicLoop; music.volume = state.musicVolume;
+    var result = music.play(); if (result && result.catch) result.catch(function () {});
+  }
+  var panel = document.createElement('section');
+  panel.id = 'appstudio-settings-panel'; panel.hidden = true;
+  panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'تنظیمات برنامه');
+  panel.style.cssText = 'position:fixed;z-index:2147483000;inset:auto 14px 14px 14px;max-width:420px;margin-left:auto;padding:16px;border:1px solid #cbd5e1;border-radius:18px;background:#fff;color:#172033;box-shadow:0 12px 40px #0003;font:14px Tahoma,Arial,sans-serif;direction:rtl;max-height:75vh;overflow:auto';
+  panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px"><strong>تنظیمات برنامه</strong><button type="button" id="appstudio-settings-close">✕</button></div>' +
+    '<div style="display:grid;gap:12px"><button type="button" id="appstudio-theme-toggle">حالت تاریک</button>' +
+    '<label>اندازه نوشته <strong id="appstudio-font-value"></strong><input id="appstudio-font-size" type="range" min="80" max="140" step="5" style="width:100%"></label>' +
+    '<label style="display:flex;gap:8px;align-items:center"><input id="appstudio-sound-toggle" type="checkbox"> صدای برنامه فعال باشد</label>' +
+    (music ? '<button type="button" id="appstudio-music-toggle"></button><label>بلندی موسیقی<input id="appstudio-music-volume" type="range" min="0" max="1" step="0.05" style="width:100%"></label><label style="display:flex;gap:8px;align-items:center"><input id="appstudio-music-loop" type="checkbox"> تکرار خودکار موسیقی</label>' : '') +
+    '<p style="margin:0;color:#64748b;font-size:12px">تنظیمات روی همین دستگاه ذخیره می‌شوند.</p><button type="button" id="appstudio-settings-reset">بازنشانی تنظیمات</button></div>';
+  document.body.appendChild(panel);
+  var openButton = null;
+  if (defaults.showSettingsButton) {
+    openButton = document.createElement('button'); openButton.type = 'button'; openButton.id = 'appstudio-settings-open';
+    openButton.textContent = '⚙'; openButton.setAttribute('aria-label', 'تنظیمات برنامه');
+    openButton.style.cssText = 'position:fixed;z-index:2147482999;right:14px;bottom:14px;width:48px;height:48px;border-radius:50%;padding:0;font-size:22px;box-shadow:0 5px 18px #0003';
+    document.body.appendChild(openButton);
+  }
+  var $ = function (id) { return document.getElementById(id); };
+  function updateUi() {
+    applyAppearance(); persist();
+    $('appstudio-theme-toggle').textContent = state.darkMode ? 'حالت روشن' : 'حالت تاریک';
+    $('appstudio-font-size').value = String(Math.round(state.fontScale * 100));
+    $('appstudio-font-value').textContent = Math.round(state.fontScale * 100) + '%';
+    $('appstudio-sound-toggle').checked = state.appSoundEnabled;
+    if ($('appstudio-music-toggle')) $('appstudio-music-toggle').textContent = state.musicEnabled ? 'موسیقی زمینه: روشن' : 'موسیقی زمینه: خاموش';
+    if ($('appstudio-music-volume')) $('appstudio-music-volume').value = String(state.musicVolume);
+    if ($('appstudio-music-loop')) $('appstudio-music-loop').checked = state.musicLoop;
+    if (music) { music.loop = state.musicLoop; music.volume = state.musicVolume; if (state.musicEnabled) startMusic(); else stopMusic(); }
+  }
+  if (openButton) openButton.addEventListener('click', function () { panel.hidden = !panel.hidden; });
+  $('appstudio-settings-close').addEventListener('click', function () { panel.hidden = true; });
+  $('appstudio-theme-toggle').addEventListener('click', function () { state.darkMode = !state.darkMode; updateUi(); });
+  $('appstudio-font-size').addEventListener('input', function (e) { state.fontScale = Number(e.target.value) / 100; updateUi(); });
+  $('appstudio-sound-toggle').addEventListener('change', function (e) { state.appSoundEnabled = e.target.checked; updateUi(); });
+  if ($('appstudio-music-toggle')) $('appstudio-music-toggle').addEventListener('click', function () { state.musicEnabled = !state.musicEnabled; updateUi(); });
+  if ($('appstudio-music-volume')) $('appstudio-music-volume').addEventListener('input', function (e) { state.musicVolume = Number(e.target.value); updateUi(); });
+  if ($('appstudio-music-loop')) $('appstudio-music-loop').addEventListener('change', function (e) { state.musicLoop = e.target.checked; updateUi(); });
+  $('appstudio-settings-reset').addEventListener('click', function () {
+    state = { darkMode: defaults.darkMode, fontScale: defaults.fontScale, appSoundEnabled: defaults.appSoundEnabled, musicEnabled: defaults.musicEnabled, musicLoop: defaults.musicLoop, musicVolume: defaults.musicVolume };
+    updateUi();
+  });
+  updateUi();
+  var firstGesture = false;
+  function firstUserGesture() { if (!firstGesture) { firstGesture = true; startMusic(); } }
+  document.addEventListener('pointerdown', firstUserGesture, { once: true, passive: true });
+  document.addEventListener('keydown', firstUserGesture, { once: true });
+  if (window.MutationObserver) {
+    new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        Array.prototype.forEach.call(record.addedNodes || [], function (node) {
+          if (node.nodeType !== 1) return;
+          if (node.matches && node.matches('audio,video')) node.muted = !state.appSoundEnabled;
+          if (node.querySelectorAll) Array.prototype.forEach.call(node.querySelectorAll('audio,video'), function (el) { el.muted = !state.appSoundEnabled; });
+        });
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopMusic(); else startMusic(); });
+  window.addEventListener('appstudio:media-open', function () { resumeAfterMedia = !!(music && !music.paused); stopMusic(); });
+  window.addEventListener('appstudio:media-closed', function () { if (resumeAfterMedia && !document.hidden && state.musicEnabled) startMusic(); resumeAfterMedia = false; });
+  window.AppStudioSettings = { get: function () { return Object.assign({}, state); }, set: function (patch) { Object.keys(patch || {}).forEach(function (key) { if (key in state) state[key] = patch[key]; }); updateUi(); } };
+})();
+</script>
+""".trimIndent()
+    }
+}

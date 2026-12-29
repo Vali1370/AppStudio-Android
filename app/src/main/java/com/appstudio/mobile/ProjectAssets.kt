@@ -95,14 +95,14 @@ object ProjectAssets {
 
     fun relativePath(value: String): String {
         val name = value.removePrefix(PREFIX)
-        require(name.matches(Regex("[A-Za-z0-9-]+\\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)"))) { "مسیر فایل پروژه نامعتبر است." }
+        require(name.matches(Regex("[A-Za-z0-9-]+\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)"))) { "مسیر فایل پروژه نامعتبر است." }
         return "assets/$name"
     }
 
     fun deleteAsset(context: Context, projectId: String, reference: String) {
         if (!isStoredAsset(reference)) return
         val name = reference.removePrefix(PREFIX)
-        if (!name.matches(Regex("[A-Za-z0-9-]+\\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)"))) return
+        if (!name.matches(Regex("[A-Za-z0-9-]+\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)"))) return
         File(File(File(projectDir(context, projectId), "assets"), name).absolutePath).delete()
     }
 
@@ -129,7 +129,7 @@ object ProjectAssets {
         val assetsDir = File(projectDir(context, projectId), "assets")
         if (!assetsDir.exists()) return emptyList()
         require(assetsDir.isDirectory) { "مسیر منابع پروژه پوشه معتبر نیست." }
-        val allowed = Regex("[A-Za-z0-9-]+\\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)")
+        val allowed = Regex("[A-Za-z0-9-]+\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)")
         val files = assetsDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name }
             ?: throw IllegalStateException("خواندن فهرست منابع پروژه ممکن نشد.")
         var totalBytes = 0L
@@ -149,7 +149,7 @@ object ProjectAssets {
         val assetsDir = File(projectDir(context, projectId), "assets")
         if (!assetsDir.exists()) return emptyList()
         require(assetsDir.isDirectory) { "مسیر منابع پروژه پوشه معتبر نیست." }
-        val allowed = Regex("[A-Za-z0-9-]+\\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)")
+        val allowed = Regex("[A-Za-z0-9-]+\.(jpg|png|webp|gif|mp3|m4a|wav|ogg|mp4|webm|pdf|ttf|otf|woff|woff2|txt|css|js)")
         val files = assetsDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name }
             ?: throw IllegalStateException("خواندن فهرست منابع پروژه ممکن نشد.")
         var totalBytes = 0L
@@ -183,9 +183,18 @@ object ProjectAssets {
             val dataUri = assetDataUri(assetsDir, match.groupValues[3])
             if (dataUri == null) match.value else "${match.groupValues[1]}=\"$dataUri\""
         }
-        return cssUrlPattern.replace(inlined) { match ->
+        val inlinedCss = cssUrlPattern.replace(inlined) { match ->
             val dataUri = assetDataUri(assetsDir, match.groupValues[2])
             if (dataUri == null) match.value else "url(\"$dataUri\")"
+        }
+        // Background music is configured in the generated runtime's JSON object,
+        // not an HTML src attribute; inline it as well for standalone HTML exports.
+        val scriptAssetPattern = Regex(
+            """(?i)(["']musicSrc["']\s*:\s*["'])assets/([A-Za-z0-9-]+\.(?:$allowedExtensions))(["'])"""
+        )
+        return scriptAssetPattern.replace(inlinedCss) { match ->
+            val dataUri = assetDataUri(assetsDir, match.groupValues[2])
+            if (dataUri == null) match.value else match.groupValues[1] + dataUri + match.groupValues[3]
         }
     }
 

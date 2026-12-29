@@ -129,6 +129,7 @@ internal object BuildHtmlButtonMenu {
               activeImage = null;
             }
             oldPage.remove();
+            window.dispatchEvent(new Event('appstudio:media-closed'));
             if (!fromBrowserBack && window.history.state && window.history.state.appStudioMediaPage) {
               window.history.back();
             }
@@ -145,6 +146,7 @@ internal object BuildHtmlButtonMenu {
             if (!src) return;
             if (mediaPage) closeMediaPage(true);
 
+            window.dispatchEvent(new Event('appstudio:media-open'));
             window.history.pushState({ appStudioMediaPage: true }, '', window.location.pathname + window.location.search + '#appstudio-video');
 
             var page = document.createElement('section');
@@ -232,6 +234,7 @@ internal object BuildHtmlButtonMenu {
             var title = trigger.getAttribute('data-media-title') || (kind === 'image' ? 'نمایش تصویر' : 'پخش موسیقی');
             if (!src) return;
             if (mediaPage) closeMediaPage(true);
+            window.dispatchEvent(new Event('appstudio:media-open'));
             window.history.pushState({ appStudioMediaPage: true, appStudioMediaKind: kind }, '', window.location.pathname + window.location.search + '#appstudio-' + kind);
 
             var page = document.createElement('section');

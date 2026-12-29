@@ -9,13 +9,25 @@ import java.util.UUID
  * Local, per-project storage. Each project owns its HTML document and visual blocks,
  * so switching projects never overwrites another project's work.
  */
+data class StudioAppSettings(
+    val darkMode: Boolean = false,
+    val fontScale: Float = 1f,
+    val appSoundEnabled: Boolean = true,
+    val backgroundMusicRef: String = "",
+    val backgroundMusicEnabled: Boolean = false,
+    val backgroundMusicLoop: Boolean = true,
+    val backgroundMusicVolume: Float = 0.7f,
+    val showSettingsButton: Boolean = true
+)
+
 data class StudioProject(
     val id: String,
     val name: String,
     val createdAt: Long,
     val updatedAt: Long,
     val html: String,
-    val blocks: List<StudioBlock>
+    val blocks: List<StudioBlock>,
+    val appSettings: StudioAppSettings = StudioAppSettings()
 )
 
 data class StudioBlock(
@@ -107,7 +119,19 @@ object ProjectRepository {
                     createdAt = item.optLong("createdAt", System.currentTimeMillis()),
                     updatedAt = item.optLong("updatedAt", System.currentTimeMillis()),
                     html = item.optString("html", defaultHtml()),
-                    blocks = blocks
+                    blocks = blocks,
+                    appSettings = item.optJSONObject("appSettings")?.let { settings ->
+                        StudioAppSettings(
+                            darkMode = settings.optBoolean("darkMode", false),
+                            fontScale = settings.optDouble("fontScale", 1.0).toFloat().coerceIn(0.8f, 1.4f),
+                            appSoundEnabled = settings.optBoolean("appSoundEnabled", true),
+                            backgroundMusicRef = settings.optString("backgroundMusicRef", ""),
+                            backgroundMusicEnabled = settings.optBoolean("backgroundMusicEnabled", false),
+                            backgroundMusicLoop = settings.optBoolean("backgroundMusicLoop", true),
+                            backgroundMusicVolume = settings.optDouble("backgroundMusicVolume", 0.7).toFloat().coerceIn(0f, 1f),
+                            showSettingsButton = settings.optBoolean("showSettingsButton", true)
+                        )
+                    } ?: StudioAppSettings()
                 )
             }
         } catch (_: Exception) {
@@ -153,6 +177,15 @@ object ProjectRepository {
                     .put("updatedAt", project.updatedAt)
                     .put("html", project.html)
                     .put("blocks", blocks)
+                    .put("appSettings", JSONObject()
+                        .put("darkMode", project.appSettings.darkMode)
+                        .put("fontScale", project.appSettings.fontScale.toDouble())
+                        .put("appSoundEnabled", project.appSettings.appSoundEnabled)
+                        .put("backgroundMusicRef", project.appSettings.backgroundMusicRef)
+                        .put("backgroundMusicEnabled", project.appSettings.backgroundMusicEnabled)
+                        .put("backgroundMusicLoop", project.appSettings.backgroundMusicLoop)
+                        .put("backgroundMusicVolume", project.appSettings.backgroundMusicVolume.toDouble())
+                        .put("showSettingsButton", project.appSettings.showSettingsButton))
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
