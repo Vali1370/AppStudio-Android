@@ -162,6 +162,70 @@ internal fun normalizeLegacyPdfLinks(document: String): String {
     }
 }
 
+internal fun previewImageDiagnosticsScript(): String = """
+    <script>
+    (function () {
+      if (window.__appStudioPreviewImageDiagnostics) return;
+      window.__appStudioPreviewImageDiagnostics = true;
+
+      function report(img, reason) {
+        if (!img) return;
+        var rect = img.getBoundingClientRect();
+        var style = window.getComputedStyle(img);
+        var details = img.closest('details');
+        console.info('APPSTUDIO_IMAGE_DOM ' + JSON.stringify({
+          reason: reason,
+          src: img.currentSrc || img.src,
+          complete: img.complete,
+          naturalWidth: img.naturalWidth,
+          naturalHeight: img.naturalHeight,
+          renderedWidth: Math.round(rect.width),
+          renderedHeight: Math.round(rect.height),
+          display: style.display,
+          visibility: style.visibility,
+          opacity: style.opacity,
+          detailsOpen: details ? details.open : null
+        }));
+      }
+
+      function observe(img) {
+        if (img.__appStudioObserved) return;
+        img.__appStudioObserved = true;
+        img.addEventListener('load', function () { report(img, 'load'); });
+        img.addEventListener('error', function () { report(img, 'error'); });
+        report(img, 'initial');
+      }
+
+      function scan(root) {
+        (root || document).querySelectorAll('details.appstudio-button-menu img').forEach(observe);
+      }
+
+      document.querySelectorAll('details.appstudio-button-menu').forEach(function (details) {
+        details.addEventListener('toggle', function () {
+          if (!details.open) return;
+          details.querySelectorAll('img').forEach(function (img) {
+            observe(img);
+            report(img, 'submenu-open');
+            if (typeof img.decode === 'function') {
+              img.decode().then(function () {
+                report(img, 'decode-success');
+              }).catch(function (error) {
+                console.info('APPSTUDIO_IMAGE_DECODE_ERROR ' + (error && error.message ? error.message : error));
+                report(img, 'decode-error');
+              });
+            }
+          });
+        });
+      });
+
+      scan(document);
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { scan(document); }, { once: true });
+      }
+    })();
+    </script>
+""".trimIndent()
+
 internal fun appendHtmlSnippet(document: String, snippet: String): String {
     if (document.isBlank()) {
         return """<!doctype html>
@@ -1518,7 +1582,11 @@ private fun AppStudioApp() {
                                         buildHtmlFromBlocks(canvasBlocks, activeProject?.name ?: "پیش‌نمایش")
                                     } else html
                                     // Normalize older saved/imported PDF links before WebView renders them.
-                                    val content = normalizeLegacyPdfLinks(rawContent)
+                                    val normalizedContent = normalizeLegacyPdfLinks(rawContent)
+                                    // DOM diagnostics are injected only into the in-app preview, never exported HTML/APKs.
+                                    val content = if (activeProjectId != null) {
+                                        appendHtmlSnippet(normalizedContent, previewImageDiagnosticsScript())
+                                    } else normalizedContent
                                     // Use the same HTTPS origin handled by WebViewAssetLoader.
                                     // Relative media URLs (assets/name.mp4) then resolve to
                                     // /project/assets/name.mp4 and receive proper byte-range responses.
