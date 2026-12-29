@@ -226,6 +226,96 @@ internal fun previewImageDiagnosticsScript(): String = """
     </script>
 """.trimIndent()
 
+/**
+ * Preview-only image viewer. It intercepts image button submenu taps and opens
+ * the selected project image in a dedicated in-WebView page, without changing
+ * generated/exported HTML or the shared video/PDF/audio runtime.
+ */
+internal fun previewImagePageScript(): String = """
+    <script>
+    (function () {
+      if (window.__appStudioPreviewImagePageLoaded) return;
+      window.__appStudioPreviewImagePageLoaded = true;
+      var imagePage = null;
+
+      function closeImagePage(fromBrowserBack) {
+        if (!imagePage) return;
+        var oldPage = imagePage;
+        imagePage = null;
+        oldPage.remove();
+        if (!fromBrowserBack && window.history.state && window.history.state.appStudioPreviewImagePage) {
+          window.history.back();
+        }
+      }
+
+      window.addEventListener('popstate', function () {
+        if (imagePage) closeImagePage(true);
+      });
+
+      function openImagePage(src, title) {
+        if (!src) return;
+        if (imagePage) closeImagePage(true);
+        window.history.pushState({ appStudioPreviewImagePage: true }, '', window.location.pathname + window.location.search + '#appstudio-image');
+
+        var page = document.createElement('section');
+        page.setAttribute('role', 'dialog');
+        page.setAttribute('aria-modal', 'true');
+        page.setAttribute('aria-label', title || 'نمایش تصویر');
+        page.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;background:#05070b;color:#fff;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);';
+
+        var header = document.createElement('header');
+        header.style.cssText = 'height:56px;min-height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#111827;border-bottom:1px solid #263244;direction:rtl;';
+        var back = document.createElement('button');
+        back.type = 'button';
+        back.textContent = '‹';
+        back.setAttribute('aria-label', 'بازگشت');
+        back.style.cssText = 'width:42px;height:42px;border:0;border-radius:12px;background:#263244;color:#fff;font-size:30px;line-height:1;cursor:pointer;';
+        back.addEventListener('click', function () { closeImagePage(false); });
+        var heading = document.createElement('div');
+        heading.textContent = title || 'نمایش تصویر';
+        heading.style.cssText = 'font:16px Tahoma,Arial,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
+        header.appendChild(back);
+        header.appendChild(heading);
+
+        var image = document.createElement('img');
+        image.alt = title || 'تصویر';
+        image.style.cssText = 'display:block;width:100%;height:100%;min-height:0;flex:1;object-fit:contain;background:#000;';
+        var status = document.createElement('div');
+        status.textContent = 'در حال بارگذاری تصویر…';
+        status.style.cssText = 'padding:12px 16px;text-align:center;color:#e5e7eb;font:13px Tahoma,Arial,sans-serif;';
+        image.addEventListener('load', function () { status.style.display = 'none'; });
+        image.addEventListener('error', function () {
+          status.textContent = 'بارگذاری تصویر ناموفق بود. مسیر فایل یا دسترسی به آن را بررسی کنید.';
+          status.style.display = 'block';
+        });
+
+        page.appendChild(header);
+        page.appendChild(image);
+        page.appendChild(status);
+        document.body.appendChild(page);
+        imagePage = page;
+        try {
+          image.src = new URL(src, document.baseURI).toString();
+        } catch (error) {
+          status.textContent = 'مسیر تصویر معتبر نیست.';
+        }
+      }
+
+      document.addEventListener('click', function (event) {
+        var summary = event.target && event.target.closest
+          ? event.target.closest('details.appstudio-button-menu > summary')
+          : null;
+        if (!summary || event.defaultPrevented) return;
+        var details = summary.parentElement;
+        var image = details ? details.querySelector('.appstudio-button-submenu img') : null;
+        if (!image) return;
+        event.preventDefault();
+        openImagePage(image.getAttribute('src') || image.currentSrc || image.src, image.alt || 'نمایش تصویر');
+      });
+    })();
+    </script>
+""".trimIndent()
+
 internal fun appendHtmlSnippet(document: String, snippet: String): String {
     if (document.isBlank()) {
         return """<!doctype html>
@@ -1585,7 +1675,7 @@ private fun AppStudioApp() {
                                     val normalizedContent = normalizeLegacyPdfLinks(rawContent)
                                     // DOM diagnostics are injected only into the in-app preview, never exported HTML/APKs.
                                     val content = if (activeProjectId != null) {
-                                        appendHtmlSnippet(normalizedContent, previewImageDiagnosticsScript())
+                                        appendHtmlSnippet(normalizedContent, previewImageDiagnosticsScript() + previewImagePageScript())
                                     } else normalizedContent
                                     // Use the same HTTPS origin handled by WebViewAssetLoader.
                                     // Relative media URLs (assets/name.mp4) then resolve to
