@@ -357,7 +357,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String, appSe
     val safeTitle = title.escapeHtml()
     fun renderBlock(block: CanvasBlock): String {
         val text = block.text.escapeHtml()
-        val effectiveY = if (block.yDp < 0) 34 else block.yDp
+        val effectiveY = if (block.yDp < 0) 34 + blocks.indexOfFirst { it.id == block.id }.coerceAtLeast(0) * 64 else block.yDp
         val style = "position:absolute;left:${block.xDp}px;top:${effectiveY}px;width:${block.widthDp}px;min-height:${block.heightDp}px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;color:${block.textColor};background-color:${block.backgroundColor};font-size:${block.fontSize}px;padding:10px 14px;border-radius:10px;margin:0"
         return when (block.kind) {
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
