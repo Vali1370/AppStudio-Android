@@ -77,14 +77,21 @@ internal object AppStudioRuntimeSettings {
     var radius = shape === 'pill' ? '999px' : shape === 'circle' ? '50%' : shape === 'rectangle' ? '0px' : defaults.buttonRadius + 'px';
     var depth = defaults.reduceEffects ? 0 : defaults.buttonDepth;
     var shadow = defaults.reduceEffects ? 0 : defaults.buttonShadow;
-    var angle = defaults.buttonLightAngle || 135;
+    var angle = Number.isFinite(Number(defaults.buttonLightAngle)) ? Number(defaults.buttonLightAngle) : 135;
     var buttonCss = document.getElementById('appstudio-button-style');
     if (!buttonCss) { buttonCss = document.createElement('style'); buttonCss.id = 'appstudio-button-style'; document.head.appendChild(buttonCss); }
     var shadowCss = effect === 'neumorphic'
       ? 'box-shadow:' + depth + 'px ' + depth + 'px ' + (depth * 2) + 'px rgba(15,23,42,' + shadow + '),-' + depth + 'px -' + depth + 'px ' + (depth * 2) + 'px rgba(255,255,255,' + shadow + ');'
-      : effect === 'flat' ? 'box-shadow:none;' : 'box-shadow:0 ' + depth + 'px ' + (depth * 2) + 'px rgba(15,23,42,' + shadow + ');';
-    var gradientCss = defaults.buttonGradient && effect === 'glossy' ? 'background-image:linear-gradient(' + angle + 'deg,rgba(255,255,255,.35),transparent 48%,rgba(0,0,0,.12));' : '';
-    buttonCss.textContent = 'body button:not(#appstudio-settings-open):not(#appstudio-settings-close):not(#appstudio-settings-reset):not(#appstudio-theme-toggle):not(#appstudio-music-toggle),body .button,body .appstudio-button{border-radius:' + radius + ';border-width:' + (defaults.buttonBorderWidth || 0) + 'px;' + shadowCss + gradientCss + 'transition:' + (defaults.buttonAnimation && !defaults.reduceEffects ? 'transform .14s ease,box-shadow .14s ease,filter .14s ease' : 'none') + ';}body button:active:not(#appstudio-settings-open){transform:' + (defaults.buttonAnimation && !defaults.reduceEffects ? 'translateY(' + Math.max(1,Math.round(depth / 2)) + 'px)' : 'none') + ';filter:brightness(.94);}body button:disabled{opacity:.55;filter:grayscale(.25);box-shadow:none;}';
+      : effect === 'flat' ? 'box-shadow:none;' : 'box-shadow:' + (-Math.cos(angle * Math.PI / 180) * depth).toFixed(1) + 'px ' + (Math.sin(angle * Math.PI / 180) * depth).toFixed(1) + 'px ' + (depth * 2) + 'px rgba(15,23,42,' + shadow + ');';
+    var gradientCss = defaults.buttonGradient && effect === 'glossy'
+      ? 'background-image:linear-gradient(' + angle + 'deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.12) 34%,transparent 52%,rgba(0,0,0,.14) 100%);background-blend-mode:screen;'
+      : '';
+    var pressedShadow = effect === 'flat' ? 'box-shadow:none;' : 'box-shadow:inset 0 2px ' + Math.max(2, depth) + 'px rgba(15,23,42,' + Math.max(.12, shadow) + ');';
+    var targetButtons = 'body button:not(#appstudio-settings-open):not(#appstudio-settings-close):not(#appstudio-settings-reset):not(#appstudio-theme-toggle):not(#appstudio-music-toggle),body .button,body .appstudio-button';
+    buttonCss.textContent = targetButtons + '{box-sizing:border-box;border-radius:' + radius + ';border-style:solid;border-width:' + (defaults.buttonBorderWidth || 0) + 'px;' + shadowCss + gradientCss + 'transition:' + (defaults.buttonAnimation && !defaults.reduceEffects ? 'transform .14s ease,box-shadow .14s ease,filter .14s ease' : 'none') + ';}' +
+      targetButtons + ':active{' + pressedShadow + 'transform:' + (defaults.buttonAnimation && !defaults.reduceEffects ? 'translateY(' + Math.max(1,Math.round(depth / 2)) + 'px)' : 'none') + ';filter:brightness(.94);}' +
+      targetButtons + ':disabled{opacity:.55;filter:grayscale(.25);box-shadow:none;cursor:not-allowed;}' +
+      '@media (prefers-reduced-motion:reduce){' + targetButtons + '{transition:none!important;}}';
 
     document.body.style.zoom = String(state.fontScale);
     document.body.style.backgroundColor = state.darkMode ? '#101827' : '';
