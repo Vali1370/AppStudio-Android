@@ -2105,6 +2105,78 @@ private fun AppStudioApp() {
                                 }
                             }
                         }
+
+                        if (selectedBlock in canvasBlocks.indices) {
+                            val selected = canvasBlocks[selectedBlock]
+                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("ابزارهای جزء انتخاب‌شده", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        FilledTonalButton(onClick = {
+                                            val copy = selected.copy(id = java.util.UUID.randomUUID().toString(), xDp = (selected.xDp + 14).coerceAtMost(245 - selected.widthDp.coerceAtMost(220)), yDp = ((if (selected.yDp < 0) 34 + selectedBlock * 64 else selected.yDp) + 14).coerceAtMost(390))
+                                            val next = canvasBlocks.toMutableList().also { it.add(selectedBlock + 1, copy) }
+                                            canvasBlocks = next
+                                            selectedBlock += 1
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(15.dp))
+                                            Text("تکثیر", fontSize = 10.sp)
+                                        }
+                                        FilledTonalButton(onClick = {
+                                            val next = canvasBlocks.toMutableList()
+                                            val item = next.removeAt(selectedBlock)
+                                            next.add(item)
+                                            canvasBlocks = next
+                                            selectedBlock = next.lastIndex
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Icon(Icons.Default.VerticalAlignTop, null, modifier = Modifier.size(15.dp))
+                                            Text("جلو", fontSize = 10.sp)
+                                        }
+                                        FilledTonalButton(onClick = {
+                                            val next = canvasBlocks.toMutableList()
+                                            val item = next.removeAt(selectedBlock)
+                                            next.add(0, item)
+                                            canvasBlocks = next
+                                            selectedBlock = 0
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Icon(Icons.Default.VerticalAlignBottom, null, modifier = Modifier.size(15.dp))
+                                            Text("عقب", fontSize = 10.sp)
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        OutlinedButton(onClick = {
+                                            val next = canvasBlocks.toMutableList()
+                                            next[selectedBlock] = selected.copy(xDp = ((260 - selected.widthDp.coerceAtMost(230)) / 2).coerceAtLeast(0))
+                                            canvasBlocks = next
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Icon(Icons.Default.AlignHorizontalCenter, null, modifier = Modifier.size(15.dp))
+                                            Text("وسط افقی", fontSize = 10.sp)
+                                        }
+                                        OutlinedButton(onClick = {
+                                            val next = canvasBlocks.toMutableList()
+                                            next[selectedBlock] = selected.copy(yDp = ((440 - selected.heightDp.coerceAtMost(180)) / 2).coerceAtLeast(24))
+                                            canvasBlocks = next
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Icon(Icons.Default.AlignVerticalCenter, null, modifier = Modifier.size(15.dp))
+                                            Text("وسط عمودی", fontSize = 10.sp)
+                                        }
+                                        OutlinedButton(onClick = { selectedBlock = -1 }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Icon(Icons.Default.Close, null, modifier = Modifier.size(15.dp))
+                                            Text("لغو", fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Button(onClick = { showPreview = true }, modifier = Modifier.fillMaxWidth().height(49.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF315FEA))) {
                             Icon(Icons.Default.Visibility, null); Spacer(Modifier.width(8.dp)); Text("اجرای پیش‌نمایش واقعی اپ")
                         }
