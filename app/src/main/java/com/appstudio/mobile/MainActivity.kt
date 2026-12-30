@@ -102,7 +102,8 @@ internal data class CanvasBlock(
     val xDp: Int = 12,
     val yDp: Int = -1,
     val widthDp: Int = 220,
-    val heightDp: Int = 54
+    val heightDp: Int = 54,
+    val locked: Boolean = false
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -778,7 +779,7 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -794,7 +795,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
@@ -849,7 +850,7 @@ private fun AppStudioApp() {
         html = project.html
         appSettings = project.appSettings
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
@@ -2082,7 +2083,7 @@ private fun AppStudioApp() {
                                                 .width(block.widthDp.dp).height(block.heightDp.dp)
                                                 .then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape) else Modifier)
                                                 .clip(shape).background(colorFromHex(block.backgroundColor))
-                                                .pointerInput(block.id, index) {
+                                                .then(if (!block.locked) Modifier.pointerInput(block.id, index) {
                                                     detectDragGestures(
                                                         onDragStart = { recordCanvasHistory() },
                                                         onDragEnd = { verticalAlignmentGuide = false; horizontalAlignmentGuide = false },
@@ -2105,7 +2106,7 @@ private fun AppStudioApp() {
                                                         saveCanvas(context, moved)
                                                         persistWorkspace(updatedBlocks = moved)
                                                     }
-                                                }
+                                                } else Modifier)
                                                 .clickable { selectedBlock = index },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -2117,7 +2118,10 @@ private fun AppStudioApp() {
                                             }
                                             Text(shown, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp,
                                                 fontWeight = if (block.kind == "دکمه") androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
-                                            if (selected) {
+                                            if (block.locked) {
+                                                Icon(Icons.Default.Lock, contentDescription = "جزء قفل‌شده", tint = Color(0xFF315FEA), modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp))
+                                            }
+                                            if (selected && !block.locked) {
                                                 Box(Modifier.align(Alignment.BottomEnd).size(20.dp)
                                                     .background(Color(0xFF315FEA), RoundedCornerShape(topStart = 8.dp))
                                                     .pointerInput(block.id, index, "resize") {
@@ -2220,6 +2224,17 @@ private fun AppStudioApp() {
                                         }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        FilledTonalButton(onClick = {
+                                            recordCanvasHistory()
+                                            val next = canvasBlocks.toMutableList()
+                                            next[selectedBlock] = selected.copy(locked = !selected.locked)
+                                            canvasBlocks = next
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Icon(if (selected.locked) Icons.Default.LockOpen else Icons.Default.Lock, null, modifier = Modifier.size(14.dp))
+                                            Text(if (selected.locked) "بازکردن قفل" else "قفل جزء", fontSize = 10.sp)
+                                        }
                                         OutlinedButton(onClick = {
                                             recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList()
