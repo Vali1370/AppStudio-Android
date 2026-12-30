@@ -1574,6 +1574,23 @@ private fun AppStudioApp() {
                                     FilterChip(selected = appSettings.buttonEffect == value, onClick = { saveAppSettings(appSettings.copy(buttonEffect = value)) }, label = { Text(label) })
                                 }
                             }
+                            var fillHex by remember(appSettings.buttonFillColor) { mutableStateOf(appSettings.buttonFillColor) }
+                            var textHex by remember(appSettings.buttonTextColor) { mutableStateOf(appSettings.buttonTextColor) }
+                            var borderHex by remember(appSettings.buttonBorderColor) { mutableStateOf(appSettings.buttonBorderColor) }
+                            Text("رنگ‌های اختصاصی دکمه", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            OutlinedTextField(value = fillHex, onValueChange = { value ->
+                                fillHex = value.uppercase().take(7)
+                                if (fillHex.matches(Regex("^#[0-9A-F]{6}$"))) saveAppSettings(appSettings.copy(buttonFillColor = fillHex))
+                            }, label = { Text("رنگ زمینه (HEX)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = textHex, onValueChange = { value ->
+                                textHex = value.uppercase().take(7)
+                                if (textHex.matches(Regex("^#[0-9A-F]{6}$"))) saveAppSettings(appSettings.copy(buttonTextColor = textHex))
+                            }, label = { Text("رنگ نوشته (HEX)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = borderHex, onValueChange = { value ->
+                                borderHex = value.uppercase().take(7)
+                                if (borderHex.matches(Regex("^#[0-9A-F]{6}$"))) saveAppSettings(appSettings.copy(buttonBorderColor = borderHex))
+                            }, label = { Text("رنگ حاشیه (HEX)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Text("نمونه رنگ‌ها: ${appSettings.buttonFillColor} · ${appSettings.buttonTextColor} · ${appSettings.buttonBorderColor}", fontSize = 11.sp, color = Color.Gray)
                             Text("پیش‌نمایش زنده", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                             val previewShape = when (appSettings.buttonShape) {
                                 "rectangle" -> RoundedCornerShape(0.dp)
