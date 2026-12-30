@@ -1438,6 +1438,12 @@ private fun AppStudioApp() {
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
+                onButtonBorderStyle = { index, borderColor ->
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonBorderColor = borderColor) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
                 onButtonConfig = { index, action, target ->
                     val next = canvasBlocks.toMutableList().also {
                         it[index] = it[index].copy(
@@ -2578,6 +2584,7 @@ private fun VisualEditorScreen(
     onAdd: (String, String) -> Unit,
     onEdit: (Int, String) -> Unit,
     onStyle: (Int, String, String, Int) -> Unit,
+    onButtonBorderStyle: (Int, String) -> Unit,
     onButtonConfig: (Int, String, String) -> Unit,
     onButtonMenuGroup: (Int, String) -> Unit,
     onButtonConfirmation: (Int, String) -> Unit,
@@ -2755,6 +2762,17 @@ private fun VisualEditorScreen(
                         }
                     }
                     if (blocks[selectedIndex].kind == "دکمه") {
+                        Text("رنگ حاشیه اختصاصی این دکمه", fontSize = 12.sp, color = Color(0xFF64748B))
+                        val borderPalette = listOf("#7894C8", "#172033", "#FFFFFF", "#258DDF", "#E53935", "#2E7D32", "#7B1FA2", "#FFB300")
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            borderPalette.forEach { hex ->
+                                Box(Modifier.size(28.dp).background(colorFromHex(hex), RoundedCornerShape(9.dp)).clickable {
+                                    onButtonBorderStyle(selectedIndex, hex)
+                                }, contentAlignment = Alignment.Center) {
+                                    if (blocks[selectedIndex].buttonBorderColor == hex) Icon(Icons.Default.Check, null, tint = if (hex == "#FFFFFF" || hex == "#FFB300") Color.Black else Color.White, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
                         var actionExpanded by remember(selectedIndex) { mutableStateOf(false) }
                         val button = blocks[selectedIndex]
                         val actions = listOf("none" to "بدون عملکرد", "url" to "بازکردن پیوند اینترنتی", "file" to "بازکردن فایل پروژه", "section" to "رفتن به بخش صفحه", "email" to "ارسال ایمیل", "phone" to "تماس تلفنی", "sms" to "ارسال پیامک", "alert" to "نمایش پیام", "copy" to "کپی متن", "share" to "اشتراک‌گذاری متن", "delay" to "مکث بین مراحل", "toggle" to "نمایش یا مخفی‌کردن بخش", "map" to "نمایش مکان روی نقشه", "back" to "بازگشت به صفحه قبل", "refresh" to "بارگذاری دوباره صفحه")
