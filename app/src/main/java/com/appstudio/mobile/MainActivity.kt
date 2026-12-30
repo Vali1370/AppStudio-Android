@@ -2038,7 +2038,7 @@ private fun AppStudioApp() {
                                                 .width(block.widthDp.dp).height(block.heightDp.dp)
                                                 .then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape) else Modifier)
                                                 .clip(shape).background(colorFromHex(block.backgroundColor))
-                                                .pointerInput(block.id, block.xDp, top) {
+                                                .pointerInput(block.id, index) {
                                                     detectDragGestures { change, dragAmount ->
                                                         change.consume()
                                                         val moved = canvasBlocks.toMutableList()
@@ -2066,7 +2066,7 @@ private fun AppStudioApp() {
                                             if (selected) {
                                                 Box(Modifier.align(Alignment.BottomEnd).size(20.dp)
                                                     .background(Color(0xFF315FEA), RoundedCornerShape(topStart = 8.dp))
-                                                    .pointerInput(block.id, block.widthDp, block.heightDp) {
+                                                    .pointerInput(block.id, index, "resize") {
                                                         detectDragGestures { change, dragAmount ->
                                                             change.consume()
                                                             val resized = canvasBlocks.toMutableList()
