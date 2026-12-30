@@ -1574,6 +1574,30 @@ private fun AppStudioApp() {
                                     FilterChip(selected = appSettings.buttonEffect == value, onClick = { saveAppSettings(appSettings.copy(buttonEffect = value)) }, label = { Text(label) })
                                 }
                             }
+                            Text("پیش‌نمایش زنده", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            val previewShape = when (appSettings.buttonShape) {
+                                "rectangle" -> RoundedCornerShape(0.dp)
+                                "pill" -> RoundedCornerShape(50)
+                                "circle" -> CircleShape
+                                else -> RoundedCornerShape(appSettings.buttonRadius.dp)
+                            }
+                            val previewElevation = if (appSettings.reduceVisualEffects || appSettings.buttonEffect == "flat") 0.dp
+                                else (appSettings.buttonDepth * appSettings.buttonShadowIntensity).dp
+                            Box(
+                                Modifier.fillMaxWidth().background(Color(0xFFF0F2F7), RoundedCornerShape(16.dp)).padding(18.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Button(
+                                    onClick = { notice = "این فقط پیش‌نمایش ظاهر دکمه است." },
+                                    shape = previewShape,
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (appSettings.buttonEffect == "neumorphic") Color(0xFFE3E7EF) else Color(0xFF3267E8), contentColor = if (appSettings.buttonEffect == "neumorphic") Color(0xFF26344D) else Color.White),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = previewElevation, pressedElevation = if (appSettings.buttonAnimationEnabled) 1.dp else previewElevation, disabledElevation = 0.dp),
+                                    border = if (appSettings.buttonBorderWidth > 0) androidx.compose.foundation.BorderStroke(appSettings.buttonBorderWidth.dp, Color(0xFF7894C8)) else null
+                                ) {
+                                    Text("دکمه نمونه")
+                                }
+                            }
+                            Text("با تغییر گزینه‌ها، پیش‌نمایش همین‌جا به‌روزرسانی می‌شود.", fontSize = 11.sp, color = Color.Gray)
                             Text("گردی گوشه‌ها: ${appSettings.buttonRadius} dp")
                             Slider(value = appSettings.buttonRadius.toFloat(), onValueChange = { saveAppSettings(appSettings.copy(buttonRadius = it.toInt())) }, valueRange = 0f..48f)
                             Text("عمق برجستگی: ${appSettings.buttonDepth}")
