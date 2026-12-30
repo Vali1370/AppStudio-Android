@@ -444,7 +444,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String, appSe
                         "if(window.confirm('" + confirmation.escapeJsString().escapeHtml() + "')){" + action + "}"
                     } else action
                     val handler = if (guardedAction.isBlank()) "" else " onclick=\"$guardedAction\""
-                    "<button type=\"button\"$handler style=\"$style;border:0;cursor:pointer\">$text</button>"
+                    "<button type=\"button\"$handler style=\"$style;border:2px solid ${block.buttonBorderColor};cursor:pointer\">$text</button>"
                 }
             }
             "تصویر" -> when {
