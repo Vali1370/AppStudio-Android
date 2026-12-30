@@ -104,7 +104,8 @@ internal data class CanvasBlock(
     val widthDp: Int = 220,
     val heightDp: Int = 54,
     val locked: Boolean = false,
-    val groupId: String = ""
+    val groupId: String = "",
+    val layerName: String = ""
 )
 
 
@@ -866,12 +867,15 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId, it.layerName)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
     var multiSelectMode by remember { mutableStateOf(false) }
     var selectedBlockIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var editingLayerId by remember { mutableStateOf<String?>(null) }
+    var layerNameDraft by remember { mutableStateOf("") }
+    var layersPanelExpanded by remember { mutableStateOf(true) }
     var verticalAlignmentGuide by remember { mutableStateOf(false) }
     var horizontalAlignmentGuide by remember { mutableStateOf(false) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
@@ -884,7 +888,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId, block.layerName
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
@@ -2352,7 +2356,54 @@ private fun AppStudioApp() {
                                         FilledTonalButton(onClick = {
                                             val next = distributeCanvasSelection(canvasBlocks, selectedBlockIds, false)
                                             if (next != canvasBlocks) { recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }
-                                        }, enabled = editableSelection(canvasBlocks, selectedBlockIds).size >= 3, modifier = Modifier.weight(1f)) { Text("توزیع عمودی", fontSize = 11.sp) }
+                                        }, enabled = editableSelectionUnits(canvasBlocks, selectedBlockIds).size >= 3, modifier = Modifier.weight(1f)) { Text("توزیع عمودی", fontSize = 11.sp) }
+                                    }
+                                }
+                            }
+                        }
+                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("مدیریت لایه‌ها", modifier = Modifier.weight(1f), color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    TextButton(onClick = { layersPanelExpanded = !layersPanelExpanded }) { Text(if (layersPanelExpanded) "بستن" else "نمایش") }
+                                }
+                                if (layersPanelExpanded) {
+                                    Text("ترتیب فهرست از پایین‌ترین لایه تا بالاترین لایه است.", color = Color(0xFF64748B), fontSize = 10.sp)
+                                    canvasBlocks.forEachIndexed { index, layer ->
+                                        val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
+                                        Card(modifier = Modifier.fillMaxWidth().clickable { selectedBlock = index; selectedBlockIds = setOf(layer.id); multiSelectMode = false }, colors = CardDefaults.cardColors(containerColor = if (active) Color(0xFFEAF0FF) else Color(0xFFF7F8FC)), shape = RoundedCornerShape(12.dp)) {
+                                            Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Text("\${index + 1}", color = Color(0xFF64748B), fontSize = 10.sp)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(layer.layerName.ifBlank { layer.text.ifBlank { layer.kind } }, color = Color(0xFF17233C), fontSize = 12.sp, maxLines = 1)
+                                                        Text("\${layer.kind}  \${if (layer.groupId.isBlank()) "" else "· عضو گروه"}", color = Color(0xFF8792A8), fontSize = 9.sp)
+                                                    }
+                                                    TextButton(onClick = { editingLayerId = layer.id; layerNameDraft = layer.layerName }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("نام", fontSize = 10.sp) }
+                                                    TextButton(onClick = {
+                                                        val next = canvasBlocks.toMutableList(); next[index] = layer.copy(locked = !layer.locked)
+                                                        recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text(if (layer.locked) "🔒" else "🔓", fontSize = 11.sp) }
+                                                    TextButton(onClick = { if (index > 0) {
+                                                        recordCanvasHistory(); val next = canvasBlocks.toMutableList(); val item = next.removeAt(index); next.add(index - 1, item)
+                                                        canvasBlocks = next; selectedBlock = index - 1; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                    } }, enabled = index > 0, contentPadding = PaddingValues(horizontal = 3.dp)) { Text("↑", fontSize = 14.sp) }
+                                                    TextButton(onClick = { if (index < canvasBlocks.lastIndex) {
+                                                        recordCanvasHistory(); val next = canvasBlocks.toMutableList(); val item = next.removeAt(index); next.add(index + 1, item)
+                                                        canvasBlocks = next; selectedBlock = index + 1; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                    } }, enabled = index < canvasBlocks.lastIndex, contentPadding = PaddingValues(horizontal = 3.dp)) { Text("↓", fontSize = 14.sp) }
+                                                }
+                                                if (editingLayerId == layer.id) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        OutlinedTextField(value = layerNameDraft, onValueChange = { layerNameDraft = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("نام لایه") })
+                                                        TextButton(onClick = {
+                                                            val next = canvasBlocks.toMutableList(); next[index] = layer.copy(layerName = layerNameDraft.trim().take(48))
+                                                            recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next); editingLayerId = null
+                                                        }) { Text("ذخیره") }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
