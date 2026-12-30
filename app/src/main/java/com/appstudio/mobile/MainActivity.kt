@@ -91,7 +91,10 @@ internal data class CanvasBlock(
     val menuGroup: String = "",
     val buttonConfirmation: String = "",
     val buttonActions: List<ButtonActionStep> = emptyList(),
-    val buttonBorderColor: String = "#7894C8"
+    val buttonBorderColor: String = "#7894C8",
+    val buttonShape: String = "rounded",
+    val buttonEffect: String = "raised",
+    val buttonRadius: Int = 12
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -566,7 +569,10 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                         }
                     }
                 } ?: emptyList(),
-                buttonBorderColor = item.optString("buttonBorderColor", "#7894C8")
+                buttonBorderColor = item.optString("buttonBorderColor", "#7894C8"),
+                buttonShape = item.optString("buttonShape", "rounded").takeIf { it in setOf("rounded", "square", "pill", "circle") } ?: "rounded",
+                buttonEffect = item.optString("buttonEffect", "raised").takeIf { it in setOf("flat", "raised", "neumorphic", "glossy") } ?: "raised",
+                buttonRadius = item.optInt("buttonRadius", 12).coerceIn(0, 48)
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -579,6 +585,9 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("textColor", block.textColor)
                 .put("backgroundColor", block.backgroundColor)
                 .put("buttonBorderColor", block.buttonBorderColor)
+                .put("buttonShape", block.buttonShape)
+                .put("buttonEffect", block.buttonEffect)
+                .put("buttonRadius", block.buttonRadius)
                 .put("fontSize", block.fontSize)
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
@@ -745,7 +754,7 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -759,7 +768,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
