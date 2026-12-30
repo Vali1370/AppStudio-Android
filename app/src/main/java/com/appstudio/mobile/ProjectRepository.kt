@@ -60,7 +60,11 @@ data class StudioBlock(
     val menuGroup: String = "",
     val buttonConfirmation: String = "",
     val buttonActions: List<ButtonActionStep> = emptyList(),
-    val buttonBorderColor: String = "#7894C8"
+    val buttonBorderColor: String = "#7894C8",
+    val xDp: Int = 12,
+    val yDp: Int = -1,
+    val widthDp: Int = 220,
+    val heightDp: Int = 54
 )
 
 private fun parseProjectBranch(json: JSONObject, depth: Int): ButtonBranchAction {
@@ -107,6 +111,10 @@ object ProjectRepository {
                         textColor = block.optString("textColor", "#172033"),
                         backgroundColor = block.optString("backgroundColor", "#FFFFFF"),
                         buttonBorderColor = block.optString("buttonBorderColor", "#7894C8").takeIf { it.matches(Regex("^#[0-9A-Fa-f]{6}$")) } ?: "#7894C8",
+                        xDp = block.optInt("xDp", 12).coerceIn(0, 400),
+                        yDp = block.optInt("yDp", -1).coerceIn(-1, 1200),
+                        widthDp = block.optInt("widthDp", 220).coerceIn(80, 600),
+                        heightDp = block.optInt("heightDp", 54).coerceIn(36, 600),
                         buttonShape = block.optString("buttonShape", "rounded").takeIf { it in setOf("rounded", "square", "pill", "circle") } ?: "rounded",
                         buttonEffect = block.optString("buttonEffect", "raised").takeIf { it in setOf("flat", "raised", "neumorphic", "glossy") } ?: "raised",
                         buttonRadius = block.optInt("buttonRadius", 12).coerceIn(0, 48),
@@ -190,6 +198,8 @@ object ProjectRepository {
                         .put("textColor", block.textColor)
                         .put("backgroundColor", block.backgroundColor)
                         .put("buttonBorderColor", block.buttonBorderColor)
+                        .put("xDp", block.xDp).put("yDp", block.yDp)
+                        .put("widthDp", block.widthDp).put("heightDp", block.heightDp)
                         .put("buttonShape", block.buttonShape)
                         .put("buttonEffect", block.buttonEffect)
                         .put("buttonRadius", block.buttonRadius)
