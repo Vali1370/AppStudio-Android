@@ -146,7 +146,10 @@ class ProjectRepositoryTest {
             buttonShape = "pill",
             buttonEffect = "neumorphic",
             buttonDepth = 8,
-            buttonShadowIntensity = 0.5f
+            buttonShadowIntensity = 0.5f,
+            buttonFillColor = "#123456",
+            buttonTextColor = "#F0F0F0",
+            buttonBorderColor = "#ABCDEF"
         )
         val html = AppStudioRuntimeSettings.inject("<html><head></head><body><button>Go</button></body></html>", settings)
         assertTrue(html.contains("assets/wallpaper.png"))
