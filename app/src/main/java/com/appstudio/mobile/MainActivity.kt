@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.graphics.BitmapFactory
 import org.json.JSONArray
 import org.json.JSONObject
 import android.webkit.WebView
@@ -34,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -733,6 +737,7 @@ private fun AppStudioApp() {
     var previewReloadKey by remember { mutableIntStateOf(0) }
     var previewPdfFile by remember { mutableStateOf<java.io.File?>(null) }
     var selectingBackgroundMusic by remember { mutableStateOf(false) }
+    var selectingBackgroundImage by remember { mutableStateOf(false) }
     val activeProject = projects.firstOrNull { it.id == activeProjectId }
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
@@ -849,6 +854,27 @@ private fun AppStudioApp() {
                 notice = "ویدیو به طراحی اضافه شد."
             } catch (error: Exception) { notice = error.localizedMessage ?: "افزودن ویدیو ناموفق بود." }
         }
+    }
+
+    val backgroundImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val projectId = activeProjectId ?: throw IllegalStateException("پروژه فعالی انتخاب نشده است.")
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                require(mime.startsWith("image/")) { "فایل انتخاب‌شده تصویر نیست." }
+                val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.takeIf { it.isNotBlank() } ?: "background.jpg"
+                val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("خواندن تصویر ممکن نشد.")
+                val ref = ProjectAssets.storeFile(context, projectId, name, mime, stream)
+                val previous = appSettings.backgroundImageRef
+                saveAppSettings(appSettings.copy(backgroundImageRef = ref))
+                if (previous.isNotBlank() && previous != ref) ProjectAssets.deleteAsset(context, projectId, previous)
+                selectingBackgroundImage = false
+                notice = "تصویر پس‌زمینه ذخیره شد."
+            } catch (error: Exception) {
+                selectingBackgroundImage = false
+                notice = error.localizedMessage ?: "انتخاب تصویر پس‌زمینه ناموفق بود."
+            }
+        } else selectingBackgroundImage = false
     }
 
     val visualAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -1494,6 +1520,84 @@ private fun AppStudioApp() {
                                     Text("این گزینه صدای فایل‌های صوتی و ویدیویی صفحه را کنترل می‌کند.", fontSize = 11.sp, color = Color.Gray)
                                 }
                                 Switch(checked = appSettings.appSoundEnabled, onCheckedChange = { saveAppSettings(appSettings.copy(appSoundEnabled = it)) })
+                            }
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("تصویر پس‌زمینه", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF17233C))
+                            Text(if (appSettings.backgroundImageRef.isBlank()) "هنوز تصویری انتخاب نشده است." else "تصویر انتخاب‌شده: ${runCatching { ProjectAssets.relativePath(appSettings.backgroundImageRef).substringAfterLast('/') }.getOrDefault("تصویر")}", fontSize = 12.sp, color = Color.Gray)
+                            val backgroundBitmap = remember(appSettings.backgroundImageRef, activeProjectId) {
+                                runCatching {
+                                    val projectId = activeProjectId ?: return@remember null
+                                    val relative = ProjectAssets.relativePath(appSettings.backgroundImageRef)
+                                    BitmapFactory.decodeFile(java.io.File(java.io.File(context.filesDir, "projects/$projectId"), relative).absolutePath)?.asImageBitmap()
+                                }.getOrNull()
+                            }
+                            if (backgroundBitmap != null) {
+                                Image(bitmap = backgroundBitmap, contentDescription = "پیش‌نمایش تصویر پس‌زمینه", modifier = Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { selectingBackgroundImage = true; backgroundImagePicker.launch("image/*") }) {
+                                    Icon(Icons.Default.Image, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (appSettings.backgroundImageRef.isBlank()) "انتخاب تصویر" else "تغییر تصویر")
+                                }
+                                if (appSettings.backgroundImageRef.isNotBlank()) {
+                                    OutlinedButton(onClick = {
+                                        val old = appSettings.backgroundImageRef
+                                        saveAppSettings(appSettings.copy(backgroundImageRef = ""))
+                                        activeProjectId?.let { ProjectAssets.deleteAsset(context, it, old) }
+                                    }) { Text("حذف تصویر") }
+                                }
+                            }
+                            Text("نحوه نمایش تصویر")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("cover" to "پوشش کامل", "contain" to "بدون برش", "fill" to "کشیده").forEach { (value, label) ->
+                                    FilterChip(selected = appSettings.backgroundImageFit == value, onClick = { saveAppSettings(appSettings.copy(backgroundImageFit = value)) }, label = { Text(label) })
+                                }
+                            }
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("طراحی دکمه‌ها", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF17233C))
+                            Text("شکل: ${appSettings.buttonShape}", fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("rounded" to "گرد", "rectangle" to "مستطیل", "pill" to "کپسولی", "circle" to "دایره‌ای").forEach { (value, label) ->
+                                    FilterChip(selected = appSettings.buttonShape == value, onClick = { saveAppSettings(appSettings.copy(buttonShape = value)) }, label = { Text(label) })
+                                }
+                            }
+                            Text("جلوه: ${appSettings.buttonEffect}", fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("flat" to "ساده", "raised" to "برجسته", "neumorphic" to "نئومورفیک", "glossy" to "براق سه‌بعدی").forEach { (value, label) ->
+                                    FilterChip(selected = appSettings.buttonEffect == value, onClick = { saveAppSettings(appSettings.copy(buttonEffect = value)) }, label = { Text(label) })
+                                }
+                            }
+                            Text("گردی گوشه‌ها: ${appSettings.buttonRadius} dp")
+                            Slider(value = appSettings.buttonRadius.toFloat(), onValueChange = { saveAppSettings(appSettings.copy(buttonRadius = it.toInt())) }, valueRange = 0f..48f)
+                            Text("عمق برجستگی: ${appSettings.buttonDepth}")
+                            Slider(value = appSettings.buttonDepth.toFloat(), onValueChange = { saveAppSettings(appSettings.copy(buttonDepth = it.toInt())) }, valueRange = 0f..16f)
+                            Text("شدت سایه: ${(appSettings.buttonShadowIntensity * 100).toInt()}%")
+                            Slider(value = appSettings.buttonShadowIntensity, onValueChange = { saveAppSettings(appSettings.copy(buttonShadowIntensity = it)) }, valueRange = 0f..1f)
+                            Text("زاویه نور: ${appSettings.buttonLightAngle}°")
+                            Slider(value = appSettings.buttonLightAngle.toFloat(), onValueChange = { saveAppSettings(appSettings.copy(buttonLightAngle = it.toInt())) }, valueRange = 0f..360f)
+                            Text("ضخامت حاشیه: ${appSettings.buttonBorderWidth} dp")
+                            Slider(value = appSettings.buttonBorderWidth.toFloat(), onValueChange = { saveAppSettings(appSettings.copy(buttonBorderWidth = it.toInt())) }, valueRange = 0f..8f)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("گرادیان و بازتاب براق", Modifier.weight(1f))
+                                Switch(checked = appSettings.buttonGradientEnabled, onCheckedChange = { saveAppSettings(appSettings.copy(buttonGradientEnabled = it)) })
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("انیمیشن فشردن دکمه", Modifier.weight(1f))
+                                Switch(checked = appSettings.buttonAnimationEnabled, onCheckedChange = { saveAppSettings(appSettings.copy(buttonAnimationEnabled = it)) })
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("حالت سبک برای گوشی‌های ضعیف")
+                                    Text("سایه‌ها و جلوه‌های سنگین کاهش می‌یابند.", fontSize = 11.sp, color = Color.Gray)
+                                }
+                                Switch(checked = appSettings.reduceVisualEffects, onCheckedChange = { saveAppSettings(appSettings.copy(reduceVisualEffects = it)) })
                             }
                         }
                     }
