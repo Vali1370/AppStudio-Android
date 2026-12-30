@@ -1,7 +1,5 @@
 package com.appstudio.mobile
 
-import org.json.JSONObject
-
 /** Project-specific runtime settings shared by preview and exported web apps. */
 internal object AppStudioRuntimeSettings {
     private const val START_MARKER = "<!--APPSTUDIO_SETTINGS_START-->"
@@ -14,21 +12,37 @@ internal object AppStudioRuntimeSettings {
         return if (bodyEnd >= 0) clean.substring(0, bodyEnd) + script + clean.substring(bodyEnd) else clean + script
     }
 
+    /** Encodes a Kotlin string as a JSON string value without Android dependencies. */
+    private fun jsonString(value: String): String = buildString {
+        append('"')
+        value.forEach { character ->
+            when (character) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (character.code < 0x20) {
+                    append("\\u")
+                    append(character.code.toString(16).padStart(4, '0'))
+                } else {
+                    append(character)
+                }
+            }
+        }
+        append('"')
+    }
+
     fun runtimeScript(settings: StudioAppSettings, settingsKey: String = "app"): String {
         val musicPath = if (ProjectAssets.isStoredAsset(settings.backgroundMusicRef)) {
             ProjectAssets.relativePath(settings.backgroundMusicRef)
         } else ""
-        val config = JSONObject()
-            .put("darkMode", settings.darkMode)
-            .put("fontScale", settings.fontScale.coerceIn(0.8f, 1.4f).toDouble())
-            .put("appSoundEnabled", settings.appSoundEnabled)
-            .put("musicSrc", musicPath)
-            .put("musicEnabled", settings.backgroundMusicEnabled && musicPath.isNotBlank())
-            .put("musicLoop", settings.backgroundMusicLoop)
-            .put("musicVolume", settings.backgroundMusicVolume.coerceIn(0f, 1f).toDouble())
-            .put("showSettingsButton", settings.showSettingsButton)
-            .put("settingsKey", settingsKey)
-            .toString()
+        // Keep runtime JSON generation independent of Android org.json stubs so
+        // this pure string-generation path is testable on the local JVM.
+        val config = """{"darkMode":${settings.darkMode},"fontScale":${settings.fontScale.coerceIn(0.8f, 1.4f).toDouble()},"appSoundEnabled":${settings.appSoundEnabled},"musicSrc":${jsonString(musicPath)},"musicEnabled":${settings.backgroundMusicEnabled && musicPath.isNotBlank()},"musicLoop":${settings.backgroundMusicLoop},"musicVolume":${settings.backgroundMusicVolume.coerceIn(0f, 1f).toDouble()},"showSettingsButton":${settings.showSettingsButton},"settingsKey":${jsonString(settingsKey)}}"""
+
 
         return """
 <script>
