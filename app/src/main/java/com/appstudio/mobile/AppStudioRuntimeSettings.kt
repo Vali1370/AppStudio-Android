@@ -41,7 +41,8 @@ internal object AppStudioRuntimeSettings {
         } else ""
         // Keep runtime JSON generation independent of Android org.json stubs so
         // this pure string-generation path is testable on the local JVM.
-        val config = """{"darkMode":${settings.darkMode},"fontScale":${settings.fontScale.coerceIn(0.8f, 1.4f).toDouble()},"appSoundEnabled":${settings.appSoundEnabled},"musicSrc":${jsonString(musicPath)},"musicEnabled":${settings.backgroundMusicEnabled && musicPath.isNotBlank()},"musicLoop":${settings.backgroundMusicLoop},"musicVolume":${settings.backgroundMusicVolume.coerceIn(0f, 1f).toDouble()},"showSettingsButton":${settings.showSettingsButton},"settingsKey":${jsonString(settingsKey)}}"""
+        val backgroundPath = if (ProjectAssets.isStoredAsset(settings.backgroundImageRef)) ProjectAssets.relativePath(settings.backgroundImageRef) else ""
+        val config = """{"darkMode":${settings.darkMode},"fontScale":${settings.fontScale.coerceIn(0.8f, 1.4f).toDouble()},"appSoundEnabled":${settings.appSoundEnabled},"musicSrc":${jsonString(musicPath)},"musicEnabled":${settings.backgroundMusicEnabled && musicPath.isNotBlank()},"musicLoop":${settings.backgroundMusicLoop},"musicVolume":${settings.backgroundMusicVolume.coerceIn(0f, 1f).toDouble()},"showSettingsButton":${settings.showSettingsButton},"settingsKey":${jsonString(settingsKey)},"backgroundImage":${jsonString(backgroundPath)},"backgroundFit":${jsonString(settings.backgroundImageFit)},"buttonShape":${jsonString(settings.buttonShape)},"buttonEffect":${jsonString(settings.buttonEffect)},"buttonRadius":${settings.buttonRadius.coerceIn(0,48)},"buttonDepth":${settings.buttonDepth.coerceIn(0,16)},"buttonShadow":${settings.buttonShadowIntensity.coerceIn(0f,1f).toDouble()},"buttonLightAngle":${settings.buttonLightAngle.coerceIn(0,360)},"buttonGradient":${settings.buttonGradientEnabled},"buttonBorderWidth":${settings.buttonBorderWidth.coerceIn(0,8)},"buttonAnimation":${settings.buttonAnimationEnabled},"reduceEffects":${settings.reduceVisualEffects}}"""
 
 
         return """
@@ -65,6 +66,26 @@ internal object AppStudioRuntimeSettings {
   function persist() { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) {} }
   function applyAppearance() {
     document.documentElement.style.fontSize = (16 * state.fontScale) + 'px';
+    if (defaults.backgroundImage) {
+      document.body.style.backgroundImage = 'url("' + defaults.backgroundImage.replace(/["\\\\]/g, '') + '")';
+      document.body.style.backgroundSize = defaults.backgroundFit === 'fill' ? '100% 100%' : defaults.backgroundFit;
+      document.body.style.backgroundPosition = 'center';
+      document.body.style.backgroundRepeat = defaults.backgroundFit === 'contain' ? 'no-repeat' : 'no-repeat';
+      document.body.style.backgroundAttachment = 'fixed';
+    }
+    var shape = defaults.buttonShape || 'rounded', effect = defaults.reduceEffects ? 'flat' : (defaults.buttonEffect || 'raised');
+    var radius = shape === 'pill' ? '999px' : shape === 'circle' ? '50%' : shape === 'rectangle' ? '0px' : defaults.buttonRadius + 'px';
+    var depth = defaults.reduceEffects ? 0 : defaults.buttonDepth;
+    var shadow = defaults.reduceEffects ? 0 : defaults.buttonShadow;
+    var angle = defaults.buttonLightAngle || 135;
+    var buttonCss = document.getElementById('appstudio-button-style');
+    if (!buttonCss) { buttonCss = document.createElement('style'); buttonCss.id = 'appstudio-button-style'; document.head.appendChild(buttonCss); }
+    var shadowCss = effect === 'neumorphic'
+      ? 'box-shadow:' + depth + 'px ' + depth + 'px ' + (depth * 2) + 'px rgba(15,23,42,' + shadow + '),-' + depth + 'px -' + depth + 'px ' + (depth * 2) + 'px rgba(255,255,255,' + shadow + ');'
+      : effect === 'flat' ? 'box-shadow:none;' : 'box-shadow:0 ' + depth + 'px ' + (depth * 2) + 'px rgba(15,23,42,' + shadow + ');';
+    var gradientCss = defaults.buttonGradient && effect === 'glossy' ? 'background-image:linear-gradient(' + angle + 'deg,rgba(255,255,255,.35),transparent 48%,rgba(0,0,0,.12));' : '';
+    buttonCss.textContent = 'body button:not(#appstudio-settings-open):not(#appstudio-settings-close):not(#appstudio-settings-reset):not(#appstudio-theme-toggle):not(#appstudio-music-toggle),body .button,body .appstudio-button{border-radius:' + radius + ';border-width:' + (defaults.buttonBorderWidth || 0) + 'px;' + shadowCss + gradientCss + 'transition:' + (defaults.buttonAnimation && !defaults.reduceEffects ? 'transform .14s ease,box-shadow .14s ease,filter .14s ease' : 'none') + ';}body button:active:not(#appstudio-settings-open){transform:' + (defaults.buttonAnimation && !defaults.reduceEffects ? 'translateY(' + Math.max(1,Math.round(depth / 2)) + 'px)' : 'none') + ';filter:brightness(.94);}body button:disabled{opacity:.55;filter:grayscale(.25);box-shadow:none;}';
+
     document.body.style.zoom = String(state.fontScale);
     document.body.style.backgroundColor = state.darkMode ? '#101827' : '';
     document.body.style.color = state.darkMode ? '#e5e7eb' : '';
