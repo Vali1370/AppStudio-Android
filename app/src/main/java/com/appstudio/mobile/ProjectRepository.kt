@@ -64,7 +64,8 @@ data class StudioBlock(
     val xDp: Int = 12,
     val yDp: Int = -1,
     val widthDp: Int = 220,
-    val heightDp: Int = 54
+    val heightDp: Int = 54,
+    val locked: Boolean = false
 )
 
 private fun parseProjectBranch(json: JSONObject, depth: Int): ButtonBranchAction {
@@ -118,6 +119,7 @@ object ProjectRepository {
                         yDp = block.optInt("yDp", -1).coerceIn(-1, 1200),
                         widthDp = block.optInt("widthDp", 220).coerceIn(80, 600),
                         heightDp = block.optInt("heightDp", 54).coerceIn(36, 600),
+                        locked = block.optBoolean("locked", false),
                         fontSize = block.optInt("fontSize", 18).coerceIn(10, 48),
                         buttonAction = block.optString("buttonAction", "none"),
                         buttonTarget = block.optString("buttonTarget", ""),
@@ -200,6 +202,7 @@ object ProjectRepository {
                         .put("buttonBorderColor", block.buttonBorderColor)
                         .put("xDp", block.xDp).put("yDp", block.yDp)
                         .put("widthDp", block.widthDp).put("heightDp", block.heightDp)
+                        .put("locked", block.locked)
                         .put("buttonShape", block.buttonShape)
                         .put("buttonEffect", block.buttonEffect)
                         .put("buttonRadius", block.buttonRadius)
