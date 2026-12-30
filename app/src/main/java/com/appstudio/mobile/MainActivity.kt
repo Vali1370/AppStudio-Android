@@ -16,6 +16,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
@@ -815,7 +817,7 @@ private fun AppStudioApp() {
         html = project.html
         appSettings = project.appSettings
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
@@ -2177,7 +2179,6 @@ private fun AppStudioApp() {
                         }
                         Text("ویرایش مستقیم کد HTML از این صفحه حذف شده است؛ صفحه از طریق صحنه بصری ساخته می‌شود و خروجی HTML و APK همچنان تولید خواهد شد.", color = Color(0xFF8792A8), fontSize = 10.sp)
                     }
-                }
                 }
             }
 
