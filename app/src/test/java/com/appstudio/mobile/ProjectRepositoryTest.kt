@@ -119,7 +119,10 @@ class ProjectRepositoryTest {
             buttonGradientEnabled = true,
             buttonBorderWidth = 2,
             buttonAnimationEnabled = false,
-            reduceVisualEffects = true
+            reduceVisualEffects = true,
+            buttonFillColor = "#123456",
+            buttonTextColor = "#F0F0F0",
+            buttonBorderColor = "#ABCDEF"
         )
         val project = StudioProject(
             id = projectId,
@@ -154,6 +157,9 @@ class ProjectRepositoryTest {
         assertTrue(html.contains("inset 0 2px"))
         assertTrue(html.contains("Math.cos(angle * Math.PI / 180)"))
         assertTrue(html.contains("prefers-reduced-motion"))
+        assertTrue(html.contains("#123456"))
+        assertTrue(html.contains("#F0F0F0"))
+        assertTrue(html.contains("#ABCDEF"))
     }
 
     @Test
