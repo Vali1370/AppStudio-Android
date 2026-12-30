@@ -217,6 +217,38 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun individualButtonShapeAndEffectSurviveProjectSaveAndReload() {
+        val context = RuntimeEnvironment.getApplication()
+        val projectId = java.util.UUID.randomUUID().toString()
+        val project = StudioProject(
+            id = projectId,
+            name = "ظاهر اختصاصی دکمه‌ها",
+            createdAt = 1L,
+            updatedAt = 1L,
+            html = ProjectRepository.defaultHtml(),
+            blocks = listOf(
+                StudioBlock(
+                    "pill-button", "button", "ورود",
+                    buttonShape = "pill", buttonEffect = "glossy", buttonRadius = 24
+                ),
+                StudioBlock(
+                    "circle-button", "button", "＋",
+                    buttonShape = "circle", buttonEffect = "neumorphic", buttonRadius = 48
+                )
+            )
+        )
+
+        ProjectRepository.save(context, listOf(project))
+
+        val restored = ProjectRepository.load(context).single { it.id == projectId }
+        assertEquals("pill", restored.blocks[0].buttonShape)
+        assertEquals("glossy", restored.blocks[0].buttonEffect)
+        assertEquals(24, restored.blocks[0].buttonRadius)
+        assertEquals("circle", restored.blocks[1].buttonShape)
+        assertEquals("neumorphic", restored.blocks[1].buttonEffect)
+    }
+
+    @Test
     fun conditionalButtonActionSettingsSurviveProjectSaveAndReload() {
         val context = RuntimeEnvironment.getApplication()
         val projectId = java.util.UUID.randomUUID().toString()
