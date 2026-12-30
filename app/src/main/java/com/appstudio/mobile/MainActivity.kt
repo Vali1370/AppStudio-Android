@@ -2120,7 +2120,6 @@ private fun AppStudioApp() {
                                             saveCanvas(context, next)
                                             persistWorkspace(updatedBlocks = next)
                                         }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                            Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(15.dp))
                                             Text("تکثیر", fontSize = 10.sp)
                                         }
                                         FilledTonalButton(onClick = {
@@ -2132,7 +2131,6 @@ private fun AppStudioApp() {
                                             saveCanvas(context, next)
                                             persistWorkspace(updatedBlocks = next)
                                         }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                            Icon(Icons.Default.VerticalAlignTop, null, modifier = Modifier.size(15.dp))
                                             Text("جلو", fontSize = 10.sp)
                                         }
                                         FilledTonalButton(onClick = {
@@ -2144,7 +2142,6 @@ private fun AppStudioApp() {
                                             saveCanvas(context, next)
                                             persistWorkspace(updatedBlocks = next)
                                         }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                            Icon(Icons.Default.VerticalAlignBottom, null, modifier = Modifier.size(15.dp))
                                             Text("عقب", fontSize = 10.sp)
                                         }
                                     }
@@ -2156,7 +2153,6 @@ private fun AppStudioApp() {
                                             saveCanvas(context, next)
                                             persistWorkspace(updatedBlocks = next)
                                         }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                            Icon(Icons.Default.AlignHorizontalCenter, null, modifier = Modifier.size(15.dp))
                                             Text("وسط افقی", fontSize = 10.sp)
                                         }
                                         OutlinedButton(onClick = {
@@ -2166,7 +2162,6 @@ private fun AppStudioApp() {
                                             saveCanvas(context, next)
                                             persistWorkspace(updatedBlocks = next)
                                         }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                            Icon(Icons.Default.AlignVerticalCenter, null, modifier = Modifier.size(15.dp))
                                             Text("وسط عمودی", fontSize = 10.sp)
                                         }
                                         OutlinedButton(onClick = { selectedBlock = -1 }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
