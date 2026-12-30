@@ -782,6 +782,8 @@ private fun AppStudioApp() {
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
+    var verticalAlignmentGuide by remember { mutableStateOf(false) }
+    var horizontalAlignmentGuide by remember { mutableStateOf(false) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
     var notice by remember { mutableStateOf<String?>(null) }
     var buildProgress by remember { mutableStateOf<BuildProgressUpdate?>(null) }
@@ -2082,14 +2084,22 @@ private fun AppStudioApp() {
                                                 .clip(shape).background(colorFromHex(block.backgroundColor))
                                                 .pointerInput(block.id, index) {
                                                     detectDragGestures(
-                                                        onDragStart = { recordCanvasHistory() }
+                                                        onDragStart = { recordCanvasHistory() },
+                                                        onDragEnd = { verticalAlignmentGuide = false; horizontalAlignmentGuide = false },
+                                                        onDragCancel = { verticalAlignmentGuide = false; horizontalAlignmentGuide = false }
                                                     ) { change, dragAmount ->
                                                         change.consume()
                                                         val moved = canvasBlocks.toMutableList()
                                                         val current = moved[index]
+                                                        val proposedX = (current.xDp + (dragAmount.x / density.density).toInt()).coerceIn(0, 245 - current.widthDp.coerceAtMost(220))
+                                                        val proposedY = ((if (current.yDp < 0) top else current.yDp) + (dragAmount.y / density.density).toInt()).coerceIn(24, 390)
+                                                        val centerX = proposedX + current.widthDp / 2
+                                                        val centerY = proposedY + current.heightDp / 2
+                                                        verticalAlignmentGuide = kotlin.math.abs(centerX - 130) <= 7
+                                                        horizontalAlignmentGuide = kotlin.math.abs(centerY - 220) <= 7
                                                         moved[index] = current.copy(
-                                                            xDp = (current.xDp + (dragAmount.x / density.density).toInt()).coerceIn(0, 245 - current.widthDp.coerceAtMost(220)),
-                                                            yDp = ((if (current.yDp < 0) top else current.yDp) + (dragAmount.y / density.density).toInt()).coerceIn(24, 390)
+                                                            xDp = if (verticalAlignmentGuide) 130 - current.widthDp / 2 else proposedX,
+                                                            yDp = if (horizontalAlignmentGuide) 220 - current.heightDp / 2 else proposedY
                                                         )
                                                         canvasBlocks = moved
                                                         saveCanvas(context, moved)
@@ -2130,6 +2140,12 @@ private fun AppStudioApp() {
                                                 }
                                             }
                                         }
+                                    }
+                                    if (verticalAlignmentGuide) {
+                                        Box(Modifier.offset(x = 130.dp).width(1.dp).height(440.dp).background(Color(0xFF0EA5E9)))
+                                    }
+                                    if (horizontalAlignmentGuide) {
+                                        Box(Modifier.offset(y = 220.dp).width(260.dp).height(1.dp).background(Color(0xFF0EA5E9)))
                                     }
                                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).width(82.dp).height(4.dp).background(Color(0xFFCBD1DA), CircleShape))
                                 }
