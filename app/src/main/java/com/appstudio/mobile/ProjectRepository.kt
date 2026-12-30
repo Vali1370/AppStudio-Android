@@ -29,7 +29,10 @@ data class StudioAppSettings(
     val buttonGradientEnabled: Boolean = true,
     val buttonBorderWidth: Int = 1,
     val buttonAnimationEnabled: Boolean = true,
-    val reduceVisualEffects: Boolean = false
+    val reduceVisualEffects: Boolean = false,
+    val buttonFillColor: String = "#3267E8",
+    val buttonTextColor: String = "#FFFFFF",
+    val buttonBorderColor: String = "#7894C8"
 )
 
 data class StudioProject(
@@ -153,7 +156,10 @@ object ProjectRepository {
                             buttonGradientEnabled = settings.optBoolean("buttonGradientEnabled", true),
                             buttonBorderWidth = settings.optInt("buttonBorderWidth", 1).coerceIn(0, 8),
                             buttonAnimationEnabled = settings.optBoolean("buttonAnimationEnabled", true),
-                            reduceVisualEffects = settings.optBoolean("reduceVisualEffects", false)
+                            reduceVisualEffects = settings.optBoolean("reduceVisualEffects", false),
+                            buttonFillColor = settings.optString("buttonFillColor", "#3267E8").takeIf { it.matches(Regex("^#[0-9A-Fa-f]{6}$")) } ?: "#3267E8",
+                            buttonTextColor = settings.optString("buttonTextColor", "#FFFFFF").takeIf { it.matches(Regex("^#[0-9A-Fa-f]{6}$")) } ?: "#FFFFFF",
+                            buttonBorderColor = settings.optString("buttonBorderColor", "#7894C8").takeIf { it.matches(Regex("^#[0-9A-Fa-f]{6}$")) } ?: "#7894C8"
                         )
                     } ?: StudioAppSettings()
                 )
@@ -221,7 +227,10 @@ object ProjectRepository {
                         .put("buttonGradientEnabled", project.appSettings.buttonGradientEnabled)
                         .put("buttonBorderWidth", project.appSettings.buttonBorderWidth)
                         .put("buttonAnimationEnabled", project.appSettings.buttonAnimationEnabled)
-                        .put("reduceVisualEffects", project.appSettings.reduceVisualEffects))
+                        .put("reduceVisualEffects", project.appSettings.reduceVisualEffects)
+                        .put("buttonFillColor", project.appSettings.buttonFillColor)
+                        .put("buttonTextColor", project.appSettings.buttonTextColor)
+                        .put("buttonBorderColor", project.appSettings.buttonBorderColor))
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
