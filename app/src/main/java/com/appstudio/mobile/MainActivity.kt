@@ -1607,9 +1607,9 @@ private fun AppStudioApp() {
                                 Button(
                                     onClick = { notice = "این فقط پیش‌نمایش ظاهر دکمه است." },
                                     shape = previewShape,
-                                    colors = ButtonDefaults.buttonColors(containerColor = if (appSettings.buttonEffect == "neumorphic") Color(0xFFE3E7EF) else Color(0xFF3267E8), contentColor = if (appSettings.buttonEffect == "neumorphic") Color(0xFF26344D) else Color.White),
+                                    colors = ButtonDefaults.buttonColors(containerColor = colorFromHex(appSettings.buttonFillColor), contentColor = colorFromHex(appSettings.buttonTextColor)),
                                     elevation = ButtonDefaults.buttonElevation(defaultElevation = previewElevation, pressedElevation = if (appSettings.buttonAnimationEnabled) 1.dp else previewElevation, disabledElevation = 0.dp),
-                                    border = if (appSettings.buttonBorderWidth > 0) androidx.compose.foundation.BorderStroke(appSettings.buttonBorderWidth.dp, Color(0xFF7894C8)) else null
+                                    border = if (appSettings.buttonBorderWidth > 0) androidx.compose.foundation.BorderStroke(appSettings.buttonBorderWidth.dp, colorFromHex(appSettings.buttonBorderColor)) else null
                                 ) {
                                     Text("دکمه نمونه")
                                 }
