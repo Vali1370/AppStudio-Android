@@ -2731,7 +2731,18 @@ private fun VisualEditorScreen(
                                     else -> Icons.Default.Title
                                 }, null, tint = Color(0xFF315FEA), modifier = Modifier.padding(8.dp).size(19.dp))
                             }
-                            Box(Modifier.weight(1f).padding(horizontal = 10.dp).background(colorFromHex(block.backgroundColor), RoundedCornerShape(10.dp)).padding(10.dp), contentAlignment = Alignment.Center) {
+                            val blockShape = when {
+                                block.kind != "دکمه" -> RoundedCornerShape(10.dp)
+                                block.buttonShape == "square" -> RoundedCornerShape(0.dp)
+                                block.buttonShape == "pill" || block.buttonShape == "circle" -> RoundedCornerShape(50)
+                                else -> RoundedCornerShape(block.buttonRadius.dp)
+                            }
+                            val buttonElevation = if (block.kind != "دکمه" || block.buttonEffect == "flat") 0.dp else 5.dp
+                            val blockPreviewModifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                                .then(if (buttonElevation > 0.dp) Modifier.shadow(buttonElevation, blockShape) else Modifier)
+                                .background(colorFromHex(block.backgroundColor), blockShape)
+                                .padding(10.dp)
+                            Box(blockPreviewModifier, contentAlignment = Alignment.Center) {
                                 when (block.kind) {
                                     "دکمه" -> Text(block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
                                     "تصویر" -> Text(if (block.text.startsWith("data:image/") || ProjectAssets.isStoredAsset(block.text)) "تصویر انتخاب‌شده" else block.text, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp)
