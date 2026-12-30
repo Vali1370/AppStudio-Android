@@ -95,7 +95,11 @@ internal data class CanvasBlock(
     val buttonBorderColor: String = "#7894C8",
     val buttonShape: String = "rounded",
     val buttonEffect: String = "raised",
-    val buttonRadius: Int = 12
+    val buttonRadius: Int = 12,
+    val xDp: Int = 12,
+    val yDp: Int = -1,
+    val widthDp: Int = 220,
+    val heightDp: Int = 54
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -581,7 +585,11 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 buttonBorderColor = item.optString("buttonBorderColor", "#7894C8"),
                 buttonShape = item.optString("buttonShape", "rounded").takeIf { it in setOf("rounded", "square", "pill", "circle") } ?: "rounded",
                 buttonEffect = item.optString("buttonEffect", "raised").takeIf { it in setOf("flat", "raised", "neumorphic", "glossy") } ?: "raised",
-                buttonRadius = item.optInt("buttonRadius", 12).coerceIn(0, 48)
+                buttonRadius = item.optInt("buttonRadius", 12).coerceIn(0, 48),
+                xDp = item.optInt("xDp", 12).coerceIn(0, 400),
+                yDp = item.optInt("yDp", -1).coerceIn(-1, 1200),
+                widthDp = item.optInt("widthDp", 220).coerceIn(80, 600),
+                heightDp = item.optInt("heightDp", 54).coerceIn(36, 600)
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -597,6 +605,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("buttonShape", block.buttonShape)
                 .put("buttonEffect", block.buttonEffect)
                 .put("buttonRadius", block.buttonRadius)
+                .put("xDp", block.xDp).put("yDp", block.yDp)
+                .put("widthDp", block.widthDp).put("heightDp", block.heightDp)
                 .put("fontSize", block.fontSize)
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
@@ -777,7 +787,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
@@ -1996,47 +2006,92 @@ private fun AppStudioApp() {
                         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(25.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE3E8F1))) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text("صحنه گوشی", color = Color(0xFF52627A), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                Surface(Modifier.width(260.dp).heightIn(min = 430.dp, max = 620.dp), shape = RoundedCornerShape(34.dp), color = Color(0xFF182235), shadowElevation = 12.dp) {
-                                    Column(Modifier.fillMaxSize().padding(7.dp).background(Color.White, RoundedCornerShape(28.dp))) {
-                                        Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(58.dp).height(5.dp).background(Color(0xFF182235), CircleShape)) }
-                                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            if (canvasBlocks.isEmpty()) {
-                                                Box(Modifier.fillMaxWidth().height(330.dp), contentAlignment = Alignment.Center) {
-                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                        Icon(Icons.Default.TouchApp, null, tint = Color(0xFF9AA8BD), modifier = Modifier.size(38.dp))
-                                                        Text("صفحه خالی است", color = Color(0xFF64748B), fontSize = 13.sp)
-                                                        Text("از ابزارهای پایین اولین جزء را اضافه کن", color = Color(0xFF9AA8BD), fontSize = 10.sp)
+                                Box(
+                                    Modifier.width(260.dp).height(440.dp).clip(RoundedCornerShape(28.dp))
+                                        .background(Color.White)
+                                ) {
+                                    Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.width(58.dp).height(5.dp).background(Color(0xFF182235), CircleShape))
+                                    }
+                                    if (canvasBlocks.isEmpty()) {
+                                        Box(Modifier.fillMaxSize().padding(top = 22.dp), contentAlignment = Alignment.Center) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Icon(Icons.Default.TouchApp, null, tint = Color(0xFF9AA8BD), modifier = Modifier.size(38.dp))
+                                                Text("صفحه خالی است", color = Color(0xFF64748B), fontSize = 13.sp)
+                                                Text("از ابزارهای پایین اولین جزء را اضافه کن", color = Color(0xFF9AA8BD), fontSize = 10.sp)
+                                            }
+                                        }
+                                    } else canvasBlocks.forEachIndexed { index, block ->
+                                        val selected = selectedBlock == index
+                                        val top = if (block.yDp < 0) 34 + index * 64 else block.yDp
+                                        val shape = when {
+                                            block.kind != "دکمه" -> RoundedCornerShape(9.dp)
+                                            block.buttonShape == "square" -> RoundedCornerShape(0.dp)
+                                            block.buttonShape == "pill" || block.buttonShape == "circle" -> RoundedCornerShape(50)
+                                            else -> RoundedCornerShape(block.buttonRadius.dp)
+                                        }
+                                        Box(
+                                            Modifier.offset(x = block.xDp.dp, y = top.dp)
+                                                .width(block.widthDp.dp).height(block.heightDp.dp)
+                                                .then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape) else Modifier)
+                                                .clip(shape).background(colorFromHex(block.backgroundColor))
+                                                .pointerInput(block.id, block.xDp, top) {
+                                                    detectDragGestures(
+                                                        onDragEnd = {
+                                                            val moved = canvasBlocks.toMutableList().also {
+                                                                it[index] = it[index].copy(yDp = top.coerceIn(24, 390))
+                                                            }
+                                                            canvasBlocks = moved
+                                                            saveCanvas(context, moved)
+                                                            persistWorkspace(updatedBlocks = moved)
+                                                        }
+                                                    ) { change, dragAmount ->
+                                                        change.consume()
+                                                        val moved = canvasBlocks.toMutableList()
+                                                        val current = moved[index]
+                                                        moved[index] = current.copy(
+                                                            xDp = (current.xDp + (dragAmount.x / density.density).toInt()).coerceIn(0, 245 - current.widthDp.coerceAtMost(220)),
+                                                            yDp = ((if (current.yDp < 0) top else current.yDp) + (dragAmount.y / density.density).toInt()).coerceIn(24, 390)
+                                                        )
+                                                        canvasBlocks = moved
                                                     }
                                                 }
-                                            } else canvasBlocks.forEachIndexed { index, block ->
-                                                val selected = selectedBlock == index
-                                                val shape = when {
-                                                    block.kind != "دکمه" -> RoundedCornerShape(9.dp)
-                                                    block.buttonShape == "square" -> RoundedCornerShape(0.dp)
-                                                    block.buttonShape == "pill" || block.buttonShape == "circle" -> RoundedCornerShape(50)
-                                                    else -> RoundedCornerShape(block.buttonRadius.dp)
-                                                }
-                                                Box(
-                                                    Modifier.fillMaxWidth().then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape).padding(3.dp) else Modifier)
-                                                        .clip(shape).background(colorFromHex(block.backgroundColor))
-                                                        .clickable { selectedBlock = index; selectedTab = "ویرایشگر" }
-                                                        .padding(horizontal = 10.dp, vertical = if (block.kind == "دکمه") 13.dp else 10.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    val shown = when (block.kind) {
-                                                        "تصویر" -> if (ProjectAssets.isStoredAsset(block.text)) "🖼 تصویر انتخاب‌شده" else block.text
-                                                        "ویدیو" -> "▶ " + if (ProjectAssets.isStoredAsset(block.text)) "ویدیوی پروژه" else block.text
-                                                        "صوت" -> "♫ " + if (ProjectAssets.isStoredAsset(block.text)) "فایل صوتی" else block.text
-                                                        else -> block.text
-                                                    }
-                                                    Text(shown, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp, fontWeight = if (block.kind == "دکمه") androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
+                                                .clickable { selectedBlock = index },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            val shown = when (block.kind) {
+                                                "تصویر" -> if (ProjectAssets.isStoredAsset(block.text)) "🖼 تصویر انتخاب‌شده" else block.text
+                                                "ویدیو" -> "▶ " + if (ProjectAssets.isStoredAsset(block.text)) "ویدیوی پروژه" else block.text
+                                                "صوت" -> "♫ " + if (ProjectAssets.isStoredAsset(block.text)) "فایل صوتی" else block.text
+                                                else -> block.text
+                                            }
+                                            Text(shown, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp,
+                                                fontWeight = if (block.kind == "دکمه") androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
+                                            if (selected) {
+                                                Box(Modifier.align(Alignment.BottomEnd).size(20.dp)
+                                                    .background(Color(0xFF315FEA), RoundedCornerShape(topStart = 8.dp))
+                                                    .pointerInput(block.id, block.widthDp, block.heightDp) {
+                                                        detectDragGestures { change, dragAmount ->
+                                                            change.consume()
+                                                            val resized = canvasBlocks.toMutableList()
+                                                            val current = resized[index]
+                                                            resized[index] = current.copy(
+                                                                widthDp = (current.widthDp + (dragAmount.x / density.density).toInt()).coerceIn(80, 230),
+                                                                heightDp = (current.heightDp + (dragAmount.y / density.density).toInt()).coerceIn(36, 180)
+                                                            )
+                                                            canvasBlocks = resized
+                                                            saveCanvas(context, resized)
+                                                            persistWorkspace(updatedBlocks = resized)
+                                                        }
+                                                    }, contentAlignment = Alignment.Center) {
+                                                    Icon(Icons.Default.OpenInFull, null, tint = Color.White, modifier = Modifier.size(12.dp))
                                                 }
                                             }
                                         }
-                                        Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(82.dp).height(4.dp).background(Color(0xFFCBD1DA), CircleShape)) }
                                     }
+                                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).width(82.dp).height(4.dp).background(Color(0xFFCBD1DA), CircleShape))
                                 }
-                                Text("${canvasBlocks.size} جزء روی صحنه · برای ویرایش روی هر جزء بزن", color = Color(0xFF64748B), fontSize = 10.sp)
+                                Text("${canvasBlocks.size} جزء · برای جابه‌جایی بکش؛ گوشه آبی برای تغییر اندازه", color = Color(0xFF64748B), fontSize = 10.sp)
                             }
                         }
                         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
