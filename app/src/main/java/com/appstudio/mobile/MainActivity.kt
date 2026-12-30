@@ -539,7 +539,6 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optString("kind"), item.optString("text"),
                 item.optString("textColor", "#172033"),
                 item.optString("backgroundColor", "#FFFFFF"),
-                buttonBorderColor = item.optString("buttonBorderColor", "#7894C8"),
                 item.optInt("fontSize", 18).coerceIn(10, 48),
                 item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
                 item.optString("buttonAction", "none"),
@@ -566,7 +565,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                             )
                         }
                     }
-                } ?: emptyList()
+                } ?: emptyList(),
+                buttonBorderColor = item.optString("buttonBorderColor", "#7894C8")
             )
         }
     } catch (_: Exception) { emptyList() }
