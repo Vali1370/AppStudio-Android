@@ -103,7 +103,8 @@ internal data class CanvasBlock(
     val yDp: Int = -1,
     val widthDp: Int = 220,
     val heightDp: Int = 54,
-    val locked: Boolean = false
+    val locked: Boolean = false,
+    val groupId: String = ""
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -779,10 +780,12 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
+    var multiSelectMode by remember { mutableStateOf(false) }
+    var selectedBlockIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var verticalAlignmentGuide by remember { mutableStateOf(false) }
     var horizontalAlignmentGuide by remember { mutableStateOf(false) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
@@ -795,7 +798,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
@@ -816,6 +819,7 @@ private fun AppStudioApp() {
         canvasBlocks = undoHistory.last()
         undoHistory = undoHistory.dropLast(1)
         selectedBlock = selectedBlock.coerceIn(-1, canvasBlocks.lastIndex)
+        selectedBlockIds = selectedBlockIds.intersect(canvasBlocks.map { it.id }.toSet())
         saveCanvas(context, canvasBlocks)
         persistWorkspace(updatedBlocks = canvasBlocks)
     }
@@ -826,6 +830,7 @@ private fun AppStudioApp() {
         canvasBlocks = redoHistory.last()
         redoHistory = redoHistory.dropLast(1)
         selectedBlock = selectedBlock.coerceIn(-1, canvasBlocks.lastIndex)
+        selectedBlockIds = selectedBlockIds.intersect(canvasBlocks.map { it.id }.toSet())
         saveCanvas(context, canvasBlocks)
         persistWorkspace(updatedBlocks = canvasBlocks)
     }
@@ -850,9 +855,11 @@ private fun AppStudioApp() {
         html = project.html
         appSettings = project.appSettings
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId)
         }
         selectedBlock = -1
+        selectedBlockIds = emptySet()
+        multiSelectMode = false
         selectedTab = "ساخت"
     }
 
@@ -2070,7 +2077,7 @@ private fun AppStudioApp() {
                                             }
                                         }
                                     } else canvasBlocks.forEachIndexed { index, block ->
-                                        val selected = selectedBlock == index
+                                        val selected = selectedBlockIds.contains(block.id) || selectedBlock == index
                                         val top = if (block.yDp < 0) 34 + index * 64 else block.yDp
                                         val shape = when {
                                             block.kind != "دکمه" -> RoundedCornerShape(9.dp)
@@ -2083,7 +2090,7 @@ private fun AppStudioApp() {
                                                 .width(block.widthDp.dp).height(block.heightDp.dp)
                                                 .then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape) else Modifier)
                                                 .clip(shape).background(colorFromHex(block.backgroundColor))
-                                                .then(if (!block.locked) Modifier.pointerInput(block.id, index) {
+                                                .then(if (!block.locked && (block.groupId.isBlank() || canvasBlocks.filter { it.groupId == block.groupId }.none { it.locked })) Modifier.pointerInput(block.id, index) {
                                                     detectDragGestures(
                                                         onDragStart = { recordCanvasHistory() },
                                                         onDragEnd = { verticalAlignmentGuide = false; horizontalAlignmentGuide = false },
@@ -2092,22 +2099,45 @@ private fun AppStudioApp() {
                                                         change.consume()
                                                         val moved = canvasBlocks.toMutableList()
                                                         val current = moved[index]
-                                                        val proposedX = (current.xDp + (dragAmount.x / density.density).toInt()).coerceIn(0, 245 - current.widthDp.coerceAtMost(220))
-                                                        val proposedY = ((if (current.yDp < 0) top else current.yDp) + (dragAmount.y / density.density).toInt()).coerceIn(24, 390)
-                                                        val centerX = proposedX + current.widthDp / 2
-                                                        val centerY = proposedY + current.heightDp / 2
-                                                        verticalAlignmentGuide = kotlin.math.abs(centerX - 130) <= 7
-                                                        horizontalAlignmentGuide = kotlin.math.abs(centerY - 220) <= 7
-                                                        moved[index] = current.copy(
-                                                            xDp = if (verticalAlignmentGuide) 130 - current.widthDp / 2 else proposedX,
-                                                            yDp = if (horizontalAlignmentGuide) 220 - current.heightDp / 2 else proposedY
-                                                        )
+                                                        val deltaX = (dragAmount.x / density.density).toInt()
+                                                        val deltaY = (dragAmount.y / density.density).toInt()
+                                                        if (current.groupId.isNotBlank()) {
+                                                            val members = moved.indices.filter { moved[it].groupId == current.groupId }
+                                                            members.forEach { memberIndex ->
+                                                                val member = moved[memberIndex]
+                                                                moved[memberIndex] = member.copy(
+                                                                    xDp = (member.xDp + deltaX).coerceIn(0, 245 - member.widthDp.coerceAtMost(220)),
+                                                                    yDp = ((if (member.yDp < 0) 34 + memberIndex * 64 else member.yDp) + deltaY).coerceIn(24, 390)
+                                                                )
+                                                            }
+                                                            verticalAlignmentGuide = false
+                                                            horizontalAlignmentGuide = false
+                                                        } else {
+                                                            val proposedX = (current.xDp + deltaX).coerceIn(0, 245 - current.widthDp.coerceAtMost(220))
+                                                            val proposedY = ((if (current.yDp < 0) top else current.yDp) + deltaY).coerceIn(24, 390)
+                                                            val centerX = proposedX + current.widthDp / 2
+                                                            val centerY = proposedY + current.heightDp / 2
+                                                            verticalAlignmentGuide = kotlin.math.abs(centerX - 130) <= 7
+                                                            horizontalAlignmentGuide = kotlin.math.abs(centerY - 220) <= 7
+                                                            moved[index] = current.copy(
+                                                                xDp = if (verticalAlignmentGuide) 130 - current.widthDp / 2 else proposedX,
+                                                                yDp = if (horizontalAlignmentGuide) 220 - current.heightDp / 2 else proposedY
+                                                            )
+                                                        }
                                                         canvasBlocks = moved
                                                         saveCanvas(context, moved)
                                                         persistWorkspace(updatedBlocks = moved)
                                                     }
                                                 } else Modifier)
-                                                .clickable { selectedBlock = index },
+                                                .clickable {
+                                                    if (multiSelectMode) {
+                                                        selectedBlockIds = if (selectedBlockIds.contains(block.id)) selectedBlockIds - block.id else selectedBlockIds + block.id
+                                                        selectedBlock = index
+                                                    } else {
+                                                        selectedBlock = index
+                                                        selectedBlockIds = setOf(block.id)
+                                                    }
+                                                },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             val shown = when (block.kind) {
@@ -2166,6 +2196,15 @@ private fun AppStudioApp() {
                                         Text("↷ جلو رفتن", fontSize = 11.sp)
                                     }
                                 }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    FilledTonalButton(onClick = {
+                                        multiSelectMode = !multiSelectMode
+                                        if (!multiSelectMode) { selectedBlockIds = emptySet(); selectedBlock = -1 }
+                                    }, modifier = Modifier.weight(1f)) {
+                                        Text(if (multiSelectMode) "پایان انتخاب" else "انتخاب چندتایی", fontSize = 11.sp)
+                                    }
+                                    Text(if (multiSelectMode) "${selectedBlockIds.size} انتخاب" else "چند جزء را انتخاب کن", color = Color(0xFF64748B), fontSize = 10.sp)
+                                }
                                 Text("افزودن به صفحه", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     FilledTonalButton(onClick = { recordCanvasHistory(); val next = canvasBlocks + CanvasBlock("عنوان", "عنوان جدید"); canvasBlocks = next; selectedBlock = next.lastIndex; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.Title, null, modifier = Modifier.size(16.dp)); Text("عنوان", fontSize = 11.sp) }
@@ -2180,6 +2219,32 @@ private fun AppStudioApp() {
                             }
                         }
 
+                        if (selectedBlockIds.size >= 2) {
+                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("${selectedBlockIds.size} جزء انتخاب شده", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilledTonalButton(onClick = {
+                                            recordCanvasHistory()
+                                            val group = java.util.UUID.randomUUID().toString()
+                                            val next = canvasBlocks.map { if (selectedBlockIds.contains(it.id)) it.copy(groupId = group) else it }
+                                            canvasBlocks = next
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                            multiSelectMode = false
+                                        }, modifier = Modifier.weight(1f)) { Text("گروه‌بندی", fontSize = 11.sp) }
+                                        OutlinedButton(onClick = {
+                                            recordCanvasHistory()
+                                            val next = canvasBlocks.map { if (selectedBlockIds.contains(it.id)) it.copy(groupId = "") else it }
+                                            canvasBlocks = next
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                            multiSelectMode = false
+                                        }, modifier = Modifier.weight(1f)) { Text("لغو گروه", fontSize = 11.sp) }
+                                    }
+                                }
+                            }
+                        }
                         if (selectedBlock in canvasBlocks.indices) {
                             val selected = canvasBlocks[selectedBlock]
                             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
