@@ -357,7 +357,8 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String, appSe
     val safeTitle = title.escapeHtml()
     fun renderBlock(block: CanvasBlock): String {
         val text = block.text.escapeHtml()
-        val style = "color:${block.textColor};background-color:${block.backgroundColor};font-size:${block.fontSize}px;padding:10px 14px;border-radius:10px"
+        val effectiveY = if (block.yDp < 0) 34 else block.yDp
+        val style = "position:absolute;left:${block.xDp}px;top:${effectiveY}px;width:${block.widthDp}px;min-height:${block.heightDp}px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;color:${block.textColor};background-color:${block.backgroundColor};font-size:${block.fontSize}px;padding:10px 14px;border-radius:10px;margin:0"
         return when (block.kind) {
             "عنوان" -> "<h1 style=\"$style\">$text</h1>"
             "دکمه" -> {
@@ -505,7 +506,7 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String, appSe
 <style>
 *{box-sizing:border-box}html{min-height:100%;background:#f4f6fb}
 body{margin:0;padding:24px;font-family:Tahoma,Arial,sans-serif;color:#172033;line-height:1.8}
-main{width:100%;max-width:760px;min-height:240px;margin:0 auto;padding:24px;background:#fff;border-radius:18px;box-shadow:0 8px 30px #15254a12}
+main{position:relative;width:100%;max-width:760px;min-height:720px;margin:0 auto;padding:0;background:#fff;border-radius:18px;box-shadow:0 8px 30px #15254a12;overflow:hidden}
 h1{font-size:clamp(24px,5vw,36px);margin:0 0 16px}
 p{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 button{border:0;border-radius:10px;padding:12px 20px;background:#258DDF;color:white;font-size:16px;cursor:pointer}
@@ -2047,6 +2048,8 @@ private fun AppStudioApp() {
                                                             yDp = ((if (current.yDp < 0) top else current.yDp) + (dragAmount.y / density.density).toInt()).coerceIn(24, 390)
                                                         )
                                                         canvasBlocks = moved
+                                                        saveCanvas(context, moved)
+                                                        persistWorkspace(updatedBlocks = moved)
                                                     }
                                                 }
                                                 .clickable { selectedBlock = index },
