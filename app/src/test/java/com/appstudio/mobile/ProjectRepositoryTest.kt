@@ -197,7 +197,7 @@ class ProjectRepositoryTest {
             updatedAt = 1L,
             html = ProjectRepository.defaultHtml(),
             blocks = listOf(
-                StudioBlock("button-1", "button", "خانه", menuGroup = "منوی اصلی"),
+                StudioBlock("button-1", "button", "خانه", menuGroup = "منوی اصلی", buttonBorderColor = "#E53935"),
                 StudioBlock("button-2", "button", "تنظیمات", menuGroup = "منوی اصلی"),
                 StudioBlock("button-3", "button", "پشتیبانی", menuGroup = "راهنما")
             )
@@ -210,6 +210,7 @@ class ProjectRepositoryTest {
             listOf("منوی اصلی", "منوی اصلی", "راهنما"),
             restored.blocks.map { it.menuGroup }
         )
+        assertEquals("#E53935", restored.blocks.first().buttonBorderColor)
     }
 
     @Test
