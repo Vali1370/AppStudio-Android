@@ -107,6 +107,66 @@ internal data class CanvasBlock(
     val groupId: String = ""
 )
 
+
+private fun editableSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>): List<Int> {
+    val expandedIds = selectedIds.toMutableSet()
+    blocks.filter { it.id in selectedIds && it.groupId.isNotBlank() }
+        .forEach { selected -> blocks.filter { it.groupId == selected.groupId }.forEach { expandedIds.add(it.id) } }
+    return blocks.indices.filter { index ->
+        val block = blocks[index]
+        block.id in expandedIds && !block.locked &&
+            (block.groupId.isBlank() || blocks.none { it.groupId == block.groupId && it.locked })
+    }
+}
+
+private fun alignCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>, alignment: String): List<CanvasBlock> {
+    val indices = editableSelection(blocks, selectedIds)
+    if (indices.size < 2) return blocks
+    val left = indices.minOf { blocks[it].xDp }
+    val right = indices.maxOf { blocks[it].xDp + blocks[it].widthDp }
+    val top = indices.minOf { if (blocks[it].yDp < 0) 34 + it * 64 else blocks[it].yDp }
+    val bottom = indices.maxOf { index -> (if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp) + blocks[index].heightDp }
+    return blocks.mapIndexed { index, block ->
+        if (index !in indices) block else {
+            val y = if (block.yDp < 0) 34 + index * 64 else block.yDp
+            when (alignment) {
+                "left" -> block.copy(xDp = left.coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
+                "centerH" -> block.copy(xDp = ((left + right - block.widthDp) / 2).coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
+                "right" -> block.copy(xDp = (right - block.widthDp).coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
+                "top" -> block.copy(yDp = top.coerceIn(24, 390))
+                "centerV" -> block.copy(yDp = ((top + bottom - block.heightDp) / 2).coerceIn(24, 390))
+                "bottom" -> block.copy(yDp = (bottom - block.heightDp).coerceIn(24, 390))
+                else -> block
+            }
+        }
+    }
+}
+
+private fun distributeCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>, horizontal: Boolean): List<CanvasBlock> {
+    val indices = editableSelection(blocks, selectedIds).sortedBy { index ->
+        if (horizontal) blocks[index].xDp else if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp
+    }
+    if (indices.size < 3) return blocks
+    val first = blocks[indices.first()]
+    val last = blocks[indices.last()]
+    val start = if (horizontal) first.xDp else if (first.yDp < 0) 34 + indices.first() * 64 else first.yDp
+    val end = if (horizontal) last.xDp + last.widthDp else (if (last.yDp < 0) 34 + indices.last() * 64 else last.yDp) + last.heightDp
+    val totalSize = indices.sumOf { if (horizontal) blocks[it].widthDp else blocks[it].heightDp }
+    val gap = ((end - start - totalSize).toFloat() / (indices.size - 1)).coerceAtLeast(0f)
+    var cursor = start.toFloat()
+    val positions = mutableMapOf<Int, Int>()
+    indices.forEach { index ->
+        val block = blocks[index]
+        positions[index] = cursor.toInt()
+        cursor += (if (horizontal) block.widthDp else block.heightDp) + gap
+    }
+    return blocks.mapIndexed { index, block ->
+        val position = positions[index] ?: return@mapIndexed block
+        if (horizontal) block.copy(xDp = position.coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
+        else block.copy(yDp = position.coerceIn(24, 390))
+    }
+}
+
 private fun colorFromHex(value: String): Color = try {
     Color(android.graphics.Color.parseColor(value))
 } catch (_: Exception) { Color(0xFF172033) }
@@ -2241,6 +2301,32 @@ private fun AppStudioApp() {
                                             persistWorkspace(updatedBlocks = next)
                                             multiSelectMode = false
                                         }, modifier = Modifier.weight(1f)) { Text("لغو گروه", fontSize = 11.sp) }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("چپ" to "left", "مرکز افقی" to "centerH", "راست" to "right").forEach { (label, mode) ->
+                                            OutlinedButton(onClick = {
+                                                val next = alignCanvasSelection(canvasBlocks, selectedBlockIds, mode)
+                                                if (next != canvasBlocks) { recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }
+                                            }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp)) { Text(label, fontSize = 10.sp) }
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("بالا" to "top", "مرکز عمودی" to "centerV", "پایین" to "bottom").forEach { (label, mode) ->
+                                            OutlinedButton(onClick = {
+                                                val next = alignCanvasSelection(canvasBlocks, selectedBlockIds, mode)
+                                                if (next != canvasBlocks) { recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }
+                                            }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp)) { Text(label, fontSize = 10.sp) }
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilledTonalButton(onClick = {
+                                            val next = distributeCanvasSelection(canvasBlocks, selectedBlockIds, true)
+                                            if (next != canvasBlocks) { recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }
+                                        }, enabled = editableSelection(canvasBlocks, selectedBlockIds).size >= 3, modifier = Modifier.weight(1f)) { Text("توزیع افقی", fontSize = 11.sp) }
+                                        FilledTonalButton(onClick = {
+                                            val next = distributeCanvasSelection(canvasBlocks, selectedBlockIds, false)
+                                            if (next != canvasBlocks) { recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }
+                                        }, enabled = editableSelection(canvasBlocks, selectedBlockIds).size >= 3, modifier = Modifier.weight(1f)) { Text("توزیع عمودی", fontSize = 11.sp) }
                                     }
                                 }
                             }
