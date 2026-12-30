@@ -447,7 +447,15 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String, appSe
                         "if(window.confirm('" + confirmation.escapeJsString().escapeHtml() + "')){" + action + "}"
                     } else action
                     val handler = if (guardedAction.isBlank()) "" else " onclick=\"$guardedAction\""
-                    "<button type=\"button\"$handler style=\"$style;border:2px solid ${block.buttonBorderColor};cursor:pointer\">$text</button>"
+                    val radius = when (block.buttonShape) { "square" -> 0; "pill", "circle" -> 999; else -> block.buttonRadius.coerceIn(0, 48) }
+                    val effect = when (block.buttonEffect) {
+                        "flat" -> "box-shadow:none"
+                        "neumorphic" -> "box-shadow:6px 6px 12px rgba(15,23,42,.18),-6px -6px 12px rgba(255,255,255,.85)"
+                        "glossy" -> "background-image:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,0) 52%);box-shadow:0 5px 12px rgba(15,23,42,.24),inset 0 1px 0 rgba(255,255,255,.55)"
+                        else -> "box-shadow:0 5px 0 rgba(15,23,42,.22),0 8px 14px rgba(15,23,42,.16)"
+                    }
+                    val circleSize = if (block.buttonShape == "circle") "width:52px;height:52px;padding:0" else ""
+                    "<button type=\"button\"$handler style=\"$style;border:2px solid ${block.buttonBorderColor};border-radius:${radius}px;$effect;$circleSize;cursor:pointer\">$text</button>"
                 }
             }
             "تصویر" -> when {
@@ -1449,6 +1457,12 @@ private fun AppStudioApp() {
                 },
                 onButtonBorderStyle = { index, borderColor ->
                     val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonBorderColor = borderColor) }
+                    canvasBlocks = next
+                    saveCanvas(context, next)
+                    persistWorkspace(updatedBlocks = next)
+                },
+                onButtonVisualStyle = { index, shape, effect, radius ->
+                    val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonShape = shape, buttonEffect = effect, buttonRadius = radius.coerceIn(0, 48)) }
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
@@ -2594,6 +2608,7 @@ private fun VisualEditorScreen(
     onEdit: (Int, String) -> Unit,
     onStyle: (Int, String, String, Int) -> Unit,
     onButtonBorderStyle: (Int, String) -> Unit,
+    onButtonVisualStyle: (Int, String, String, Int) -> Unit,
     onButtonConfig: (Int, String, String) -> Unit,
     onButtonMenuGroup: (Int, String) -> Unit,
     onButtonConfirmation: (Int, String) -> Unit,
@@ -2771,6 +2786,25 @@ private fun VisualEditorScreen(
                         }
                     }
                     if (blocks[selectedIndex].kind == "دکمه") {
+                        Text("شکل و جلوه اختصاصی این دکمه", fontSize = 12.sp, color = Color(0xFF64748B))
+                        val shapeChoices = listOf("rounded" to "گوشه‌گرد", "square" to "مستطیلی", "pill" to "کپسولی", "circle" to "دایره‌ای")
+                        val effectChoices = listOf("flat" to "ساده", "raised" to "برجسته", "neumorphic" to "نئومورفیک", "glossy" to "براق سه‌بعدی")
+                        var shapeExpanded by remember(selectedIndex) { mutableStateOf(false) }
+                        var effectExpanded by remember(selectedIndex) { mutableStateOf(false) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f)) {
+                                OutlinedButton(onClick = { shapeExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(shapeChoices.first { it.first == blocks[selectedIndex].buttonShape }.second, fontSize = 11.sp) }
+                                DropdownMenu(expanded = shapeExpanded, onDismissRequest = { shapeExpanded = false }) { shapeChoices.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onButtonVisualStyle(selectedIndex, value, blocks[selectedIndex].buttonEffect, blocks[selectedIndex].buttonRadius); shapeExpanded = false }) } }
+                            }
+                            Box(Modifier.weight(1f)) {
+                                OutlinedButton(onClick = { effectExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(effectChoices.first { it.first == blocks[selectedIndex].buttonEffect }.second, fontSize = 11.sp) }
+                                DropdownMenu(expanded = effectExpanded, onDismissRequest = { effectExpanded = false }) { effectChoices.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onButtonVisualStyle(selectedIndex, blocks[selectedIndex].buttonShape, value, blocks[selectedIndex].buttonRadius); effectExpanded = false }) } }
+                            }
+                        }
+                        if (blocks[selectedIndex].buttonShape == "rounded") {
+                            Text("گردی گوشه‌ها: ${blocks[selectedIndex].buttonRadius}", fontSize = 11.sp, color = Color(0xFF64748B))
+                            Slider(value = blocks[selectedIndex].buttonRadius.toFloat(), onValueChange = { onButtonVisualStyle(selectedIndex, blocks[selectedIndex].buttonShape, blocks[selectedIndex].buttonEffect, it.toInt()) }, valueRange = 0f..48f)
+                        }
                         Text("رنگ حاشیه اختصاصی این دکمه", fontSize = 12.sp, color = Color(0xFF64748B))
                         val borderPalette = listOf("#7894C8", "#172033", "#FFFFFF", "#258DDF", "#E53935", "#2E7D32", "#7B1FA2", "#FFB300")
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
