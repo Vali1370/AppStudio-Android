@@ -682,7 +682,10 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 xDp = item.optInt("xDp", 12).coerceIn(0, 400),
                 yDp = item.optInt("yDp", -1).coerceIn(-1, 1200),
                 widthDp = item.optInt("widthDp", 220).coerceIn(80, 600),
-                heightDp = item.optInt("heightDp", 54).coerceIn(36, 600)
+                heightDp = item.optInt("heightDp", 54).coerceIn(36, 600),
+                locked = item.optBoolean("locked", false),
+                groupId = item.optString("groupId", ""),
+                layerName = item.optString("layerName", "")
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -700,6 +703,8 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("buttonRadius", block.buttonRadius)
                 .put("xDp", block.xDp).put("yDp", block.yDp)
                 .put("widthDp", block.widthDp).put("heightDp", block.heightDp)
+                .put("locked", block.locked).put("groupId", block.groupId)
+                .put("layerName", block.layerName)
                 .put("fontSize", block.fontSize)
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
@@ -2374,10 +2379,10 @@ private fun AppStudioApp() {
                                         Card(modifier = Modifier.fillMaxWidth().clickable { selectedBlock = index; selectedBlockIds = setOf(layer.id); multiSelectMode = false }, colors = CardDefaults.cardColors(containerColor = if (active) Color(0xFFEAF0FF) else Color(0xFFF7F8FC)), shape = RoundedCornerShape(12.dp)) {
                                             Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    Text("\${index + 1}", color = Color(0xFF64748B), fontSize = 10.sp)
+                                                    Text("${index + 1}", color = Color(0xFF64748B), fontSize = 10.sp)
                                                     Column(Modifier.weight(1f)) {
                                                         Text(layer.layerName.ifBlank { layer.text.ifBlank { layer.kind } }, color = Color(0xFF17233C), fontSize = 12.sp, maxLines = 1)
-                                                        Text("\${layer.kind}  \${if (layer.groupId.isBlank()) "" else "· عضو گروه"}", color = Color(0xFF8792A8), fontSize = 9.sp)
+                                                        Text("${layer.kind}  ${if (layer.groupId.isBlank()) "" else "· عضو گروه"}", color = Color(0xFF8792A8), fontSize = 9.sp)
                                                     }
                                                     TextButton(onClick = { editingLayerId = layer.id; layerNameDraft = layer.layerName }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("نام", fontSize = 10.sp) }
                                                     TextButton(onClick = {
