@@ -90,7 +90,8 @@ internal data class CanvasBlock(
     val buttonTarget: String = "",
     val menuGroup: String = "",
     val buttonConfirmation: String = "",
-    val buttonActions: List<ButtonActionStep> = emptyList()
+    val buttonActions: List<ButtonActionStep> = emptyList(),
+    val buttonBorderColor: String = "#7894C8"
 )
 
 private fun colorFromHex(value: String): Color = try {
@@ -538,6 +539,7 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 item.optString("kind"), item.optString("text"),
                 item.optString("textColor", "#172033"),
                 item.optString("backgroundColor", "#FFFFFF"),
+                buttonBorderColor = item.optString("buttonBorderColor", "#7894C8"),
                 item.optInt("fontSize", 18).coerceIn(10, 48),
                 item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
                 item.optString("buttonAction", "none"),
@@ -576,6 +578,7 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
         array.put(JSONObject().put("kind", block.kind).put("text", block.text)
                 .put("textColor", block.textColor)
                 .put("backgroundColor", block.backgroundColor)
+                .put("buttonBorderColor", block.buttonBorderColor)
                 .put("fontSize", block.fontSize)
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
@@ -742,7 +745,7 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -756,7 +759,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
@@ -781,7 +784,7 @@ private fun AppStudioApp() {
         html = project.html
         appSettings = project.appSettings
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor)
         }
         selectedBlock = -1
         selectedTab = "ساخت"
