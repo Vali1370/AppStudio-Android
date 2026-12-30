@@ -1562,8 +1562,7 @@ private fun AppStudioApp() {
                     persistWorkspace(updatedBlocks = next)
                 },
                 onDelete = { index ->
-                    val removedBlock = canvasBlocks[index]
-                    if (removedBlock.kind in setOf("تصویر", "ویدیو", "صوت") && ProjectAssets.isStoredAsset(removedBlock.text)) activeProjectId?.let { ProjectAssets.deleteAsset(context, it, removedBlock.text) }
+                    // Keep media assets in the project so undo can restore deleted media blocks.
                     val next = canvasBlocks.filterIndexed { i, _ -> i != index }
                     recordCanvasHistory()
                     canvasBlocks = next
