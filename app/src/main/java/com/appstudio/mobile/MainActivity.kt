@@ -108,62 +108,88 @@ internal data class CanvasBlock(
 )
 
 
-private fun editableSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>): List<Int> {
+private fun editableSelectionUnits(blocks: List<CanvasBlock>, selectedIds: Set<String>): List<List<Int>> {
     val expandedIds = selectedIds.toMutableSet()
     blocks.filter { it.id in selectedIds && it.groupId.isNotBlank() }
         .forEach { selected -> blocks.filter { it.groupId == selected.groupId }.forEach { expandedIds.add(it.id) } }
-    return blocks.indices.filter { index ->
+    val eligible = blocks.indices.filter { index ->
         val block = blocks[index]
         block.id in expandedIds && !block.locked &&
             (block.groupId.isBlank() || blocks.none { it.groupId == block.groupId && it.locked })
     }
+    val grouped = eligible.groupBy { index -> blocks[index].groupId.ifBlank { "single:${blocks[index].id}" } }
+    return grouped.values.map { it.sorted() }
 }
 
 private fun alignCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>, alignment: String): List<CanvasBlock> {
-    val indices = editableSelection(blocks, selectedIds)
-    if (indices.size < 2) return blocks
-    val left = indices.minOf { blocks[it].xDp }
-    val right = indices.maxOf { blocks[it].xDp + blocks[it].widthDp }
-    val top = indices.minOf { if (blocks[it].yDp < 0) 34 + it * 64 else blocks[it].yDp }
-    val bottom = indices.maxOf { index -> (if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp) + blocks[index].heightDp }
-    return blocks.mapIndexed { index, block ->
-        if (index !in indices) block else {
-            val y = if (block.yDp < 0) 34 + index * 64 else block.yDp
-            when (alignment) {
-                "left" -> block.copy(xDp = left.coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
-                "centerH" -> block.copy(xDp = ((left + right - block.widthDp) / 2).coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
-                "right" -> block.copy(xDp = (right - block.widthDp).coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
-                "top" -> block.copy(yDp = top.coerceIn(24, 390))
-                "centerV" -> block.copy(yDp = ((top + bottom - block.heightDp) / 2).coerceIn(24, 390))
-                "bottom" -> block.copy(yDp = (bottom - block.heightDp).coerceIn(24, 390))
-                else -> block
-            }
+    val units = editableSelectionUnits(blocks, selectedIds)
+    if (units.sumOf { it.size } < 2) return blocks
+    val bounds = units.map { indices ->
+        val left = indices.minOf { blocks[it].xDp }
+        val right = indices.maxOf { blocks[it].xDp + blocks[it].widthDp }
+        val top = indices.minOf { if (blocks[it].yDp < 0) 34 + it * 64 else blocks[it].yDp }
+        val bottom = indices.maxOf { index -> (if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp) + blocks[index].heightDp }
+        intArrayOf(left, top, right, bottom)
+    }
+    val targetLeft = bounds.minOf { it[0] }
+    val targetRight = bounds.maxOf { it[2] }
+    val targetTop = bounds.minOf { it[1] }
+    val targetBottom = bounds.maxOf { it[3] }
+    val deltas = units.mapIndexed { index, indices ->
+        val box = bounds[index]
+        val dx = when (alignment) {
+            "left" -> targetLeft - box[0]
+            "centerH" -> (targetLeft + targetRight - box[2] - box[0]) / 2
+            "right" -> targetRight - box[2]
+            else -> 0
         }
+        val dy = when (alignment) {
+            "top" -> targetTop - box[1]
+            "centerV" -> (targetTop + targetBottom - box[3] - box[1]) / 2
+            "bottom" -> targetBottom - box[3]
+            else -> 0
+        }
+        indices.associateWith { dx to dy }
+    }.flatMap { it.entries }.associate { it.key to it.value }
+    return blocks.mapIndexed { index, block ->
+        val delta = deltas[index] ?: return@mapIndexed block
+        block.copy(
+            xDp = (block.xDp + delta.first).coerceIn(0, 245 - block.widthDp.coerceAtMost(220)),
+            yDp = ((if (block.yDp < 0) 34 + index * 64 else block.yDp) + delta.second).coerceIn(24, 390)
+        )
     }
 }
 
 private fun distributeCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>, horizontal: Boolean): List<CanvasBlock> {
-    val indices = editableSelection(blocks, selectedIds).sortedBy { index ->
-        if (horizontal) blocks[index].xDp else if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp
+    val units = editableSelectionUnits(blocks, selectedIds).sortedBy { indices ->
+        if (horizontal) indices.minOf { blocks[it].xDp }
+        else indices.minOf { if (blocks[it].yDp < 0) 34 + it * 64 else blocks[it].yDp }
     }
-    if (indices.size < 3) return blocks
-    val first = blocks[indices.first()]
-    val last = blocks[indices.last()]
-    val start = if (horizontal) first.xDp else if (first.yDp < 0) 34 + indices.first() * 64 else first.yDp
-    val end = if (horizontal) last.xDp + last.widthDp else (if (last.yDp < 0) 34 + indices.last() * 64 else last.yDp) + last.heightDp
-    val totalSize = indices.sumOf { if (horizontal) blocks[it].widthDp else blocks[it].heightDp }
-    val gap = ((end - start - totalSize).toFloat() / (indices.size - 1)).coerceAtLeast(0f)
+    if (units.size < 3) return blocks
+    val boxes = units.map { indices ->
+        val left = indices.minOf { blocks[it].xDp }
+        val right = indices.maxOf { blocks[it].xDp + blocks[it].widthDp }
+        val top = indices.minOf { if (blocks[it].yDp < 0) 34 + it * 64 else blocks[it].yDp }
+        val bottom = indices.maxOf { index -> (if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp) + blocks[index].heightDp }
+        intArrayOf(left, top, right, bottom)
+    }
+    val start = if (horizontal) boxes.first()[0] else boxes.first()[1]
+    val end = if (horizontal) boxes.last()[2] else boxes.last()[3]
+    val totalSize = boxes.sumOf { if (horizontal) it[2] - it[0] else it[3] - it[1] }
+    val gap = ((end - start - totalSize).toFloat() / (units.size - 1)).coerceAtLeast(0f)
     var cursor = start.toFloat()
-    val positions = mutableMapOf<Int, Int>()
-    indices.forEach { index ->
-        val block = blocks[index]
-        positions[index] = cursor.toInt()
-        cursor += (if (horizontal) block.widthDp else block.heightDp) + gap
+    val deltas = mutableMapOf<Int, Int>()
+    units.forEachIndexed { unitIndex, indices ->
+        val box = boxes[unitIndex]
+        val currentStart = if (horizontal) box[0] else box[1]
+        val delta = cursor.toInt() - currentStart
+        indices.forEach { deltas[it] = delta }
+        cursor += (if (horizontal) box[2] - box[0] else box[3] - box[1]) + gap
     }
     return blocks.mapIndexed { index, block ->
-        val position = positions[index] ?: return@mapIndexed block
-        if (horizontal) block.copy(xDp = position.coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
-        else block.copy(yDp = position.coerceIn(24, 390))
+        val delta = deltas[index] ?: return@mapIndexed block
+        if (horizontal) block.copy(xDp = (block.xDp + delta).coerceIn(0, 245 - block.widthDp.coerceAtMost(220)))
+        else block.copy(yDp = ((if (block.yDp < 0) 34 + index * 64 else block.yDp) + delta).coerceIn(24, 390))
     }
 }
 
@@ -2322,7 +2348,7 @@ private fun AppStudioApp() {
                                         FilledTonalButton(onClick = {
                                             val next = distributeCanvasSelection(canvasBlocks, selectedBlockIds, true)
                                             if (next != canvasBlocks) { recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }
-                                        }, enabled = editableSelection(canvasBlocks, selectedBlockIds).size >= 3, modifier = Modifier.weight(1f)) { Text("توزیع افقی", fontSize = 11.sp) }
+                                        }, enabled = editableSelectionUnits(canvasBlocks, selectedBlockIds).size >= 3, modifier = Modifier.weight(1f)) { Text("توزیع افقی", fontSize = 11.sp) }
                                         FilledTonalButton(onClick = {
                                             val next = distributeCanvasSelection(canvasBlocks, selectedBlockIds, false)
                                             if (next != canvasBlocks) { recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }
