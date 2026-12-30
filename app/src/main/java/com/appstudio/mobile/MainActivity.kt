@@ -2235,7 +2235,7 @@ private fun AppStudioApp() {
                                             Icon(if (selected.locked) Icons.Default.LockOpen else Icons.Default.Lock, null, modifier = Modifier.size(14.dp))
                                             Text(if (selected.locked) "بازکردن قفل" else "قفل جزء", fontSize = 10.sp)
                                         }
-                                        OutlinedButton(onClick = {
+                                        OutlinedButton(enabled = !selected.locked, onClick = {
                                             recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList()
                                             next[selectedBlock] = selected.copy(xDp = ((260 - selected.widthDp.coerceAtMost(230)) / 2).coerceAtLeast(0))
@@ -2245,7 +2245,7 @@ private fun AppStudioApp() {
                                         }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) {
                                             Text("وسط افقی", fontSize = 10.sp)
                                         }
-                                        OutlinedButton(onClick = {
+                                        OutlinedButton(enabled = !selected.locked, onClick = {
                                             recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList()
                                             next[selectedBlock] = selected.copy(yDp = ((440 - selected.heightDp.coerceAtMost(180)) / 2).coerceAtLeast(24))
