@@ -56,7 +56,8 @@ data class StudioBlock(
     val buttonTarget: String = "",
     val menuGroup: String = "",
     val buttonConfirmation: String = "",
-    val buttonActions: List<ButtonActionStep> = emptyList()
+    val buttonActions: List<ButtonActionStep> = emptyList(),
+    val buttonBorderColor: String = "#7894C8"
 )
 
 private fun parseProjectBranch(json: JSONObject, depth: Int): ButtonBranchAction {
@@ -102,6 +103,7 @@ object ProjectRepository {
                         text = block.optString("text", ""),
                         textColor = block.optString("textColor", "#172033"),
                         backgroundColor = block.optString("backgroundColor", "#FFFFFF"),
+                        buttonBorderColor = block.optString("buttonBorderColor", "#7894C8").takeIf { it.matches(Regex("^#[0-9A-Fa-f]{6}$")) } ?: "#7894C8",
                         fontSize = block.optInt("fontSize", 18).coerceIn(10, 48),
                         buttonAction = block.optString("buttonAction", "none"),
                         buttonTarget = block.optString("buttonTarget", ""),
@@ -181,6 +183,7 @@ object ProjectRepository {
                         .put("text", block.text)
                         .put("textColor", block.textColor)
                         .put("backgroundColor", block.backgroundColor)
+                        .put("buttonBorderColor", block.buttonBorderColor)
                         .put("fontSize", block.fontSize)
                         .put("buttonAction", block.buttonAction)
                         .put("buttonTarget", block.buttonTarget)
