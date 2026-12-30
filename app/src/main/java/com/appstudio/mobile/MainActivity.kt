@@ -799,6 +799,34 @@ private fun AppStudioApp() {
         projects = ProjectRepository.load(context)
     }
 
+    var undoHistory by remember { mutableStateOf<List<List<CanvasBlock>>>(emptyList()) }
+    var redoHistory by remember { mutableStateOf<List<List<CanvasBlock>>>(emptyList()) }
+
+    fun recordCanvasHistory() {
+        undoHistory = (undoHistory + listOf(canvasBlocks.toList())).takeLast(40)
+        redoHistory = emptyList()
+    }
+
+    fun undoCanvasEdit() {
+        if (undoHistory.isEmpty()) return
+        redoHistory = (redoHistory + listOf(canvasBlocks.toList())).takeLast(40)
+        canvasBlocks = undoHistory.last()
+        undoHistory = undoHistory.dropLast(1)
+        selectedBlock = selectedBlock.coerceIn(-1, canvasBlocks.lastIndex)
+        saveCanvas(context, canvasBlocks)
+        persistWorkspace(updatedBlocks = canvasBlocks)
+    }
+
+    fun redoCanvasEdit() {
+        if (redoHistory.isEmpty()) return
+        undoHistory = (undoHistory + listOf(canvasBlocks.toList())).takeLast(40)
+        canvasBlocks = redoHistory.last()
+        redoHistory = redoHistory.dropLast(1)
+        selectedBlock = selectedBlock.coerceIn(-1, canvasBlocks.lastIndex)
+        saveCanvas(context, canvasBlocks)
+        persistWorkspace(updatedBlocks = canvasBlocks)
+    }
+
     fun saveAppSettings(updated: StudioAppSettings) {
         appSettings = updated.copy(
             fontScale = updated.fontScale.coerceIn(0.8f, 1.4f),
@@ -812,6 +840,8 @@ private fun AppStudioApp() {
     }
 
     fun openProject(project: StudioProject) {
+        undoHistory = emptyList()
+        redoHistory = emptyList()
         activeProjectId = project.id
         files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
@@ -1451,7 +1481,8 @@ private fun AppStudioApp() {
                         val next = canvasBlocks.toMutableList().apply {
                             add(target, removeAt(index))
                         }
-                        canvasBlocks = next
+                        recordCanvasHistory()
+                    canvasBlocks = next
                         selectedBlock = target
                         saveCanvas(context, next)
                         persistWorkspace(updatedBlocks = next)
@@ -1460,6 +1491,7 @@ private fun AppStudioApp() {
                 onSelect = { selectedBlock = it },
                 onAdd = { kind, text ->
                     val next = canvasBlocks + CanvasBlock(kind, text)
+                    recordCanvasHistory()
                     canvasBlocks = next
                     selectedBlock = next.lastIndex
                     saveCanvas(context, next)
@@ -1467,18 +1499,21 @@ private fun AppStudioApp() {
                 },
                 onEdit = { index, text ->
                     val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(text = text) }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
                 onButtonBorderStyle = { index, borderColor ->
                     val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonBorderColor = borderColor) }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
                 onButtonVisualStyle = { index, shape, effect, radius ->
                     val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonShape = shape, buttonEffect = effect, buttonRadius = radius.coerceIn(0, 48)) }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
@@ -1491,24 +1526,28 @@ private fun AppStudioApp() {
                             buttonActions = if (action == "none" || action == "file") emptyList() else it[index].buttonActions
                         )
                     }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
                 onButtonMenuGroup = { index, menuGroup ->
                     val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(menuGroup = menuGroup) }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
                 onButtonConfirmation = { index, message ->
                     val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonConfirmation = message) }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
                 },
                 onButtonActions = { index, steps ->
                     val next = canvasBlocks.toMutableList().also { it[index] = it[index].copy(buttonActions = steps) }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
@@ -1517,6 +1556,7 @@ private fun AppStudioApp() {
                     val next = canvasBlocks.toMutableList().also {
                         it[index] = it[index].copy(textColor = textColor, backgroundColor = backgroundColor, fontSize = fontSize.coerceIn(10, 48))
                     }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     saveCanvas(context, next)
                     persistWorkspace(updatedBlocks = next)
@@ -1525,6 +1565,7 @@ private fun AppStudioApp() {
                     val removedBlock = canvasBlocks[index]
                     if (removedBlock.kind in setOf("تصویر", "ویدیو", "صوت") && ProjectAssets.isStoredAsset(removedBlock.text)) activeProjectId?.let { ProjectAssets.deleteAsset(context, it, removedBlock.text) }
                     val next = canvasBlocks.filterIndexed { i, _ -> i != index }
+                    recordCanvasHistory()
                     canvasBlocks = next
                     selectedBlock = -1
                     saveCanvas(context, next)
@@ -2041,7 +2082,9 @@ private fun AppStudioApp() {
                                                 .then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape) else Modifier)
                                                 .clip(shape).background(colorFromHex(block.backgroundColor))
                                                 .pointerInput(block.id, index) {
-                                                    detectDragGestures { change, dragAmount ->
+                                                    detectDragGestures(
+                                                        onDragStart = { recordCanvasHistory() }
+                                                    ) { change, dragAmount ->
                                                         change.consume()
                                                         val moved = canvasBlocks.toMutableList()
                                                         val current = moved[index]
@@ -2069,7 +2112,9 @@ private fun AppStudioApp() {
                                                 Box(Modifier.align(Alignment.BottomEnd).size(20.dp)
                                                     .background(Color(0xFF315FEA), RoundedCornerShape(topStart = 8.dp))
                                                     .pointerInput(block.id, index, "resize") {
-                                                        detectDragGestures { change, dragAmount ->
+                                                        detectDragGestures(
+                                                            onDragStart = { recordCanvasHistory() }
+                                                        ) { change, dragAmount ->
                                                             change.consume()
                                                             val resized = canvasBlocks.toMutableList()
                                                             val current = resized[index]
@@ -2094,10 +2139,20 @@ private fun AppStudioApp() {
                         }
                         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                             Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton(onClick = { undoCanvasEdit() }, enabled = undoHistory.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                                        Icon(Icons.Default.Undo, null, modifier = Modifier.size(15.dp))
+                                        Text("بازگشت", fontSize = 11.sp)
+                                    }
+                                    FilledTonalButton(onClick = { redoCanvasEdit() }, enabled = redoHistory.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                                        Icon(Icons.Default.Redo, null, modifier = Modifier.size(15.dp))
+                                        Text("جلو رفتن", fontSize = 11.sp)
+                                    }
+                                }
                                 Text("افزودن به صفحه", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    FilledTonalButton(onClick = { val next = canvasBlocks + CanvasBlock("عنوان", "عنوان جدید"); canvasBlocks = next; selectedBlock = next.lastIndex; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.Title, null, modifier = Modifier.size(16.dp)); Text("عنوان", fontSize = 11.sp) }
-                                    FilledTonalButton(onClick = { val next = canvasBlocks + CanvasBlock("دکمه", "دکمه جدید"); canvasBlocks = next; selectedBlock = next.lastIndex; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(16.dp)); Text("دکمه", fontSize = 11.sp) }
+                                    FilledTonalButton(onClick = { recordCanvasHistory(); val next = canvasBlocks + CanvasBlock("عنوان", "عنوان جدید"); canvasBlocks = next; selectedBlock = next.lastIndex; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.Title, null, modifier = Modifier.size(16.dp)); Text("عنوان", fontSize = 11.sp) }
+                                    FilledTonalButton(onClick = { recordCanvasHistory(); val next = canvasBlocks + CanvasBlock("دکمه", "دکمه جدید"); canvasBlocks = next; selectedBlock = next.lastIndex; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(16.dp)); Text("دکمه", fontSize = 11.sp) }
                                     FilledTonalButton(onClick = { visualImagePicker.launch("image/*") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.Image, null, modifier = Modifier.size(16.dp)); Text("تصویر", fontSize = 11.sp) }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -2115,7 +2170,9 @@ private fun AppStudioApp() {
                                     Text("ابزارهای جزء انتخاب‌شده", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         FilledTonalButton(onClick = {
+                                            recordCanvasHistory()
                                             val copy = selected.copy(id = java.util.UUID.randomUUID().toString(), xDp = (selected.xDp + 14).coerceAtMost(245 - selected.widthDp.coerceAtMost(220)), yDp = ((if (selected.yDp < 0) 34 + selectedBlock * 64 else selected.yDp) + 14).coerceAtMost(390))
+                                            recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList().also { it.add(selectedBlock + 1, copy) }
                                             canvasBlocks = next
                                             selectedBlock += 1
@@ -2125,6 +2182,7 @@ private fun AppStudioApp() {
                                             Text("تکثیر", fontSize = 10.sp)
                                         }
                                         FilledTonalButton(onClick = {
+                                            recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList()
                                             val item = next.removeAt(selectedBlock)
                                             next.add(item)
@@ -2136,6 +2194,7 @@ private fun AppStudioApp() {
                                             Text("جلو", fontSize = 10.sp)
                                         }
                                         FilledTonalButton(onClick = {
+                                            recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList()
                                             val item = next.removeAt(selectedBlock)
                                             next.add(0, item)
@@ -2149,6 +2208,7 @@ private fun AppStudioApp() {
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         OutlinedButton(onClick = {
+                                            recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList()
                                             next[selectedBlock] = selected.copy(xDp = ((260 - selected.widthDp.coerceAtMost(230)) / 2).coerceAtLeast(0))
                                             canvasBlocks = next
@@ -2158,6 +2218,7 @@ private fun AppStudioApp() {
                                             Text("وسط افقی", fontSize = 10.sp)
                                         }
                                         OutlinedButton(onClick = {
+                                            recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList()
                                             next[selectedBlock] = selected.copy(yDp = ((440 - selected.heightDp.coerceAtMost(180)) / 2).coerceAtLeast(24))
                                             canvasBlocks = next
