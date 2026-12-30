@@ -2141,12 +2141,10 @@ private fun AppStudioApp() {
                             Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilledTonalButton(onClick = { undoCanvasEdit() }, enabled = undoHistory.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                                        Icon(Icons.Default.Undo, null, modifier = Modifier.size(15.dp))
-                                        Text("بازگشت", fontSize = 11.sp)
+                                        Text("↶ بازگشت", fontSize = 11.sp)
                                     }
                                     FilledTonalButton(onClick = { redoCanvasEdit() }, enabled = redoHistory.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                                        Icon(Icons.Default.Redo, null, modifier = Modifier.size(15.dp))
-                                        Text("جلو رفتن", fontSize = 11.sp)
+                                        Text("↷ جلو رفتن", fontSize = 11.sp)
                                     }
                                 }
                                 Text("افزودن به صفحه", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
