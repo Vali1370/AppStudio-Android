@@ -107,7 +107,19 @@ class ProjectRepositoryTest {
             backgroundMusicEnabled = true,
             backgroundMusicLoop = false,
             backgroundMusicVolume = 0.35f,
-            showSettingsButton = false
+            showSettingsButton = false,
+            backgroundImageRef = "appstudio-asset:wallpaper.webp",
+            backgroundImageFit = "contain",
+            buttonShape = "pill",
+            buttonEffect = "glossy",
+            buttonRadius = 22,
+            buttonDepth = 9,
+            buttonShadowIntensity = 0.6f,
+            buttonLightAngle = 210,
+            buttonGradientEnabled = true,
+            buttonBorderWidth = 2,
+            buttonAnimationEnabled = false,
+            reduceVisualEffects = true
         )
         val project = StudioProject(
             id = projectId,
@@ -121,6 +133,24 @@ class ProjectRepositoryTest {
         ProjectRepository.save(context, listOf(project))
         val restored = ProjectRepository.load(context).single { it.id == projectId }
         assertEquals(settings, restored.appSettings)
+    }
+
+    @Test
+    fun runtimeSettingsApplyBackgroundAndRaisedButtonEffects() {
+        val settings = StudioAppSettings(
+            backgroundImageRef = "appstudio-asset:wallpaper.png",
+            backgroundImageFit = "contain",
+            buttonShape = "pill",
+            buttonEffect = "neumorphic",
+            buttonDepth = 8,
+            buttonShadowIntensity = 0.5f
+        )
+        val html = AppStudioRuntimeSettings.inject("<html><head></head><body><button>Go</button></body></html>", settings)
+        assertTrue(html.contains("assets/wallpaper.png"))
+        assertTrue(html.contains("backgroundSize = defaults.backgroundFit"))
+        assertTrue(html.contains("buttonShape"))
+        assertTrue(html.contains("neumorphic"))
+        assertTrue(html.contains("button:active"))
     }
 
     @Test
