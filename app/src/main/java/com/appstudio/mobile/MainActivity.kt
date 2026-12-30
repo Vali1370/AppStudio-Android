@@ -1985,154 +1985,81 @@ private fun AppStudioApp() {
                         }
                     }
                 } else {
-                    Column(
-                        Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(rememberScrollState()).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
+                    Column(Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("ویرایشگر HTML", color = Color(0xFF17233C), fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                Text(activeProject?.name ?: "پروژه فعال", color = Color(0xFF8792A8), fontSize = 12.sp)
+                            Column(Modifier.weight(1f)) {
+                                Text("سازنده زنده اپلیکیشن", color = Color(0xFF17233C), fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                Text("اجزا را اضافه کن و نتیجه را همان لحظه روی صفحه گوشی ببین", color = Color(0xFF8792A8), fontSize = 11.sp)
                             }
-                            Surface(color = Color(0xFFE8F7F2), shape = RoundedCornerShape(20.dp)) {
-                                Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF13866F), modifier = Modifier.size(14.dp))
-                                    Text("ذخیره خودکار", color = Color(0xFF13866F), fontSize = 11.sp)
-                                }
-                            }
+                            Surface(color = Color(0xFFE8F7F2), shape = RoundedCornerShape(20.dp)) { Text("● زنده", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFF13866F), fontSize = 11.sp) }
                         }
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Icon(Icons.Default.Code, null, tint = Color(0xFF315FEA), modifier = Modifier.size(19.dp))
-                                        Text("کد صفحه", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                    }
-                                    Text("${html.length} نویسه", color = Color(0xFF8792A8), fontSize = 11.sp)
-                                }
-                                Row(
-                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    htmlSnippetTemplates().forEach { (label, snippet) ->
-                                        TextButton(
-                                            onClick = {
-                                                val updatedHtml = appendHtmlSnippet(html, snippet)
-                                                html = updatedHtml
-                                                persistWorkspace(updatedHtml = updatedHtml)
-                                                notice = "بلوک «$label» به صفحه اضافه شد."
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
-                                        ) {
-                                            Text("+ $label", fontSize = 12.sp)
-                                        }
-                                    }
-                                }
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = Color(0xFF111827),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = html,
-                                        onValueChange = {
-                                            html = it
-                                            persistWorkspace(updatedHtml = it)
-                                        },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 440.dp),
-                                        textStyle = androidx.compose.ui.text.TextStyle(
-                                            color = Color(0xFFE5E7EB),
-                                            fontSize = 12.sp,
-                                            lineHeight = 19.sp,
-                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                                        ),
-                                        label = { Text("HTML / CSS / JavaScript", color = Color(0xFF9CA3AF)) },
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedTextColor = Color(0xFFE5E7EB),
-                                            unfocusedTextColor = Color(0xFFE5E7EB),
-                                            focusedBorderColor = Color(0xFF647CEB),
-                                            unfocusedBorderColor = Color(0xFF374151),
-                                            cursorColor = Color(0xFF93C5FD),
-                                            focusedContainerColor = Color.Transparent,
-                                            unfocusedContainerColor = Color.Transparent,
-                                            focusedLabelColor = Color(0xFF93C5FD),
-                                            unfocusedLabelColor = Color(0xFF9CA3AF)
-                                        )
-                                    )
-                                }
-                                val projectAssets = files.filter { it.projectId == activeProjectId }
-                                if (projectAssets.isNotEmpty()) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Text("درج منبع در HTML", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                        Text("با انتخاب فایل، کد مناسب آن در انتهای بدنه صفحه قرار می‌گیرد.", color = Color(0xFF8792A8), fontSize = 11.sp)
-                                        Row(
-                                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                        ) {
-                                            projectAssets.forEach { asset ->
-                                                OutlinedButton(
-                                                    onClick = {
-                                                        val relativePath = ProjectAssets.relativePath(asset.uri)
-                                                        val safeName = asset.displayName.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
-                                                        val snippet = when (asset.displayName.substringAfterLast('.', "").lowercase()) {
-                                                            "jpg", "jpeg", "png", "webp", "gif" -> "<img src=\"$relativePath\" alt=\"$safeName\" style=\"max-width:100%;height:auto\">"
-                                                            "mp3", "m4a", "wav", "ogg" -> "<audio controls src=\"$relativePath\"></audio>"
-                                                            "mp4", "webm" -> "<video class=\"appstudio-video\" controls playsinline preload=\"metadata\" src=\"$relativePath\" style=\"display:block;width:100%;max-width:420px;max-height:65vh;height:auto;object-fit:contain;margin:16px auto;background:#000;border-radius:12px\"></video>"
-                                                            "pdf" -> "<button type=\"button\" class=\"pdf-document-button\" onclick=\"window.location.href='appstudio-pdf://open/$relativePath'\" style=\"display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:420px;margin:16px auto;padding:14px 18px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:600;cursor:pointer\">باز کردن PDF: $safeName</button>"
-                                                            "css" -> "<link rel=\"stylesheet\" href=\"$relativePath\">"
-                                                            "js" -> "<script src=\"$relativePath\"></script>"
-                                                            "ttf", "otf", "woff", "woff2" -> "<style>@font-face{font-family:'ProjectFont';src:url('$relativePath')} body{font-family:'ProjectFont',sans-serif}</style>"
-                                                            else -> "<a href=\"$relativePath\">$safeName</a>"
-                                                        }
-                                                        val bodyEnd = html.indexOf("</body>", ignoreCase = true)
-                                                        val updatedHtml = if (bodyEnd >= 0) html.substring(0, bodyEnd) + "\n$snippet\n" + html.substring(bodyEnd) else html + "\n$snippet\n"
-                                                        html = updatedHtml
-                                                        persistWorkspace(updatedHtml = updatedHtml)
-                                                        notice = "کد ${asset.displayName} به HTML اضافه شد."
-                                                    },
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(25.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE3E8F1))) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("صحنه گوشی", color = Color(0xFF52627A), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                Surface(Modifier.width(260.dp).heightIn(min = 430.dp, max = 620.dp), shape = RoundedCornerShape(34.dp), color = Color(0xFF182235), shadowElevation = 12.dp) {
+                                    Column(Modifier.fillMaxSize().padding(7.dp).background(Color.White, RoundedCornerShape(28.dp))) {
+                                        Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(58.dp).height(5.dp).background(Color(0xFF182235), CircleShape)) }
+                                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            if (canvasBlocks.isEmpty()) {
+                                                Box(Modifier.fillMaxWidth().height(330.dp), contentAlignment = Alignment.Center) {
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                        Icon(Icons.Default.TouchApp, null, tint = Color(0xFF9AA8BD), modifier = Modifier.size(38.dp))
+                                                        Text("صفحه خالی است", color = Color(0xFF64748B), fontSize = 13.sp)
+                                                        Text("از ابزارهای پایین اولین جزء را اضافه کن", color = Color(0xFF9AA8BD), fontSize = 10.sp)
+                                                    }
+                                                }
+                                            } else canvasBlocks.forEachIndexed { index, block ->
+                                                val selected = selectedBlock == index
+                                                val shape = when {
+                                                    block.kind != "دکمه" -> RoundedCornerShape(9.dp)
+                                                    block.buttonShape == "square" -> RoundedCornerShape(0.dp)
+                                                    block.buttonShape == "pill" || block.buttonShape == "circle" -> RoundedCornerShape(50)
+                                                    else -> RoundedCornerShape(block.buttonRadius.dp)
+                                                }
+                                                Box(
+                                                    Modifier.fillMaxWidth().then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape).padding(3.dp) else Modifier)
+                                                        .clip(shape).background(colorFromHex(block.backgroundColor))
+                                                        .clickable { selectedBlock = index; selectedTab = "ویرایشگر" }
+                                                        .padding(horizontal = 10.dp, vertical = if (block.kind == "دکمه") 13.dp else 10.dp),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
-                                                    Icon(Icons.Default.Add, null, modifier = Modifier.size(15.dp))
-                                                    Spacer(Modifier.width(5.dp))
-                                                    Text(asset.displayName, fontSize = 11.sp, maxLines = 1)
+                                                    val shown = when (block.kind) {
+                                                        "تصویر" -> if (ProjectAssets.isStoredAsset(block.text)) "🖼 تصویر انتخاب‌شده" else block.text
+                                                        "ویدیو" -> "▶ " + if (ProjectAssets.isStoredAsset(block.text)) "ویدیوی پروژه" else block.text
+                                                        "صوت" -> "♫ " + if (ProjectAssets.isStoredAsset(block.text)) "فایل صوتی" else block.text
+                                                        else -> block.text
+                                                    }
+                                                    Text(shown, color = colorFromHex(block.textColor), fontSize = block.fontSize.sp, fontWeight = if (block.kind == "دکمه") androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
                                                 }
                                             }
                                         }
+                                        Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(82.dp).height(4.dp).background(Color(0xFFCBD1DA), CircleShape)) }
                                     }
                                 }
-                                Button(
-                                    onClick = { showPreview = true },
-                                    modifier = Modifier.fillMaxWidth().height(49.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF315FEA))
-                                ) {
-                                    Icon(Icons.Default.Visibility, null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("مشاهده پیش‌نمایش")
+                                Text("${canvasBlocks.size} جزء روی صحنه · برای ویرایش روی هر جزء بزن", color = Color(0xFF64748B), fontSize = 10.sp)
+                            }
+                        }
+                        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("افزودن به صفحه", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    FilledTonalButton(onClick = { val next = canvasBlocks + CanvasBlock("عنوان", "عنوان جدید"); canvasBlocks = next; selectedBlock = next.lastIndex; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.Title, null, modifier = Modifier.size(16.dp)); Text("عنوان", fontSize = 11.sp) }
+                                    FilledTonalButton(onClick = { val next = canvasBlocks + CanvasBlock("دکمه", "دکمه جدید"); canvasBlocks = next; selectedBlock = next.lastIndex; saveCanvas(context, next); persistWorkspace(updatedBlocks = next) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.SmartButton, null, modifier = Modifier.size(16.dp)); Text("دکمه", fontSize = 11.sp) }
+                                    FilledTonalButton(onClick = { visualImagePicker.launch("image/*") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.Image, null, modifier = Modifier.size(16.dp)); Text("تصویر", fontSize = 11.sp) }
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { htmlImportPicker.launch(arrayOf("text/html", "text/plain", "application/xhtml+xml")) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
-                                        Icon(Icons.Default.FileOpen, null, modifier = Modifier.size(17.dp))
-                                        Spacer(Modifier.width(5.dp))
-                                        Text("ورود فایل", fontSize = 12.sp)
-                                    }
-                                    OutlinedButton(onClick = { htmlExportPicker.launch("index.html") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
-                                        Icon(Icons.Default.Download, null, modifier = Modifier.size(17.dp))
-                                        Spacer(Modifier.width(5.dp))
-                                        Text("خروجی HTML", fontSize = 12.sp)
-                                    }
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    FilledTonalButton(onClick = { visualVideoPicker.launch("video/*") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.VideoLibrary, null, modifier = Modifier.size(16.dp)); Text("ویدیو", fontSize = 11.sp) }
+                                    FilledTonalButton(onClick = { visualAudioPicker.launch("audio/*") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(16.dp)); Text("صوت", fontSize = 11.sp) }
+                                    OutlinedButton(onClick = { selectedTab = "ویرایشگر" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Icon(Icons.Default.Tune, null, modifier = Modifier.size(16.dp)); Text("تنظیمات", fontSize = 11.sp) }
                                 }
                             }
                         }
-
+                        Button(onClick = { showPreview = true }, modifier = Modifier.fillMaxWidth().height(49.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF315FEA))) {
+                            Icon(Icons.Default.Visibility, null); Spacer(Modifier.width(8.dp)); Text("اجرای پیش‌نمایش واقعی اپ")
+                        }
+                        Text("ویرایش مستقیم کد HTML از این صفحه حذف شده است؛ صفحه از طریق صحنه بصری ساخته می‌شود و خروجی HTML و APK همچنان تولید خواهد شد.", color = Color(0xFF8792A8), fontSize = 10.sp)
                     }
+                }
                 }
             }
 
