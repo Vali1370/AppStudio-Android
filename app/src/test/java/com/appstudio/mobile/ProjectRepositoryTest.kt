@@ -151,6 +151,9 @@ class ProjectRepositoryTest {
         assertTrue(html.contains("buttonShape"))
         assertTrue(html.contains("neumorphic"))
         assertTrue(html.contains("button:active"))
+        assertTrue(html.contains("inset 0 2px"))
+        assertTrue(html.contains("Math.cos(angle * Math.PI / 180)"))
+        assertTrue(html.contains("prefers-reduced-motion"))
     }
 
     @Test
