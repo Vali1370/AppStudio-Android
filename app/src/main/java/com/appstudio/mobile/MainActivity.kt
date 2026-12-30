@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -741,6 +742,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppStudioApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val buildScope = rememberCoroutineScope()
     val exportSettingsStore = remember(context) { ExportSettingsStore(context) }
     val initialExportSettings = remember(exportSettingsStore) { exportSettingsStore.load() }
@@ -773,7 +775,7 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -2036,16 +2038,7 @@ private fun AppStudioApp() {
                                                 .then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape) else Modifier)
                                                 .clip(shape).background(colorFromHex(block.backgroundColor))
                                                 .pointerInput(block.id, block.xDp, top) {
-                                                    detectDragGestures(
-                                                        onDragEnd = {
-                                                            val moved = canvasBlocks.toMutableList().also {
-                                                                it[index] = it[index].copy(yDp = top.coerceIn(24, 390))
-                                                            }
-                                                            canvasBlocks = moved
-                                                            saveCanvas(context, moved)
-                                                            persistWorkspace(updatedBlocks = moved)
-                                                        }
-                                                    ) { change, dragAmount ->
+                                                    detectDragGestures { change, dragAmount ->
                                                         change.consume()
                                                         val moved = canvasBlocks.toMutableList()
                                                         val current = moved[index]
