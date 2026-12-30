@@ -32,7 +32,10 @@ data class StudioAppSettings(
     val reduceVisualEffects: Boolean = false,
     val buttonFillColor: String = "#3267E8",
     val buttonTextColor: String = "#FFFFFF",
-    val buttonBorderColor: String = "#7894C8"
+    val buttonBorderColor: String = "#7894C8",
+    val buttonShape: String = "rounded",
+    val buttonEffect: String = "raised",
+    val buttonRadius: Int = 12
 )
 
 data class StudioProject(
@@ -104,6 +107,9 @@ object ProjectRepository {
                         textColor = block.optString("textColor", "#172033"),
                         backgroundColor = block.optString("backgroundColor", "#FFFFFF"),
                         buttonBorderColor = block.optString("buttonBorderColor", "#7894C8").takeIf { it.matches(Regex("^#[0-9A-Fa-f]{6}$")) } ?: "#7894C8",
+                        buttonShape = block.optString("buttonShape", "rounded").takeIf { it in setOf("rounded", "square", "pill", "circle") } ?: "rounded",
+                        buttonEffect = block.optString("buttonEffect", "raised").takeIf { it in setOf("flat", "raised", "neumorphic", "glossy") } ?: "raised",
+                        buttonRadius = block.optInt("buttonRadius", 12).coerceIn(0, 48),
                         fontSize = block.optInt("fontSize", 18).coerceIn(10, 48),
                         buttonAction = block.optString("buttonAction", "none"),
                         buttonTarget = block.optString("buttonTarget", ""),
@@ -184,6 +190,9 @@ object ProjectRepository {
                         .put("textColor", block.textColor)
                         .put("backgroundColor", block.backgroundColor)
                         .put("buttonBorderColor", block.buttonBorderColor)
+                        .put("buttonShape", block.buttonShape)
+                        .put("buttonEffect", block.buttonEffect)
+                        .put("buttonRadius", block.buttonRadius)
                         .put("fontSize", block.fontSize)
                         .put("buttonAction", block.buttonAction)
                         .put("buttonTarget", block.buttonTarget)
