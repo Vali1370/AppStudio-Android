@@ -2132,7 +2132,7 @@ private fun AppStudioApp() {
                                                 .clickable {
                                                     if (multiSelectMode) {
                                                         selectedBlockIds = if (selectedBlockIds.contains(block.id)) selectedBlockIds - block.id else selectedBlockIds + block.id
-                                                        selectedBlock = index
+                                                        selectedBlock = canvasBlocks.indexOfLast { selectedBlockIds.contains(it.id) }
                                                     } else {
                                                         selectedBlock = index
                                                         selectedBlockIds = setOf(block.id)
