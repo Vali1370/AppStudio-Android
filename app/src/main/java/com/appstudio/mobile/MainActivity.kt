@@ -2275,7 +2275,7 @@ private fun AppStudioApp() {
                                                 .width(block.widthDp.dp).height(block.heightDp.dp)
                                                 .then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape) else Modifier)
                                                 .clip(shape).background(colorFromHex(block.backgroundColor))
-                                                .then(if (!block.locked && (block.groupId.isBlank() || canvasBlocks.filter { it.groupId == block.groupId }.none { it.locked })) Modifier.pointerInput(block.id, index) {
+                                                .then(if (!block.locked && (block.groupId.isBlank() || canvasBlocks.filter { it.groupId == block.groupId }.none { it.locked })) Modifier.pointerInput(block.id, index, selectedBlockIds, multiSelectMode) {
                                                     detectDragGestures(
                                                         onDragStart = { recordCanvasHistory() },
                                                         onDragEnd = { verticalAlignmentGuide = false; horizontalAlignmentGuide = false },
@@ -2286,7 +2286,18 @@ private fun AppStudioApp() {
                                                         val current = moved[index]
                                                         val deltaX = (dragAmount.x / density.density).toInt()
                                                         val deltaY = (dragAmount.y / density.density).toInt()
-                                                        if (current.groupId.isNotBlank()) {
+                                                        if (multiSelectMode && block.id in selectedBlockIds && selectedBlockIds.size > 1) {
+                                                            val selectedIndices = editableSelectionUnits(moved, selectedBlockIds).flatten().toSet()
+                                                            selectedIndices.forEach { memberIndex ->
+                                                                val member = moved[memberIndex]
+                                                                moved[memberIndex] = member.copy(
+                                                                    xDp = (member.xDp + deltaX).coerceIn(0, 245 - member.widthDp.coerceAtMost(220)),
+                                                                    yDp = ((if (member.yDp < 0) 34 + memberIndex * 64 else member.yDp) + deltaY).coerceIn(24, 390)
+                                                                )
+                                                            }
+                                                            verticalAlignmentGuide = false
+                                                            horizontalAlignmentGuide = false
+                                                        } else if (current.groupId.isNotBlank()) {
                                                             val members = moved.indices.filter { moved[it].groupId == current.groupId }
                                                             members.forEach { memberIndex ->
                                                                 val member = moved[memberIndex]
