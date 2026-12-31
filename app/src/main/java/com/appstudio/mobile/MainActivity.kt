@@ -2212,7 +2212,9 @@ private fun AppStudioApp() {
                         }
                     }
                 } else {
-                    Column(Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val editorScrollState = rememberScrollState()
+                    val layerDragScope = rememberCoroutineScope()
+                    Column(Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(editorScrollState).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("سازنده زنده اپلیکیشن", color = Color(0xFF17233C), fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
@@ -2545,6 +2547,7 @@ private fun AppStudioApp() {
                                                             onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
+                                                            layerDragScope.launch { editorScrollState.scrollBy(dragAmount.y * 1.15f) }
                                                             groupDragDistance += dragAmount.y
                                                             val threshold = 42.dp.toPx()
                                                             if (kotlin.math.abs(groupDragDistance) >= threshold) {
@@ -2618,6 +2621,7 @@ private fun AppStudioApp() {
                                                             onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
+                                                            layerDragScope.launch { editorScrollState.scrollBy(dragAmount.y * 1.15f) }
                                                             layerDragDistance += dragAmount.y
                                                             val threshold = 42.dp.toPx()
                                                             if (kotlin.math.abs(layerDragDistance) >= threshold) {
