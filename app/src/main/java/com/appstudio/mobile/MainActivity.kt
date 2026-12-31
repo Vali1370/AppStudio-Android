@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
@@ -2514,7 +2515,12 @@ private fun AppStudioApp() {
                                                 "#EDE1FF" -> Color(0xFFEDE1FF)
                                                 else -> Color(0xFFEAF0FF)
                                             }
-                                            Card(modifier = Modifier.fillMaxWidth().then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)) else Modifier), colors = CardDefaults.cardColors(containerColor = groupTint), shape = RoundedCornerShape(12.dp)) {
+                                            Card(modifier = Modifier.fillMaxWidth().then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)).then(Modifier.drawBehind {
+                                                    if (dropTargetLayerId == layer.id && pendingLayerDropDirection != 0) {
+                                                        val indicatorY = if (pendingLayerDropDirection > 0) size.height else 0f
+                                                        drawLine(Color(0xFF2563EB), androidx.compose.ui.geometry.Offset(0f, indicatorY), androidx.compose.ui.geometry.Offset(size.width, indicatorY), strokeWidth = 5.dp.toPx())
+                                                    }
+                                                }) else Modifier), colors = CardDefaults.cardColors(containerColor = groupTint), shape = RoundedCornerShape(12.dp)) {
                                                 Row(modifier = Modifier.fillMaxWidth().clickable {
                                                     collapsedGroupIds = if (collapsed) collapsedGroupIds - layer.groupId else collapsedGroupIds + layer.groupId
                                                 }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2568,7 +2574,12 @@ private fun AppStudioApp() {
                                         }
                                         if (layer.groupId.isBlank() || layer.groupId !in collapsedGroupIds) {
                                             val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
-                                            Card(modifier = Modifier.fillMaxWidth().then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)) else Modifier).clickable {
+                                            Card(modifier = Modifier.fillMaxWidth().then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)).then(Modifier.drawBehind {
+                                                    if (dropTargetLayerId == layer.id && pendingLayerDropDirection != 0) {
+                                                        val indicatorY = if (pendingLayerDropDirection > 0) size.height else 0f
+                                                        drawLine(Color(0xFF2563EB), androidx.compose.ui.geometry.Offset(0f, indicatorY), androidx.compose.ui.geometry.Offset(size.width, indicatorY), strokeWidth = 5.dp.toPx())
+                                                    }
+                                                }) else Modifier).clickable {
                                                 if (multiSelectMode) {
                                                     val nextSelection = selectedBlockIds.toMutableSet().also { ids -> if (layer.id in ids) ids.remove(layer.id) else ids.add(layer.id) }
                                                     selectedBlockIds = nextSelection
