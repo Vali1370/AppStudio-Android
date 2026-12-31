@@ -2486,6 +2486,25 @@ private fun AppStudioApp() {
                                                     collapsedGroupIds = if (collapsed) collapsedGroupIds - layer.groupId else collapsedGroupIds + layer.groupId
                                                 }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     Text(if (collapsed) "▸" else "▾", color = Color(0xFF315FEA), fontSize = 16.sp)
+                                                    var groupDragDistance = 0f
+                                                    Text("⠿", color = Color(0xFF315FEA), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.groupId) {
+                                                        detectDragGesturesAfterLongPress(
+                                                            onDragStart = { groupDragDistance = 0f; recordCanvasHistory() }
+                                                        ) { change, dragAmount ->
+                                                            change.consume()
+                                                            groupDragDistance += dragAmount.y
+                                                            val threshold = 42.dp.toPx()
+                                                            if (kotlin.math.abs(groupDragDistance) >= threshold) {
+                                                                val next = moveCanvasLayerUnit(canvasBlocks, layer.id, if (groupDragDistance > 0f) 1 else -1)
+                                                                if (next != canvasBlocks) {
+                                                                    canvasBlocks = next
+                                                                    selectedBlock = next.indexOfFirst { it.id == layer.id }
+                                                                    saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                                }
+                                                                groupDragDistance = 0f
+                                                            }
+                                                        }
+                                                    })
                                                     Column(Modifier.weight(1f)) {
                                                         Text(layer.groupName.ifBlank { "گروه لایه‌ها" }, color = Color(0xFF17233C), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                                         Text(groupMembers.size.toString() + " لایه · جمع‌کردن فقط فهرست را تغییر می‌دهد", color = Color(0xFF64748B), fontSize = 9.sp)
@@ -2500,7 +2519,15 @@ private fun AppStudioApp() {
                                         }
                                         if (layer.groupId.isBlank() || layer.groupId !in collapsedGroupIds) {
                                             val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
-                                            Card(modifier = Modifier.fillMaxWidth().clickable {\n                                                if (multiSelectMode) {\n                                                    val nextSelection = selectedBlockIds.toMutableSet().also { ids -> if (layer.id in ids) ids.remove(layer.id) else ids.add(layer.id) }\n                                                    selectedBlockIds = nextSelection\n                                                    selectedBlock = nextSelection.firstOrNull()?.let { id -> canvasBlocks.indexOfFirst { it.id == id } } ?: -1\n                                                } else {\n                                                    selectedBlock = index; selectedBlockIds = setOf(layer.id)\n                                                }\n                                            }, colors = CardDefaults.cardColors(containerColor = when {
+                                            Card(modifier = Modifier.fillMaxWidth().clickable {
+                                                if (multiSelectMode) {
+                                                    val nextSelection = selectedBlockIds.toMutableSet().also { ids -> if (layer.id in ids) ids.remove(layer.id) else ids.add(layer.id) }
+                                                    selectedBlockIds = nextSelection
+                                                    selectedBlock = nextSelection.firstOrNull()?.let { id -> canvasBlocks.indexOfFirst { it.id == id } } ?: -1
+                                                } else {
+                                                    selectedBlock = index; selectedBlockIds = setOf(layer.id)
+                                                }
+                                            }, colors = CardDefaults.cardColors(containerColor = when {
                                                 active -> Color(0xFFEAF0FF)
                                                 layer.groupColor == "#DCE8FF" -> Color(0xFFDCE8FF)
                                                 layer.groupColor == "#DDF5E5" -> Color(0xFFDDF5E5)
@@ -2511,6 +2538,25 @@ private fun AppStudioApp() {
                                             Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     Text("${index + 1}", color = Color(0xFF64748B), fontSize = 10.sp)
+                                                    var layerDragDistance = 0f
+                                                    Text("⠿", color = Color(0xFF64748B), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
+                                                        detectDragGesturesAfterLongPress(
+                                                            onDragStart = { layerDragDistance = 0f; recordCanvasHistory() }
+                                                        ) { change, dragAmount ->
+                                                            change.consume()
+                                                            layerDragDistance += dragAmount.y
+                                                            val threshold = 42.dp.toPx()
+                                                            if (kotlin.math.abs(layerDragDistance) >= threshold) {
+                                                                val next = moveCanvasLayerUnit(canvasBlocks, layer.id, if (layerDragDistance > 0f) 1 else -1)
+                                                                if (next != canvasBlocks) {
+                                                                    canvasBlocks = next
+                                                                    selectedBlock = next.indexOfFirst { it.id == layer.id }
+                                                                    saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                                }
+                                                                layerDragDistance = 0f
+                                                            }
+                                                        }
+                                                    })
                                                     Column(Modifier.weight(1f)) {
                                                         Text(layer.layerName.ifBlank { layer.text.ifBlank { layer.kind } }, color = Color(0xFF17233C), fontSize = 12.sp, maxLines = 1)
                                                         Text("${layer.kind}  ${if (layer.groupId.isBlank()) "" else "· " + layer.groupName.ifBlank { "عضو گروه" }}", color = Color(0xFF8792A8), fontSize = 9.sp)
