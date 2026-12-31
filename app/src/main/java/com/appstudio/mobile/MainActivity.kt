@@ -893,6 +893,7 @@ private fun AppStudioApp() {
     var editingGroupId by remember { mutableStateOf<String?>(null) }
     var groupNameDraft by remember { mutableStateOf("") }
     var layersPanelExpanded by remember { mutableStateOf(true) }
+    var collapsedGroupIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var verticalAlignmentGuide by remember { mutableStateOf(false) }
     var horizontalAlignmentGuide by remember { mutableStateOf(false) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
@@ -962,7 +963,7 @@ private fun AppStudioApp() {
         html = project.html
         appSettings = project.appSettings
         canvasBlocks = project.blocks.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId, it.layerName, it.visible, it.groupName, it.groupColor)
         }
         selectedBlock = -1
         selectedBlockIds = emptySet()
@@ -2411,8 +2412,36 @@ private fun AppStudioApp() {
                                 if (layersPanelExpanded) {
                                     Text("ترتیب فهرست از پایین‌ترین لایه تا بالاترین لایه است.", color = Color(0xFF64748B), fontSize = 10.sp)
                                     canvasBlocks.forEachIndexed { index, layer ->
-                                        val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
-                                        Card(modifier = Modifier.fillMaxWidth().clickable { selectedBlock = index; selectedBlockIds = setOf(layer.id); multiSelectMode = false }, colors = CardDefaults.cardColors(containerColor = when {
+                                        if (layer.groupId.isNotBlank() && canvasBlocks.take(index).none { it.groupId == layer.groupId }) {
+                                            val groupMembers = canvasBlocks.filter { it.groupId == layer.groupId }
+                                            val collapsed = layer.groupId in collapsedGroupIds
+                                            val groupTint = when (layer.groupColor) {
+                                                "#DCE8FF" -> Color(0xFFDCE8FF)
+                                                "#DDF5E5" -> Color(0xFFDDF5E5)
+                                                "#FFE8CC" -> Color(0xFFFFE8CC)
+                                                "#EDE1FF" -> Color(0xFFEDE1FF)
+                                                else -> Color(0xFFEAF0FF)
+                                            }
+                                            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = groupTint), shape = RoundedCornerShape(12.dp)) {
+                                                Row(modifier = Modifier.fillMaxWidth().clickable {
+                                                    collapsedGroupIds = if (collapsed) collapsedGroupIds - layer.groupId else collapsedGroupIds + layer.groupId
+                                                }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Text(if (collapsed) "▸" else "▾", color = Color(0xFF315FEA), fontSize = 16.sp)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(layer.groupName.ifBlank { "گروه لایه‌ها" }, color = Color(0xFF17233C), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                                        Text(groupMembers.size.toString() + " لایه · جمع‌کردن فقط فهرست را تغییر می‌دهد", color = Color(0xFF64748B), fontSize = 9.sp)
+                                                    }
+                                                    TextButton(onClick = {
+                                                        selectedBlockIds = groupMembers.map { it.id }.toSet()
+                                                        selectedBlock = canvasBlocks.indexOfFirst { it.groupId == layer.groupId }
+                                                        multiSelectMode = true
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("انتخاب گروه", fontSize = 10.sp) }
+                                                }
+                                            }
+                                        }
+                                        if (layer.groupId.isBlank() || layer.groupId !in collapsedGroupIds) {
+                                            val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
+                                            Card(modifier = Modifier.fillMaxWidth().clickable { selectedBlock = index; selectedBlockIds = setOf(layer.id); multiSelectMode = false }, colors = CardDefaults.cardColors(containerColor = when {
                                                 active -> Color(0xFFEAF0FF)
                                                 layer.groupColor == "#DCE8FF" -> Color(0xFFDCE8FF)
                                                 layer.groupColor == "#DDF5E5" -> Color(0xFFDDF5E5)
@@ -2483,6 +2512,7 @@ private fun AppStudioApp() {
                                                     }
                                                 }
                                             }
+                                        }
                                         }
                                     }
                                 }
