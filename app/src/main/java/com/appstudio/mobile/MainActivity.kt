@@ -2697,6 +2697,12 @@ private fun AppStudioApp() {
                                                         selectedBlock = canvasBlocks.indexOfFirst { it.groupId == layer.groupId }
                                                         multiSelectMode = true
                                                     }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("انتخاب گروه", fontSize = 10.sp) }
+                                                    TextButton(onClick = {
+                                                        selectedBlockIds = groupMembers.map { it.id }.toSet()
+                                                        selectedBlock = canvasBlocks.indexOfFirst { it.groupId == layer.groupId }
+                                                        multiSelectMode = true
+                                                        layerDragScope.launch { editorScrollState.animateScrollTo(0) }
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("پیش‌نمایش", fontSize = 10.sp) }
                                                 }
                                             }
                                         }
@@ -2799,6 +2805,12 @@ private fun AppStudioApp() {
                                                             selectedBlockIds = memberIds; selectedBlock = next.indexOfFirst { it.id in memberIds }; multiSelectMode = true
                                                         }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("لغو گروه", fontSize = 10.sp) }
                                                     }
+                                                    TextButton(onClick = {
+                                                        selectedBlock = index
+                                                        selectedBlockIds = setOf(layer.id)
+                                                        multiSelectMode = false
+                                                        layerDragScope.launch { editorScrollState.animateScrollTo(0) }
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("صحنه", fontSize = 10.sp) }
                                                     TextButton(onClick = { editingLayerId = layer.id; layerNameDraft = layer.layerName }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("نام", fontSize = 10.sp) }
                                                     TextButton(onClick = {
                                                         val next = canvasBlocks.toMutableList(); next[index] = layer.copy(visible = !layer.visible)
