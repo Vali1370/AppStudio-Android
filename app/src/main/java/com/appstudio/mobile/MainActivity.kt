@@ -2218,6 +2218,7 @@ private fun AppStudioApp() {
                     var layerSearchQuery by remember { mutableStateOf("") }
                     var layerVisibilityFilter by remember { mutableStateOf("all") }
                     var layerLockFilter by remember { mutableStateOf("all") }
+                    var layerKindFilter by remember { mutableStateOf("all") }
                     Column(Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(editorScrollState).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -2550,7 +2551,14 @@ private fun AppStudioApp() {
                                             "unlocked" -> !layer.locked
                                             else -> true
                                         }
-                                        matchesQuery && matchesVisibility && matchesLock
+                                        val matchesKind = when (layerKindFilter) {
+                                            "title" -> layer.kind == "عنوان"
+                                            "button" -> layer.kind == "دکمه"
+                                            "media" -> layer.kind in setOf("تصویر", "ویدیو", "صوت", "پی‌دی‌اف")
+                                            "other" -> layer.kind !in setOf("عنوان", "دکمه", "تصویر", "ویدیو", "صوت", "پی‌دی‌اف")
+                                            else -> true
+                                        }
+                                        matchesQuery && matchesVisibility && matchesLock && matchesKind
                                     }.map { it.id }.toSet()
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("نمایش:", color = Color(0xFF64748B), fontSize = 10.sp)
@@ -2564,9 +2572,17 @@ private fun AppStudioApp() {
                                         FilterChip(selected = layerLockFilter == "locked", onClick = { layerLockFilter = "locked" }, label = { Text("قفل‌شده", fontSize = 10.sp) })
                                         FilterChip(selected = layerLockFilter == "unlocked", onClick = { layerLockFilter = "unlocked" }, label = { Text("باز", fontSize = 10.sp) })
                                     }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("نوع:", color = Color(0xFF64748B), fontSize = 10.sp)
+                                        FilterChip(selected = layerKindFilter == "all", onClick = { layerKindFilter = "all" }, label = { Text("همه", fontSize = 10.sp) })
+                                        FilterChip(selected = layerKindFilter == "title", onClick = { layerKindFilter = "title" }, label = { Text("عنوان", fontSize = 10.sp) })
+                                        FilterChip(selected = layerKindFilter == "button", onClick = { layerKindFilter = "button" }, label = { Text("دکمه", fontSize = 10.sp) })
+                                        FilterChip(selected = layerKindFilter == "media", onClick = { layerKindFilter = "media" }, label = { Text("رسانه", fontSize = 10.sp) })
+                                        FilterChip(selected = layerKindFilter == "other", onClick = { layerKindFilter = "other" }, label = { Text("سایر", fontSize = 10.sp) })
+                                    }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            if (normalizedLayerQuery.isBlank()) "${filteredLayerIds.size} از ${canvasBlocks.size} لایه" else "${filteredLayerIds.size} نتیجه از ${canvasBlocks.size} لایه",
+                                            "${filteredLayerIds.size} نتیجه · ${selectedBlockIds.size} انتخاب",
                                             modifier = Modifier.weight(1f), color = Color(0xFF8792A8), fontSize = 10.sp
                                         )
                                         TextButton(onClick = {
@@ -2577,10 +2593,20 @@ private fun AppStudioApp() {
                                             Text("انتخاب نتایج", fontSize = 10.sp)
                                         }
                                         TextButton(onClick = {
+                                            val nextSelection = selectedBlockIds.toMutableSet().also { ids ->
+                                                filteredLayerIds.forEach { id -> if (!ids.add(id)) ids.remove(id) }
+                                            }
+                                            selectedBlockIds = nextSelection
+                                            selectedBlock = canvasBlocks.indexOfFirst { it.id in nextSelection }
+                                            multiSelectMode = true
+                                        }, enabled = filteredLayerIds.isNotEmpty(), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Text("معکوس", fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = {
                                             selectedBlockIds = emptySet()
                                             selectedBlock = -1
                                         }, enabled = selectedBlockIds.isNotEmpty(), contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                            Text("پاک‌کردن انتخاب", fontSize = 10.sp)
+                                            Text("پاک‌کردن", fontSize = 10.sp)
                                         }
                                     }
                                     canvasBlocks.forEachIndexed { index, layer ->
