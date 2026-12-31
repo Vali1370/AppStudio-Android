@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -2221,6 +2223,8 @@ private fun AppStudioApp() {
                 } else {
                     val editorScrollState = rememberScrollState()
                     val layerDragScope = rememberCoroutineScope()
+                    var layerPanelTopInWindow by remember { mutableFloatStateOf(0f) }
+                    var layerPanelBottomInWindow by remember { mutableFloatStateOf(0f) }
                     var layerSearchQuery by remember { mutableStateOf("") }
                     var layerVisibilityFilter by remember { mutableStateOf("all") }
                     var layerLockFilter by remember { mutableStateOf("all") }
