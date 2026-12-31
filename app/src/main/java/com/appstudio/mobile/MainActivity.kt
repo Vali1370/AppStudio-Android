@@ -959,6 +959,7 @@ private fun AppStudioApp() {
         undoHistory = emptyList()
         redoHistory = emptyList()
         activeProjectId = project.id
+        collapsedGroupIds = emptySet()
         files = loadManagedFiles(context).filter { it.projectId == project.id }
         html = project.html
         appSettings = project.appSettings
