@@ -216,7 +216,7 @@ private fun moveCanvasLayerUnit(blocks: List<CanvasBlock>, layerId: String, dire
     return units.flatten().map { blocks[it] }
 }
 
-private fun moveCanvasLayerUnitToTarget(blocks: List<CanvasBlock>, layerId: String, targetId: String): List<CanvasBlock> {
+private fun moveCanvasLayerUnitToTarget(blocks: List<CanvasBlock>, layerId: String, targetId: String, direction: Int): List<CanvasBlock> {
     val units = blocks.indices
         .groupBy { index ->
             val block = blocks[index]
@@ -229,7 +229,8 @@ private fun moveCanvasLayerUnitToTarget(blocks: List<CanvasBlock>, layerId: Stri
     val moving = units.removeAt(source)
     val targetAfterRemoval = units.indexOfFirst { unit -> unit.any { blocks[it].id == targetId } }
     if (targetAfterRemoval !in units.indices) return blocks
-    units.add(targetAfterRemoval, moving)
+    val insertionIndex = (targetAfterRemoval + if (direction > 0) 1 else 0).coerceIn(0, units.size)
+    units.add(insertionIndex, moving)
     return units.flatten().map { blocks[it] }
 }
 
@@ -944,6 +945,7 @@ private fun AppStudioApp() {
     var collapsedGroupIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var dropTargetLayerId by remember { mutableStateOf<String?>(null) }
     var pendingLayerDropTargetId by remember { mutableStateOf<String?>(null) }
+    var pendingLayerDropDirection by remember { mutableIntStateOf(0) }
     var verticalAlignmentGuide by remember { mutableStateOf(false) }
     var horizontalAlignmentGuide by remember { mutableStateOf(false) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
@@ -2520,11 +2522,11 @@ private fun AppStudioApp() {
                                                     var groupDragDistance = 0f
                                                     Text("⠿", color = Color(0xFF315FEA), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
-                                                            onDragStart = { groupDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropTargetId = null },
+                                                            onDragStart = { groupDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 },
                                                             onDragEnd = {
                                                                 val targetId = pendingLayerDropTargetId
                                                                 if (targetId != null) {
-                                                                    val next = moveCanvasLayerUnitToTarget(canvasBlocks, layer.id, targetId)
+                                                                    val next = moveCanvasLayerUnitToTarget(canvasBlocks, layer.id, targetId, pendingLayerDropDirection)
                                                                     if (next != canvasBlocks) {
                                                                         recordCanvasHistory()
                                                                         canvasBlocks = next
@@ -2534,7 +2536,7 @@ private fun AppStudioApp() {
                                                                 }
                                                                 dropTargetLayerId = null; pendingLayerDropTargetId = null
                                                             },
-                                                            onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null }
+                                                            onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
                                                             groupDragDistance += dragAmount.y
@@ -2546,6 +2548,7 @@ private fun AppStudioApp() {
                                                                 if (nextTarget != null) {
                                                                     dropTargetLayerId = nextTarget
                                                                     pendingLayerDropTargetId = nextTarget
+                                                                    pendingLayerDropDirection = direction
                                                                 }
                                                                 groupDragDistance = 0f
                                                             }
@@ -2587,12 +2590,12 @@ private fun AppStudioApp() {
                                                     var layerDragDistance = 0f
                                                     Text("⠿", color = Color(0xFF64748B), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
-                                                            onDragStart = { layerDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropTargetId = null }
+                                                            onDragStart = { layerDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ,
                                                             onDragEnd = {
                                                                 val targetId = pendingLayerDropTargetId
                                                                 if (targetId != null) {
-                                                                    val next = moveCanvasLayerUnitToTarget(canvasBlocks, layer.id, targetId)
+                                                                    val next = moveCanvasLayerUnitToTarget(canvasBlocks, layer.id, targetId, pendingLayerDropDirection)
                                                                     if (next != canvasBlocks) {
                                                                         recordCanvasHistory()
                                                                         canvasBlocks = next
@@ -2602,7 +2605,7 @@ private fun AppStudioApp() {
                                                                 }
                                                                 dropTargetLayerId = null; pendingLayerDropTargetId = null
                                                             },
-                                                            onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null }
+                                                            onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
                                                             layerDragDistance += dragAmount.y
