@@ -216,6 +216,18 @@ private fun moveCanvasLayerUnit(blocks: List<CanvasBlock>, layerId: String, dire
     return units.flatten().map { blocks[it] }
 }
 
+private fun canvasLayerUnitNeighborId(blocks: List<CanvasBlock>, layerId: String, direction: Int): String? {
+    val units = blocks.indices
+        .groupBy { index ->
+            val block = blocks[index]
+            block.groupId.takeIf { it.isNotBlank() }?.let { "group:$it" } ?: "single:${block.id}"
+        }
+        .values.sortedBy { it.minOrNull() ?: Int.MAX_VALUE }
+    val source = units.indexOfFirst { unit -> unit.any { blocks[it].id == layerId } }
+    val target = source + direction.coerceIn(-1, 1)
+    return units.getOrNull(target)?.firstOrNull()?.let { blocks[it].id }
+}
+
 private fun colorFromHex(value: String): Color = try {
     Color(android.graphics.Color.parseColor(value))
 } catch (_: Exception) { Color(0xFF172033) }
@@ -913,6 +925,9 @@ private fun AppStudioApp() {
     var groupNameDraft by remember { mutableStateOf("") }
     var layersPanelExpanded by remember { mutableStateOf(true) }
     var collapsedGroupIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var draggingLayerId by remember { mutableStateOf<String?>(null) }
+    var dropTargetLayerId by remember { mutableStateOf<String?>(null) }
+    var pendingLayerDropDirection by remember { mutableIntStateOf(0) }
     var verticalAlignmentGuide by remember { mutableStateOf(false) }
     var horizontalAlignmentGuide by remember { mutableStateOf(false) }
     var html by remember { mutableStateOf(activeProject?.html ?: ProjectRepository.defaultHtml()) }
@@ -2481,26 +2496,38 @@ private fun AppStudioApp() {
                                                 "#EDE1FF" -> Color(0xFFEDE1FF)
                                                 else -> Color(0xFFEAF0FF)
                                             }
-                                            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = groupTint), shape = RoundedCornerShape(12.dp)) {
+                                            Card(modifier = Modifier.fillMaxWidth().then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)) else Modifier), colors = CardDefaults.cardColors(containerColor = groupTint), shape = RoundedCornerShape(12.dp)) {
                                                 Row(modifier = Modifier.fillMaxWidth().clickable {
                                                     collapsedGroupIds = if (collapsed) collapsedGroupIds - layer.groupId else collapsedGroupIds + layer.groupId
                                                 }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     Text(if (collapsed) "▸" else "▾", color = Color(0xFF315FEA), fontSize = 16.sp)
                                                     var groupDragDistance = 0f
-                                                    Text("⠿", color = Color(0xFF315FEA), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.groupId) {
+                                                    Text("⠿", color = Color(0xFF315FEA), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
-                                                            onDragStart = { groupDragDistance = 0f; recordCanvasHistory() }
+                                                            onDragStart = { groupDragDistance = 0f; draggingLayerId = layer.id; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
+                                                        ,
+                                                            onDragEnd = {
+                                                                val direction = pendingLayerDropDirection
+                                                                if (direction != 0) {
+                                                                    recordCanvasHistory()
+                                                                    val next = moveCanvasLayerUnit(canvasBlocks, layer.id, direction)
+                                                                    if (next != canvasBlocks) {
+                                                                        canvasBlocks = next
+                                                                        selectedBlock = next.indexOfFirst { it.id == layer.id }
+                                                                        saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                                    }
+                                                                }
+                                                                draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0
+                                                            },
+                                                            onDragCancel = { draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
                                                             groupDragDistance += dragAmount.y
                                                             val threshold = 42.dp.toPx()
                                                             if (kotlin.math.abs(groupDragDistance) >= threshold) {
-                                                                val next = moveCanvasLayerUnit(canvasBlocks, layer.id, if (groupDragDistance > 0f) 1 else -1)
-                                                                if (next != canvasBlocks) {
-                                                                    canvasBlocks = next
-                                                                    selectedBlock = next.indexOfFirst { it.id == layer.id }
-                                                                    saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
-                                                                }
+                                                                val direction = if (groupDragDistance > 0f) 1 else -1
+                                                                dropTargetLayerId = canvasLayerUnitNeighborId(canvasBlocks, layer.id, direction)
+                                                                pendingLayerDropDirection = if (dropTargetLayerId != null) direction else 0
                                                                 groupDragDistance = 0f
                                                             }
                                                         }
@@ -2519,7 +2546,7 @@ private fun AppStudioApp() {
                                         }
                                         if (layer.groupId.isBlank() || layer.groupId !in collapsedGroupIds) {
                                             val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
-                                            Card(modifier = Modifier.fillMaxWidth().clickable {
+                                            Card(modifier = Modifier.fillMaxWidth().then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)) else Modifier).clickable {
                                                 if (multiSelectMode) {
                                                     val nextSelection = selectedBlockIds.toMutableSet().also { ids -> if (layer.id in ids) ids.remove(layer.id) else ids.add(layer.id) }
                                                     selectedBlockIds = nextSelection
@@ -2541,18 +2568,30 @@ private fun AppStudioApp() {
                                                     var layerDragDistance = 0f
                                                     Text("⠿", color = Color(0xFF64748B), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
-                                                            onDragStart = { layerDragDistance = 0f; recordCanvasHistory() }
+                                                            onDragStart = { layerDragDistance = 0f; draggingLayerId = layer.id; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
+                                                        ,
+                                                            onDragEnd = {
+                                                                val direction = pendingLayerDropDirection
+                                                                if (direction != 0) {
+                                                                    recordCanvasHistory()
+                                                                    val next = moveCanvasLayerUnit(canvasBlocks, layer.id, direction)
+                                                                    if (next != canvasBlocks) {
+                                                                        canvasBlocks = next
+                                                                        selectedBlock = next.indexOfFirst { it.id == layer.id }
+                                                                        saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                                    }
+                                                                }
+                                                                draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0
+                                                            },
+                                                            onDragCancel = { draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
                                                             layerDragDistance += dragAmount.y
                                                             val threshold = 42.dp.toPx()
                                                             if (kotlin.math.abs(layerDragDistance) >= threshold) {
-                                                                val next = moveCanvasLayerUnit(canvasBlocks, layer.id, if (layerDragDistance > 0f) 1 else -1)
-                                                                if (next != canvasBlocks) {
-                                                                    canvasBlocks = next
-                                                                    selectedBlock = next.indexOfFirst { it.id == layer.id }
-                                                                    saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
-                                                                }
+                                                                val direction = if (layerDragDistance > 0f) 1 else -1
+                                                                dropTargetLayerId = canvasLayerUnitNeighborId(canvasBlocks, layer.id, direction)
+                                                                pendingLayerDropDirection = if (dropTargetLayerId != null) direction else 0
                                                                 layerDragDistance = 0f
                                                             }
                                                         }
