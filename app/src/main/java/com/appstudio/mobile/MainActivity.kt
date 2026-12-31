@@ -105,7 +105,8 @@ internal data class CanvasBlock(
     val heightDp: Int = 54,
     val locked: Boolean = false,
     val groupId: String = "",
-    val layerName: String = ""
+    val layerName: String = "",
+    val visible: Boolean = true
 )
 
 
@@ -685,7 +686,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 heightDp = item.optInt("heightDp", 54).coerceIn(36, 600),
                 locked = item.optBoolean("locked", false),
                 groupId = item.optString("groupId", ""),
-                layerName = item.optString("layerName", "")
+                layerName = item.optString("layerName", ""),
+                visible = item.optBoolean("visible", true)
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -704,7 +706,7 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("xDp", block.xDp).put("yDp", block.yDp)
                 .put("widthDp", block.widthDp).put("heightDp", block.heightDp)
                 .put("locked", block.locked).put("groupId", block.groupId)
-                .put("layerName", block.layerName)
+                .put("layerName", block.layerName).put("visible", block.visible)
                 .put("fontSize", block.fontSize)
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
@@ -872,7 +874,7 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId, it.layerName)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId, it.layerName, it.visible)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -893,7 +895,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId, block.layerName
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId, block.layerName, block.visible
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
@@ -2172,6 +2174,7 @@ private fun AppStudioApp() {
                                             }
                                         }
                                     } else canvasBlocks.forEachIndexed { index, block ->
+                                        if (block.visible) {
                                         val selected = selectedBlockIds.contains(block.id) || selectedBlock == index
                                         val top = if (block.yDp < 0) 34 + index * 64 else block.yDp
                                         val shape = when {
@@ -2268,6 +2271,7 @@ private fun AppStudioApp() {
                                                     Icon(Icons.Default.OpenInFull, null, tint = Color.White, modifier = Modifier.size(12.dp))
                                                 }
                                             }
+                                        }
                                         }
                                     }
                                     if (verticalAlignmentGuide) {
@@ -2385,6 +2389,10 @@ private fun AppStudioApp() {
                                                         Text("${layer.kind}  ${if (layer.groupId.isBlank()) "" else "· عضو گروه"}", color = Color(0xFF8792A8), fontSize = 9.sp)
                                                     }
                                                     TextButton(onClick = { editingLayerId = layer.id; layerNameDraft = layer.layerName }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("نام", fontSize = 10.sp) }
+                                                    TextButton(onClick = {
+                                                        val next = canvasBlocks.toMutableList(); next[index] = layer.copy(visible = !layer.visible)
+                                                        recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text(if (layer.visible) "پنهان" else "نمایش", fontSize = 10.sp) }
                                                     TextButton(onClick = {
                                                         val next = canvasBlocks.toMutableList(); next[index] = layer.copy(locked = !layer.locked)
                                                         recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
