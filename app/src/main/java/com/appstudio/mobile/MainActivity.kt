@@ -114,6 +114,12 @@ internal data class CanvasBlock(
 )
 
 
+private fun expandCanvasSelectionToGroups(blocks: List<CanvasBlock>, selectedIds: Set<String>): Set<String> {
+    if (selectedIds.isEmpty()) return emptySet()
+    val selectedGroupIds = blocks.filter { it.id in selectedIds && it.groupId.isNotBlank() }.map { it.groupId }.toSet()
+    return blocks.filter { it.id in selectedIds || (it.groupId.isNotBlank() && it.groupId in selectedGroupIds) }.map { it.id }.toSet()
+}
+
 private fun editableSelectionUnits(blocks: List<CanvasBlock>, selectedIds: Set<String>): List<List<Int>> {
     val expandedIds = selectedIds.toMutableSet()
     blocks.filter { it.id in selectedIds && it.groupId.isNotBlank() }
@@ -2586,18 +2592,20 @@ private fun AppStudioApp() {
                                             modifier = Modifier.weight(1f), color = Color(0xFF8792A8), fontSize = 10.sp
                                         )
                                         TextButton(onClick = {
-                                            selectedBlockIds = filteredLayerIds
-                                            selectedBlock = canvasBlocks.indexOfFirst { it.id in filteredLayerIds }
+                                            val expandedSelection = expandCanvasSelectionToGroups(canvasBlocks, filteredLayerIds)
+                                            selectedBlockIds = expandedSelection
+                                            selectedBlock = canvasBlocks.indexOfFirst { it.id in expandedSelection }
                                             multiSelectMode = true
                                         }, enabled = filteredLayerIds.isNotEmpty(), contentPadding = PaddingValues(horizontal = 5.dp)) {
                                             Text("انتخاب نتایج", fontSize = 10.sp)
                                         }
                                         TextButton(onClick = {
+                                            val invertTargets = expandCanvasSelectionToGroups(canvasBlocks, filteredLayerIds)
                                             val nextSelection = selectedBlockIds.toMutableSet().also { ids ->
-                                                filteredLayerIds.forEach { id -> if (!ids.add(id)) ids.remove(id) }
+                                                invertTargets.forEach { id -> if (!ids.add(id)) ids.remove(id) }
                                             }
-                                            selectedBlockIds = nextSelection
-                                            selectedBlock = canvasBlocks.indexOfFirst { it.id in nextSelection }
+                                            selectedBlockIds = expandCanvasSelectionToGroups(canvasBlocks, nextSelection)
+                                            selectedBlock = canvasBlocks.indexOfFirst { it.id in selectedBlockIds }
                                             multiSelectMode = true
                                         }, enabled = filteredLayerIds.isNotEmpty(), contentPadding = PaddingValues(horizontal = 5.dp)) {
                                             Text("معکوس", fontSize = 10.sp)
