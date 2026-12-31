@@ -2390,15 +2390,28 @@ private fun AppStudioApp() {
                                                         Text(layer.layerName.ifBlank { layer.text.ifBlank { layer.kind } }, color = Color(0xFF17233C), fontSize = 12.sp, maxLines = 1)
                                                         Text("${layer.kind}  ${if (layer.groupId.isBlank()) "" else "· عضو گروه"}", color = Color(0xFF8792A8), fontSize = 9.sp)
                                                     }
+                                                    if (layer.groupId.isNotBlank()) {
+                                                        TextButton(onClick = {
+                                                            val memberIds = canvasBlocks.filter { it.groupId == layer.groupId }.map { it.id }.toSet()
+                                                            selectedBlockIds = memberIds
+                                                            selectedBlock = canvasBlocks.indexOfFirst { it.id in memberIds }
+                                                            multiSelectMode = true
+                                                        }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("هم‌گروه", fontSize = 10.sp) }
+                                                    }
                                                     TextButton(onClick = { editingLayerId = layer.id; layerNameDraft = layer.layerName }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("نام", fontSize = 10.sp) }
                                                     TextButton(onClick = {
                                                         val next = canvasBlocks.toMutableList(); next[index] = layer.copy(visible = !layer.visible)
                                                         recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
                                                     }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text(if (layer.visible) "پنهان" else "نمایش", fontSize = 10.sp) }
                                                     TextButton(onClick = {
-                                                        val next = canvasBlocks.toMutableList(); next[index] = layer.copy(locked = !layer.locked)
+                                                        val memberIds = if (layer.groupId.isBlank()) setOf(layer.id) else canvasBlocks.filter { it.groupId == layer.groupId }.map { it.id }.toSet()
+                                                        val lockMembers = memberIds.any { memberId -> canvasBlocks.any { it.id == memberId && !it.locked } }
+                                                        val next = canvasBlocks.map { block -> if (block.id in memberIds) block.copy(locked = lockMembers) else block }
                                                         recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
-                                                    }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text(if (layer.locked) "🔒" else "🔓", fontSize = 11.sp) }
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                                        val groupLocked = if (layer.groupId.isBlank()) layer.locked else canvasBlocks.filter { it.groupId == layer.groupId }.all { it.locked }
+                                                        Text(if (groupLocked) "🔒" else "🔓", fontSize = 11.sp)
+                                                    }
                                                     TextButton(onClick = { if (index > 0) {
                                                         recordCanvasHistory(); val next = canvasBlocks.toMutableList(); val item = next.removeAt(index); next.add(index - 1, item)
                                                         canvasBlocks = next; selectedBlock = index - 1; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
