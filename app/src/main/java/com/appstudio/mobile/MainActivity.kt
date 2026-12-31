@@ -2529,9 +2529,12 @@ private fun AppStudioApp() {
                                     val matchingGroupIds = if (normalizedLayerQuery.isBlank()) emptySet() else canvasBlocks
                                         .filter { it.groupId.isNotBlank() && it.groupName.contains(normalizedLayerQuery, ignoreCase = true) }
                                         .map { it.groupId }.toSet()
+                                    val matchingGroupMemberIds = canvasBlocks
+                                        .filter { it.groupId.isNotBlank() && it.groupId in matchingGroupIds }
+                                        .map { it.id }.toSet()
                                     val filteredLayerIds = canvasBlocks.filter { layer ->
                                         normalizedLayerQuery.isBlank() ||
-                                            layer.id in canvasBlocks.filter { it.groupId.isNotBlank() && it.groupId in matchingGroupIds }.map { it.id }.toSet() ||
+                                            layer.id in matchingGroupMemberIds ||
                                             layer.layerName.contains(normalizedLayerQuery, ignoreCase = true) ||
                                             layer.text.contains(normalizedLayerQuery, ignoreCase = true) ||
                                             layer.kind.contains(normalizedLayerQuery, ignoreCase = true)
