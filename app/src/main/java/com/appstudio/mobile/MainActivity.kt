@@ -2560,13 +2560,13 @@ private fun AppStudioApp() {
                                         }
                                         matchesQuery && matchesVisibility && matchesLock && matchesKind
                                     }.map { it.id }.toSet()
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("نمایش:", color = Color(0xFF64748B), fontSize = 10.sp)
                                         FilterChip(selected = layerVisibilityFilter == "all", onClick = { layerVisibilityFilter = "all" }, label = { Text("همه", fontSize = 10.sp) })
                                         FilterChip(selected = layerVisibilityFilter == "visible", onClick = { layerVisibilityFilter = "visible" }, label = { Text("نمایان", fontSize = 10.sp) })
                                         FilterChip(selected = layerVisibilityFilter == "hidden", onClick = { layerVisibilityFilter = "hidden" }, label = { Text("مخفی", fontSize = 10.sp) })
                                     }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("قفل:", color = Color(0xFF64748B), fontSize = 10.sp)
                                         FilterChip(selected = layerLockFilter == "all", onClick = { layerLockFilter = "all" }, label = { Text("همه", fontSize = 10.sp) })
                                         FilterChip(selected = layerLockFilter == "locked", onClick = { layerLockFilter = "locked" }, label = { Text("قفل‌شده", fontSize = 10.sp) })
