@@ -2391,12 +2391,27 @@ private fun AppStudioApp() {
                                                         Text("${layer.kind}  ${if (layer.groupId.isBlank()) "" else "· عضو گروه"}", color = Color(0xFF8792A8), fontSize = 9.sp)
                                                     }
                                                     if (layer.groupId.isNotBlank()) {
+                                                        val groupMembers = canvasBlocks.filter { it.groupId == layer.groupId }
                                                         TextButton(onClick = {
-                                                            val memberIds = canvasBlocks.filter { it.groupId == layer.groupId }.map { it.id }.toSet()
+                                                            val memberIds = groupMembers.map { it.id }.toSet()
                                                             selectedBlockIds = memberIds
                                                             selectedBlock = canvasBlocks.indexOfFirst { it.id in memberIds }
                                                             multiSelectMode = true
                                                         }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("هم‌گروه", fontSize = 10.sp) }
+                                                        TextButton(onClick = {
+                                                            val memberIds = groupMembers.map { it.id }.toSet()
+                                                            val showMembers = groupMembers.any { !it.visible }
+                                                            val next = canvasBlocks.map { block -> if (block.id in memberIds) block.copy(visible = showMembers) else block }
+                                                            recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                        }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                                            Text(if (groupMembers.all { it.visible }) "پنهان‌سازی گروه" else "نمایش گروه", fontSize = 10.sp)
+                                                        }
+                                                        TextButton(onClick = {
+                                                            val memberIds = groupMembers.map { it.id }.toSet()
+                                                            val next = canvasBlocks.map { block -> if (block.id in memberIds) block.copy(groupId = "") else block }
+                                                            recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                            selectedBlockIds = memberIds; selectedBlock = next.indexOfFirst { it.id in memberIds }; multiSelectMode = true
+                                                        }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("لغو گروه", fontSize = 10.sp) }
                                                     }
                                                     TextButton(onClick = { editingLayerId = layer.id; layerNameDraft = layer.layerName }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("نام", fontSize = 10.sp) }
                                                     TextButton(onClick = {
