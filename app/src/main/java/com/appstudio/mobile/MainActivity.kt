@@ -2572,7 +2572,7 @@ private fun AppStudioApp() {
                                         FilterChip(selected = layerLockFilter == "locked", onClick = { layerLockFilter = "locked" }, label = { Text("قفل‌شده", fontSize = 10.sp) })
                                         FilterChip(selected = layerLockFilter == "unlocked", onClick = { layerLockFilter = "unlocked" }, label = { Text("باز", fontSize = 10.sp) })
                                     }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("نوع:", color = Color(0xFF64748B), fontSize = 10.sp)
                                         FilterChip(selected = layerKindFilter == "all", onClick = { layerKindFilter = "all" }, label = { Text("همه", fontSize = 10.sp) })
                                         FilterChip(selected = layerKindFilter == "title", onClick = { layerKindFilter = "title" }, label = { Text("عنوان", fontSize = 10.sp) })
