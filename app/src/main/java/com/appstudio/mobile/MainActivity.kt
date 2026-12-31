@@ -2216,6 +2216,8 @@ private fun AppStudioApp() {
                     val editorScrollState = rememberScrollState()
                     val layerDragScope = rememberCoroutineScope()
                     var layerSearchQuery by remember { mutableStateOf("") }
+                    var layerVisibilityFilter by remember { mutableStateOf("all") }
+                    var layerLockFilter by remember { mutableStateOf("all") }
                     Column(Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(editorScrollState).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -2533,16 +2535,54 @@ private fun AppStudioApp() {
                                         .filter { it.groupId.isNotBlank() && it.groupId in matchingGroupIds }
                                         .map { it.id }.toSet()
                                     val filteredLayerIds = canvasBlocks.filter { layer ->
-                                        normalizedLayerQuery.isBlank() ||
+                                        val matchesQuery = normalizedLayerQuery.isBlank() ||
                                             layer.id in matchingGroupMemberIds ||
                                             layer.layerName.contains(normalizedLayerQuery, ignoreCase = true) ||
                                             layer.text.contains(normalizedLayerQuery, ignoreCase = true) ||
                                             layer.kind.contains(normalizedLayerQuery, ignoreCase = true)
+                                        val matchesVisibility = when (layerVisibilityFilter) {
+                                            "visible" -> layer.visible
+                                            "hidden" -> !layer.visible
+                                            else -> true
+                                        }
+                                        val matchesLock = when (layerLockFilter) {
+                                            "locked" -> layer.locked
+                                            "unlocked" -> !layer.locked
+                                            else -> true
+                                        }
+                                        matchesQuery && matchesVisibility && matchesLock
                                     }.map { it.id }.toSet()
-                                    Text(
-                                        if (normalizedLayerQuery.isBlank()) "${canvasBlocks.size} لایه در پروژه" else "${filteredLayerIds.size} نتیجه از ${canvasBlocks.size} لایه",
-                                        color = Color(0xFF8792A8), fontSize = 10.sp
-                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("نمایش:", color = Color(0xFF64748B), fontSize = 10.sp)
+                                        FilterChip(selected = layerVisibilityFilter == "all", onClick = { layerVisibilityFilter = "all" }, label = { Text("همه", fontSize = 10.sp) })
+                                        FilterChip(selected = layerVisibilityFilter == "visible", onClick = { layerVisibilityFilter = "visible" }, label = { Text("نمایان", fontSize = 10.sp) })
+                                        FilterChip(selected = layerVisibilityFilter == "hidden", onClick = { layerVisibilityFilter = "hidden" }, label = { Text("مخفی", fontSize = 10.sp) })
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("قفل:", color = Color(0xFF64748B), fontSize = 10.sp)
+                                        FilterChip(selected = layerLockFilter == "all", onClick = { layerLockFilter = "all" }, label = { Text("همه", fontSize = 10.sp) })
+                                        FilterChip(selected = layerLockFilter == "locked", onClick = { layerLockFilter = "locked" }, label = { Text("قفل‌شده", fontSize = 10.sp) })
+                                        FilterChip(selected = layerLockFilter == "unlocked", onClick = { layerLockFilter = "unlocked" }, label = { Text("باز", fontSize = 10.sp) })
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            if (normalizedLayerQuery.isBlank()) "${filteredLayerIds.size} از ${canvasBlocks.size} لایه" else "${filteredLayerIds.size} نتیجه از ${canvasBlocks.size} لایه",
+                                            modifier = Modifier.weight(1f), color = Color(0xFF8792A8), fontSize = 10.sp
+                                        )
+                                        TextButton(onClick = {
+                                            selectedBlockIds = filteredLayerIds
+                                            selectedBlock = canvasBlocks.indexOfFirst { it.id in filteredLayerIds }
+                                            multiSelectMode = true
+                                        }, enabled = filteredLayerIds.isNotEmpty(), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Text("انتخاب نتایج", fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = {
+                                            selectedBlockIds = emptySet()
+                                            selectedBlock = -1
+                                        }, enabled = selectedBlockIds.isNotEmpty(), contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                            Text("پاک‌کردن انتخاب", fontSize = 10.sp)
+                                        }
+                                    }
                                     canvasBlocks.forEachIndexed { index, layer ->
                                         if (layer.groupId.isNotBlank() && canvasBlocks.take(index).none { it.groupId == layer.groupId } && canvasBlocks.any { it.groupId == layer.groupId && it.id in filteredLayerIds }) {
                                             val groupMembers = canvasBlocks.filter { it.groupId == layer.groupId }
