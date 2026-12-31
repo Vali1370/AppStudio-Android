@@ -2503,7 +2503,7 @@ private fun AppStudioApp() {
                                                     var groupDragDistance = 0f
                                                     Text("⠿", color = Color(0xFF315FEA), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
-                                                            onDragStart = { groupDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
+                                                            onDragStart = { groupDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropDirection = 0 },
                                                             onDragEnd = {
                                                                 val direction = pendingLayerDropDirection
                                                                 if (direction != 0) {
@@ -2517,7 +2517,7 @@ private fun AppStudioApp() {
                                                                 }
                                                                 dropTargetLayerId = null; pendingLayerDropDirection = 0
                                                             },
-                                                            onDragCancel = { draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
+                                                            onDragCancel = { dropTargetLayerId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
                                                             groupDragDistance += dragAmount.y
