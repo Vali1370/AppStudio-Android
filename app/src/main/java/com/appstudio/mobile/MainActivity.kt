@@ -2534,7 +2534,7 @@ private fun AppStudioApp() {
                                                                         saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
                                                                     }
                                                                 }
-                                                                dropTargetLayerId = null; pendingLayerDropTargetId = null
+                                                                dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0
                                                             },
                                                             onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
@@ -2590,8 +2590,7 @@ private fun AppStudioApp() {
                                                     var layerDragDistance = 0f
                                                     Text("⠿", color = Color(0xFF64748B), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
-                                                            onDragStart = { layerDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
-                                                        ,
+                                                            onDragStart = { layerDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 },
                                                             onDragEnd = {
                                                                 val targetId = pendingLayerDropTargetId
                                                                 if (targetId != null) {
@@ -2603,7 +2602,7 @@ private fun AppStudioApp() {
                                                                         saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
                                                                     }
                                                                 }
-                                                                dropTargetLayerId = null; pendingLayerDropTargetId = null
+                                                                dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0
                                                             },
                                                             onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
@@ -2617,6 +2616,7 @@ private fun AppStudioApp() {
                                                                 if (nextTarget != null) {
                                                                     dropTargetLayerId = nextTarget
                                                                     pendingLayerDropTargetId = nextTarget
+                                                                    pendingLayerDropDirection = direction
                                                                 }
                                                                 layerDragDistance = 0f
                                                             }
