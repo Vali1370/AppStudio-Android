@@ -2334,12 +2334,51 @@ private fun AppStudioApp() {
                             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("${selectedBlockIds.size} جزء انتخاب شده", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(onClick = {
+                                            val expandedIds = canvasBlocks.filter { block ->
+                                                block.id in selectedBlockIds || (block.groupId.isNotBlank() && canvasBlocks.any { it.id in selectedBlockIds && it.groupId == block.groupId })
+                                            }.map { it.id }.toSet()
+                                            selectedBlockIds = expandedIds
+                                            selectedBlock = canvasBlocks.indexOfLast { it.id in expandedIds }
+                                            multiSelectMode = true
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("گسترش انتخاب گروه‌ها", fontSize = 10.sp) }
+                                        OutlinedButton(onClick = {
+                                            val relatedIds = canvasBlocks.filter { block ->
+                                                block.id in selectedBlockIds || (block.groupId.isNotBlank() && canvasBlocks.any { it.id in selectedBlockIds && it.groupId == block.groupId })
+                                            }.map { it.id }.toSet()
+                                            val makeVisible = canvasBlocks.any { it.id in relatedIds && !it.visible }
+                                            recordCanvasHistory()
+                                            val next = canvasBlocks.map { if (it.id in relatedIds) it.copy(visible = makeVisible) else it }
+                                            canvasBlocks = next
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("نمایش/پنهان گروه‌ها", fontSize = 10.sp) }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(onClick = {
+                                            val relatedIds = canvasBlocks.filter { block ->
+                                                block.id in selectedBlockIds || (block.groupId.isNotBlank() && canvasBlocks.any { it.id in selectedBlockIds && it.groupId == block.groupId })
+                                            }.map { it.id }.toSet()
+                                            val lockMembers = relatedIds.any { id -> canvasBlocks.any { it.id == id && !it.locked } }
+                                            recordCanvasHistory()
+                                            val next = canvasBlocks.map { if (it.id in relatedIds) it.copy(locked = lockMembers) else it }
+                                            canvasBlocks = next
+                                            saveCanvas(context, next)
+                                            persistWorkspace(updatedBlocks = next)
+                                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("قفل/بازکردن گروه‌ها", fontSize = 10.sp) }
+                                        Text("عملیات گروهی، همه اعضای گروه‌های انتخاب‌شده را دربرمی‌گیرد.", modifier = Modifier.weight(1f), color = Color(0xFF64748B), fontSize = 9.sp)
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilledTonalButton(onClick = {
                                             recordCanvasHistory()
                                             val group = java.util.UUID.randomUUID().toString()
-                                            val next = canvasBlocks.map { if (selectedBlockIds.contains(it.id)) it.copy(groupId = group) else it }
+                                            val relatedIds = canvasBlocks.filter { block ->
+                                                block.id in selectedBlockIds || (block.groupId.isNotBlank() && canvasBlocks.any { it.id in selectedBlockIds && it.groupId == block.groupId })
+                                            }.map { it.id }.toSet()
+                                            val next = canvasBlocks.map { if (it.id in relatedIds) it.copy(groupId = group, groupName = "", groupColor = "") else it }
                                             canvasBlocks = next
+                                            selectedBlockIds = relatedIds
                                             saveCanvas(context, next)
                                             persistWorkspace(updatedBlocks = next)
                                             multiSelectMode = false
