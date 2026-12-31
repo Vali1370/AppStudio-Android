@@ -25,6 +25,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -2229,6 +2231,7 @@ private fun AppStudioApp() {
                     var layerVisibilityFilter by remember { mutableStateOf("all") }
                     var layerLockFilter by remember { mutableStateOf("all") }
                     var layerKindFilter by remember { mutableStateOf("all") }
+                    var layerRevealRequestId by remember { mutableStateOf("") }
                     Column(Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(editorScrollState).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -2317,6 +2320,12 @@ private fun AppStudioApp() {
                                                         selectedBlock = index
                                                         selectedBlockIds = setOf(block.id)
                                                     }
+                                                    layerSearchQuery = ""
+                                                    layerVisibilityFilter = "all"
+                                                    layerLockFilter = "all"
+                                                    layerKindFilter = "all"
+                                                    if (block.groupId.isNotBlank()) collapsedGroupIds = collapsedGroupIds - block.groupId
+                                                    layerRevealRequestId = block.id
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -2708,7 +2717,14 @@ private fun AppStudioApp() {
                                         }
                                         if (layer.id in filteredLayerIds && (layer.groupId.isBlank() || layer.groupId !in collapsedGroupIds)) {
                                             val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
-                                            Card(modifier = Modifier.fillMaxWidth().then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)).then(Modifier.drawBehind {
+                                            val layerBringIntoViewRequester = remember(layer.id) { BringIntoViewRequester() }
+                                            LaunchedEffect(layerRevealRequestId) {
+                                                if (layerRevealRequestId == layer.id) {
+                                                    layerBringIntoViewRequester.bringIntoView()
+                                                    layerRevealRequestId = ""
+                                                }
+                                            }
+                                            Card(modifier = Modifier.fillMaxWidth().bringIntoViewRequester(layerBringIntoViewRequester).then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)).then(Modifier.drawBehind {
                                                     if (dropTargetLayerId == layer.id && pendingLayerDropDirection != 0) {
                                                         val indicatorY = if (pendingLayerDropDirection > 0) size.height else 0f
                                                         drawLine(Color(0xFF2563EB), androidx.compose.ui.geometry.Offset(0f, indicatorY), androidx.compose.ui.geometry.Offset(size.width, indicatorY), strokeWidth = 5.dp.toPx())
