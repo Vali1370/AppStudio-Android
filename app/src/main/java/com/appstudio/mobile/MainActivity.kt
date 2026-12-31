@@ -2353,20 +2353,63 @@ private fun AppStudioApp() {
                                             if (block.locked) {
                                                 Icon(Icons.Default.Lock, contentDescription = "جزء قفل‌شده", tint = Color(0xFF315FEA), modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp))
                                             }
-                                            if (selected && !block.locked) {
+                                            val multiResizeHandle = multiSelectMode && selectedBlockIds.size > 1
+                                            val showResizeHandle = selected && !block.locked &&
+                                                (!multiResizeHandle || block.id == selectedBlockIds.lastOrNull())
+                                            if (showResizeHandle) {
                                                 Box(Modifier.align(Alignment.BottomEnd).size(20.dp)
                                                     .background(Color(0xFF315FEA), RoundedCornerShape(topStart = 8.dp))
-                                                    .pointerInput(block.id, index, "resize") {
+                                                    .pointerInput(block.id, index, selectedBlockIds, multiSelectMode, "resize") {
+                                                        var initialBlocks = emptyList<CanvasBlock>()
+                                                        var resizeIndices = emptyList<Int>()
+                                                        var totalDragX = 0f
+                                                        var totalDragY = 0f
                                                         detectDragGestures(
-                                                            onDragStart = { recordCanvasHistory() }
+                                                            onDragStart = {
+                                                                recordCanvasHistory()
+                                                                initialBlocks = canvasBlocks.toList()
+                                                                resizeIndices = if (multiSelectMode && selectedBlockIds.size > 1) {
+                                                                    editableSelectionUnits(initialBlocks, selectedBlockIds).flatten()
+                                                                } else listOf(index)
+                                                                totalDragX = 0f
+                                                                totalDragY = 0f
+                                                            }
                                                         ) { change, dragAmount ->
                                                             change.consume()
-                                                            val resized = canvasBlocks.toMutableList()
-                                                            val current = resized[index]
-                                                            resized[index] = current.copy(
-                                                                widthDp = (current.widthDp + (dragAmount.x / density.density).toInt()).coerceIn(80, 230),
-                                                                heightDp = (current.heightDp + (dragAmount.y / density.density).toInt()).coerceIn(36, 180)
-                                                            )
+                                                            totalDragX += dragAmount.x / density.density
+                                                            totalDragY += dragAmount.y / density.density
+                                                            if (resizeIndices.isEmpty()) return@detectDragGestures
+                                                            val left = resizeIndices.minOf { initialBlocks[it].xDp }
+                                                            val topBound = resizeIndices.minOf { memberIndex ->
+                                                                val member = initialBlocks[memberIndex]
+                                                                if (member.yDp < 0) 34 + memberIndex * 64 else member.yDp
+                                                            }
+                                                            val right = resizeIndices.maxOf { initialBlocks[it].xDp + initialBlocks[it].widthDp }
+                                                            val bottom = resizeIndices.maxOf { memberIndex ->
+                                                                val member = initialBlocks[memberIndex]
+                                                                (if (member.yDp < 0) 34 + memberIndex * 64 else member.yDp) + member.heightDp
+                                                            }
+                                                            val boundsWidth = (right - left).coerceAtLeast(1)
+                                                            val boundsHeight = (bottom - topBound).coerceAtLeast(1)
+                                                            val minScaleX = resizeIndices.maxOf { 80f / initialBlocks[it].widthDp.coerceAtLeast(1) }
+                                                            val maxScaleX = resizeIndices.minOf { 230f / initialBlocks[it].widthDp.coerceAtLeast(1) }
+                                                            val minScaleY = resizeIndices.maxOf { 36f / initialBlocks[it].heightDp.coerceAtLeast(1) }
+                                                            val maxScaleY = resizeIndices.minOf { 180f / initialBlocks[it].heightDp.coerceAtLeast(1) }
+                                                            val scaleX = ((boundsWidth + totalDragX) / boundsWidth).coerceIn(minScaleX, maxScaleX)
+                                                            val scaleY = ((boundsHeight + totalDragY) / boundsHeight).coerceIn(minScaleY, maxScaleY)
+                                                            val resized = initialBlocks.toMutableList()
+                                                            resizeIndices.forEach { memberIndex ->
+                                                                val member = initialBlocks[memberIndex]
+                                                                val memberTop = if (member.yDp < 0) 34 + memberIndex * 64 else member.yDp
+                                                                val newWidth = (member.widthDp * scaleX).toInt().coerceIn(80, 230)
+                                                                val newHeight = (member.heightDp * scaleY).toInt().coerceIn(36, 180)
+                                                                resized[memberIndex] = member.copy(
+                                                                    xDp = (left + (member.xDp - left) * scaleX).toInt().coerceIn(0, 245 - newWidth.coerceAtMost(220)),
+                                                                    yDp = (topBound + (memberTop - topBound) * scaleY).toInt().coerceIn(24, 390),
+                                                                    widthDp = newWidth,
+                                                                    heightDp = newHeight
+                                                                )
+                                                            }
                                                             canvasBlocks = resized
                                                             saveCanvas(context, resized)
                                                             persistWorkspace(updatedBlocks = resized)
