@@ -579,8 +579,10 @@ internal fun buildHtmlFromBlocks(blocks: List<CanvasBlock>, title: String, appSe
     }
     val grouped = linkedMapOf<String, MutableList<CanvasBlock>>()
     blocks.forEachIndexed { index, block ->
-        val key = if (block.kind == "دکمه" && block.menuGroup.isNotBlank()) "menu:${block.menuGroup.trim()}" else "block:$index"
-        grouped.getOrPut(key) { mutableListOf() }.add(block)
+        if (block.visible) {
+            val key = if (block.kind == "دکمه" && block.menuGroup.isNotBlank()) "menu:${block.menuGroup.trim()}" else "block:$index"
+            grouped.getOrPut(key) { mutableListOf() }.add(block)
+        }
     }
     val content = grouped.entries.joinToString("\n") { (key, items) ->
         if (key.startsWith("menu:")) {
