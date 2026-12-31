@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -2498,7 +2499,11 @@ private fun AppStudioApp() {
                                 }
                             }
                         }
-                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Card(modifier = Modifier.fillMaxWidth().onGloballyPositioned { coordinates ->
+                            val panelPosition = coordinates.positionInWindow()
+                            layerPanelTopInWindow = panelPosition.y
+                            layerPanelBottomInWindow = panelPosition.y + coordinates.size.height
+                        }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("مدیریت لایه‌ها", modifier = Modifier.weight(1f), color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
@@ -2528,7 +2533,8 @@ private fun AppStudioApp() {
                                                 }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     Text(if (collapsed) "▸" else "▾", color = Color(0xFF315FEA), fontSize = 16.sp)
                                                     var groupDragDistance = 0f
-                                                    Text("⠿", color = Color(0xFF315FEA), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
+                                                    var groupHandleTopInWindow by remember(layer.id) { mutableFloatStateOf(0f) }
+                                                    Text("⠿", color = Color(0xFF315FEA), fontSize = 20.sp, modifier = Modifier.onGloballyPositioned { groupHandleTopInWindow = it.positionInWindow().y }.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
                                                             onDragStart = { groupDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 },
                                                             onDragEnd = {
@@ -2547,7 +2553,16 @@ private fun AppStudioApp() {
                                                             onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
-                                                            layerDragScope.launch { editorScrollState.scrollBy(dragAmount.y * 1.15f) }
+                                                            val pointerYInWindow = groupHandleTopInWindow + change.position.y
+                                                            val edgeZone = 64.dp.toPx()
+                                                            val topDistance = pointerYInWindow - layerPanelTopInWindow
+                                                            val bottomDistance = layerPanelBottomInWindow - pointerYInWindow
+                                                            val edgeScroll = when {
+                                                                topDistance in 0f..edgeZone -> -((edgeZone - topDistance) / edgeZone * 26.dp.toPx()).coerceAtLeast(5.dp.toPx())
+                                                                bottomDistance in 0f..edgeZone -> ((edgeZone - bottomDistance) / edgeZone * 26.dp.toPx()).coerceAtLeast(5.dp.toPx())
+                                                                else -> 0f
+                                                            }
+                                                            if (edgeScroll != 0f) layerDragScope.launch { editorScrollState.scrollBy(edgeScroll) }
                                                             groupDragDistance += dragAmount.y
                                                             val threshold = 42.dp.toPx()
                                                             if (kotlin.math.abs(groupDragDistance) >= threshold) {
@@ -2602,7 +2617,8 @@ private fun AppStudioApp() {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     Text("${index + 1}", color = Color(0xFF64748B), fontSize = 10.sp)
                                                     var layerDragDistance = 0f
-                                                    Text("⠿", color = Color(0xFF64748B), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
+                                                    var layerHandleTopInWindow by remember(layer.id) { mutableFloatStateOf(0f) }
+                                                    Text("⠿", color = Color(0xFF64748B), fontSize = 20.sp, modifier = Modifier.onGloballyPositioned { layerHandleTopInWindow = it.positionInWindow().y }.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
                                                             onDragStart = { layerDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 },
                                                             onDragEnd = {
@@ -2621,7 +2637,16 @@ private fun AppStudioApp() {
                                                             onDragCancel = { dropTargetLayerId = null; pendingLayerDropTargetId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
-                                                            layerDragScope.launch { editorScrollState.scrollBy(dragAmount.y * 1.15f) }
+                                                            val pointerYInWindow = layerHandleTopInWindow + change.position.y
+                                                            val edgeZone = 64.dp.toPx()
+                                                            val topDistance = pointerYInWindow - layerPanelTopInWindow
+                                                            val bottomDistance = layerPanelBottomInWindow - pointerYInWindow
+                                                            val edgeScroll = when {
+                                                                topDistance in 0f..edgeZone -> -((edgeZone - topDistance) / edgeZone * 26.dp.toPx()).coerceAtLeast(5.dp.toPx())
+                                                                bottomDistance in 0f..edgeZone -> ((edgeZone - bottomDistance) / edgeZone * 26.dp.toPx()).coerceAtLeast(5.dp.toPx())
+                                                                else -> 0f
+                                                            }
+                                                            if (edgeScroll != 0f) layerDragScope.launch { editorScrollState.scrollBy(edgeScroll) }
                                                             layerDragDistance += dragAmount.y
                                                             val threshold = 42.dp.toPx()
                                                             if (kotlin.math.abs(layerDragDistance) >= threshold) {
