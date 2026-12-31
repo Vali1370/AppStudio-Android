@@ -106,7 +106,8 @@ internal data class CanvasBlock(
     val locked: Boolean = false,
     val groupId: String = "",
     val layerName: String = "",
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val groupName: String = ""
 )
 
 
@@ -689,7 +690,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 locked = item.optBoolean("locked", false),
                 groupId = item.optString("groupId", ""),
                 layerName = item.optString("layerName", ""),
-                visible = item.optBoolean("visible", true)
+                visible = item.optBoolean("visible", true),
+                groupName = item.optString("groupName", "")
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -709,6 +711,7 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("widthDp", block.widthDp).put("heightDp", block.heightDp)
                 .put("locked", block.locked).put("groupId", block.groupId)
                 .put("layerName", block.layerName).put("visible", block.visible)
+                .put("groupName", block.groupName)
                 .put("fontSize", block.fontSize)
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
@@ -876,7 +879,7 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId, it.layerName, it.visible)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId, it.layerName, it.visible, it.groupName)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -884,6 +887,8 @@ private fun AppStudioApp() {
     var selectedBlockIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var editingLayerId by remember { mutableStateOf<String?>(null) }
     var layerNameDraft by remember { mutableStateOf("") }
+    var editingGroupId by remember { mutableStateOf<String?>(null) }
+    var groupNameDraft by remember { mutableStateOf("") }
     var layersPanelExpanded by remember { mutableStateOf(true) }
     var verticalAlignmentGuide by remember { mutableStateOf(false) }
     var horizontalAlignmentGuide by remember { mutableStateOf(false) }
@@ -897,7 +902,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId, block.layerName, block.visible
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId, block.layerName, block.visible, block.groupName
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
@@ -2336,12 +2341,21 @@ private fun AppStudioApp() {
                                         }, modifier = Modifier.weight(1f)) { Text("گروه‌بندی", fontSize = 11.sp) }
                                         OutlinedButton(onClick = {
                                             recordCanvasHistory()
-                                            val next = canvasBlocks.map { if (selectedBlockIds.contains(it.id)) it.copy(groupId = "") else it }
+                                            val next = canvasBlocks.map { if (selectedBlockIds.contains(it.id)) it.copy(groupId = "", groupName = "") else it }
                                             canvasBlocks = next
                                             saveCanvas(context, next)
                                             persistWorkspace(updatedBlocks = next)
                                             multiSelectMode = false
                                         }, modifier = Modifier.weight(1f)) { Text("لغو گروه", fontSize = 11.sp) }
+                                    }
+                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(onClick = {
+                                            val groupId = canvasBlocks.firstOrNull { it.id in selectedBlockIds && it.groupId.isNotBlank() }?.groupId
+                                            if (groupId != null) {
+                                                editingGroupId = groupId
+                                                groupNameDraft = canvasBlocks.firstOrNull { it.groupId == groupId && it.groupName.isNotBlank() }?.groupName.orEmpty()
+                                            }
+                                        }, modifier = Modifier.fillMaxWidth()) { Text("نام گروه", fontSize = 11.sp) }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf("چپ" to "left", "مرکز افقی" to "centerH", "راست" to "right").forEach { (label, mode) ->
@@ -2680,6 +2694,39 @@ private fun AppStudioApp() {
                 Text("این بخش در نسخه‌های بعدی تکمیل می‌شود.")
             }
         }
+    }
+
+    if (editingGroupId != null) {
+        AlertDialog(
+            onDismissRequest = { editingGroupId = null },
+            title = { Text("نام گروه") },
+            text = {
+                OutlinedTextField(
+                    value = groupNameDraft,
+                    onValueChange = { groupNameDraft = it.take(40) },
+                    label = { Text("نام اختصاصی گروه") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val groupId = editingGroupId
+                    if (groupId != null) {
+                        recordCanvasHistory()
+                        val next = canvasBlocks.map { block ->
+                            if (block.groupId == groupId) block.copy(groupName = groupNameDraft.trim()) else block
+                        }
+                        canvasBlocks = next
+                        saveCanvas(context, next)
+                        persistWorkspace(updatedBlocks = next)
+                    }
+                    editingGroupId = null
+                }) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingGroupId = null }) { Text("انصراف") }
+            }
+        )
     }
 
     if (showProjectDialog) {
