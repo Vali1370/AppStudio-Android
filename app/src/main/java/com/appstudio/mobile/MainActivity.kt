@@ -2167,12 +2167,12 @@ private fun AppStudioApp() {
                                     Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
                                         Box(Modifier.width(58.dp).height(5.dp).background(Color(0xFF182235), CircleShape))
                                     }
-                                    if (canvasBlocks.isEmpty()) {
+                                    if (canvasBlocks.none { it.visible }) {
                                         Box(Modifier.fillMaxSize().padding(top = 22.dp), contentAlignment = Alignment.Center) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Icon(Icons.Default.TouchApp, null, tint = Color(0xFF9AA8BD), modifier = Modifier.size(38.dp))
-                                                Text("صفحه خالی است", color = Color(0xFF64748B), fontSize = 13.sp)
-                                                Text("از ابزارهای پایین اولین جزء را اضافه کن", color = Color(0xFF9AA8BD), fontSize = 10.sp)
+                                                Text(if (canvasBlocks.isEmpty()) "صفحه خالی است" else "همه لایه‌ها پنهان هستند", color = Color(0xFF64748B), fontSize = 13.sp)
+                                                Text(if (canvasBlocks.isEmpty()) "از ابزارهای پایین اولین جزء را اضافه کن" else "از پنل مدیریت لایه‌ها، نمایش را فعال کن", color = Color(0xFF9AA8BD), fontSize = 10.sp)
                                             }
                                         }
                                     } else canvasBlocks.forEachIndexed { index, block ->
