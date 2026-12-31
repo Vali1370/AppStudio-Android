@@ -69,7 +69,8 @@ data class StudioBlock(
     val groupId: String = "",
     val layerName: String = "",
     val visible: Boolean = true,
-    val groupName: String = ""
+    val groupName: String = "",
+    val groupColor: String = ""
 )
 
 private fun parseProjectBranch(json: JSONObject, depth: Int): ButtonBranchAction {
@@ -128,6 +129,7 @@ object ProjectRepository {
                         layerName = block.optString("layerName", ""),
                         visible = block.optBoolean("visible", true),
                         groupName = block.optString("groupName", ""),
+                        groupColor = block.optString("groupColor", ""),
                         fontSize = block.optInt("fontSize", 18).coerceIn(10, 48),
                         buttonAction = block.optString("buttonAction", "none"),
                         buttonTarget = block.optString("buttonTarget", ""),
@@ -215,6 +217,7 @@ object ProjectRepository {
                         .put("layerName", block.layerName)
                         .put("visible", block.visible)
                         .put("groupName", block.groupName)
+                        .put("groupColor", block.groupColor)
                         .put("buttonShape", block.buttonShape)
                         .put("buttonEffect", block.buttonEffect)
                         .put("buttonRadius", block.buttonRadius)
