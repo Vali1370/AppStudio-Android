@@ -2215,6 +2215,7 @@ private fun AppStudioApp() {
                 } else {
                     val editorScrollState = rememberScrollState()
                     val layerDragScope = rememberCoroutineScope()
+                    var layerSearchQuery by remember { mutableStateOf("") }
                     Column(Modifier.fillMaxSize().padding(padding).background(Color(0xFFF4F6FC)).verticalScroll(editorScrollState).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -2511,8 +2512,36 @@ private fun AppStudioApp() {
                                 }
                                 if (layersPanelExpanded) {
                                     Text("ترتیب فهرست از پایین‌ترین لایه تا بالاترین لایه است.", color = Color(0xFF64748B), fontSize = 10.sp)
+                                    OutlinedTextField(
+                                        value = layerSearchQuery,
+                                        onValueChange = { layerSearchQuery = it.take(64) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        label = { Text("جست‌وجوی لایه یا گروه") },
+                                        placeholder = { Text("نام، نوع یا عنوان جزء...") },
+                                        trailingIcon = {
+                                            if (layerSearchQuery.isNotBlank()) {
+                                                TextButton(onClick = { layerSearchQuery = "" }) { Text("پاک‌کردن") }
+                                            }
+                                        }
+                                    )
+                                    val normalizedLayerQuery = layerSearchQuery.trim()
+                                    val matchingGroupIds = if (normalizedLayerQuery.isBlank()) emptySet() else canvasBlocks
+                                        .filter { it.groupId.isNotBlank() && it.groupName.contains(normalizedLayerQuery, ignoreCase = true) }
+                                        .map { it.groupId }.toSet()
+                                    val filteredLayerIds = canvasBlocks.filter { layer ->
+                                        normalizedLayerQuery.isBlank() ||
+                                            layer.id in canvasBlocks.filter { it.groupId.isNotBlank() && it.groupId in matchingGroupIds }.map { it.id }.toSet() ||
+                                            layer.layerName.contains(normalizedLayerQuery, ignoreCase = true) ||
+                                            layer.text.contains(normalizedLayerQuery, ignoreCase = true) ||
+                                            layer.kind.contains(normalizedLayerQuery, ignoreCase = true)
+                                    }.map { it.id }.toSet()
+                                    Text(
+                                        if (normalizedLayerQuery.isBlank()) "${canvasBlocks.size} لایه در پروژه" else "${filteredLayerIds.size} نتیجه از ${canvasBlocks.size} لایه",
+                                        color = Color(0xFF8792A8), fontSize = 10.sp
+                                    )
                                     canvasBlocks.forEachIndexed { index, layer ->
-                                        if (layer.groupId.isNotBlank() && canvasBlocks.take(index).none { it.groupId == layer.groupId }) {
+                                        if (layer.groupId.isNotBlank() && canvasBlocks.take(index).none { it.groupId == layer.groupId } && canvasBlocks.any { it.groupId == layer.groupId && it.id in filteredLayerIds }) {
                                             val groupMembers = canvasBlocks.filter { it.groupId == layer.groupId }
                                             val collapsed = layer.groupId in collapsedGroupIds
                                             val groupTint = when (layer.groupColor) {
@@ -2590,7 +2619,7 @@ private fun AppStudioApp() {
                                                 }
                                             }
                                         }
-                                        if (layer.groupId.isBlank() || layer.groupId !in collapsedGroupIds) {
+                                        if (layer.id in filteredLayerIds && (layer.groupId.isBlank() || layer.groupId !in collapsedGroupIds)) {
                                             val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
                                             Card(modifier = Modifier.fillMaxWidth().then(if (dropTargetLayerId == layer.id) Modifier.border(2.dp, Color(0xFF2563EB), RoundedCornerShape(12.dp)).then(Modifier.drawBehind {
                                                     if (dropTargetLayerId == layer.id && pendingLayerDropDirection != 0) {
