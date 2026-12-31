@@ -107,7 +107,8 @@ internal data class CanvasBlock(
     val groupId: String = "",
     val layerName: String = "",
     val visible: Boolean = true,
-    val groupName: String = ""
+    val groupName: String = "",
+    val groupColor: String = ""
 )
 
 
@@ -691,7 +692,8 @@ private fun loadCanvas(context: Context): List<CanvasBlock> {
                 groupId = item.optString("groupId", ""),
                 layerName = item.optString("layerName", ""),
                 visible = item.optBoolean("visible", true),
-                groupName = item.optString("groupName", "")
+                groupName = item.optString("groupName", ""),
+                groupColor = item.optString("groupColor", "")
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -712,6 +714,7 @@ private fun saveCanvas(context: Context, blocks: List<CanvasBlock>) {
                 .put("locked", block.locked).put("groupId", block.groupId)
                 .put("layerName", block.layerName).put("visible", block.visible)
                 .put("groupName", block.groupName)
+                .put("groupColor", block.groupColor)
                 .put("fontSize", block.fontSize)
                 .put("id", block.id)
                 .put("buttonAction", block.buttonAction)
@@ -879,7 +882,7 @@ private fun AppStudioApp() {
     var appSettings by remember { mutableStateOf(activeProject?.appSettings ?: StudioAppSettings()) }
     var canvasBlocks by remember {
         mutableStateOf(activeProject?.blocks?.map {
-            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId, it.layerName, it.visible, it.groupName)
+            CanvasBlock(it.type, it.text, it.textColor, it.backgroundColor, it.fontSize, it.id, it.buttonAction, it.buttonTarget, it.menuGroup, it.buttonConfirmation, it.buttonActions, it.buttonBorderColor, it.buttonShape, it.buttonEffect, it.buttonRadius, it.xDp, it.yDp, it.widthDp, it.heightDp, it.locked, it.groupId, it.layerName, it.visible, it.groupName, it.groupColor)
         } ?: loadCanvas(context))
     }
     var selectedBlock by remember { mutableIntStateOf(-1) }
@@ -902,7 +905,7 @@ private fun AppStudioApp() {
             StudioBlock(
                 block.id,
                 block.kind, block.text, block.textColor, block.backgroundColor, block.fontSize,
-                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId, block.layerName, block.visible, block.groupName
+                block.buttonAction, block.buttonTarget, block.menuGroup, block.buttonConfirmation, block.buttonActions, block.buttonBorderColor, block.buttonShape, block.buttonEffect, block.buttonRadius, block.xDp, block.yDp, block.widthDp, block.heightDp, block.locked, block.groupId, block.layerName, block.visible, block.groupName, block.groupColor
             )
         }
         ProjectRepository.update(context, current.copy(html = updatedHtml, blocks = storedBlocks, appSettings = appSettings))
@@ -2341,7 +2344,7 @@ private fun AppStudioApp() {
                                         }, modifier = Modifier.weight(1f)) { Text("گروه‌بندی", fontSize = 11.sp) }
                                         OutlinedButton(onClick = {
                                             recordCanvasHistory()
-                                            val next = canvasBlocks.map { if (selectedBlockIds.contains(it.id)) it.copy(groupId = "", groupName = "") else it }
+                                            val next = canvasBlocks.map { if (selectedBlockIds.contains(it.id)) it.copy(groupId = "", groupName = "", groupColor = "") else it }
                                             canvasBlocks = next
                                             saveCanvas(context, next)
                                             persistWorkspace(updatedBlocks = next)
@@ -2355,7 +2358,20 @@ private fun AppStudioApp() {
                                                 editingGroupId = groupId
                                                 groupNameDraft = canvasBlocks.firstOrNull { it.groupId == groupId && it.groupName.isNotBlank() }?.groupName.orEmpty()
                                             }
-                                        }, modifier = Modifier.fillMaxWidth()) { Text("نام گروه", fontSize = 11.sp) }
+                                        }, modifier = Modifier.weight(1f)) { Text("نام گروه", fontSize = 11.sp) }
+                                        OutlinedButton(onClick = {
+                                            val groupId = canvasBlocks.firstOrNull { it.id in selectedBlockIds && it.groupId.isNotBlank() }?.groupId
+                                            if (groupId != null) {
+                                                val palette = listOf("#DCE8FF", "#DDF5E5", "#FFE8CC", "#EDE1FF")
+                                                val current = canvasBlocks.firstOrNull { it.groupId == groupId }?.groupColor.orEmpty()
+                                                val nextColor = palette[(palette.indexOf(current) + 1).mod(palette.size)]
+                                                recordCanvasHistory()
+                                                val next = canvasBlocks.map { block -> if (block.groupId == groupId) block.copy(groupColor = nextColor) else block }
+                                                canvasBlocks = next
+                                                saveCanvas(context, next)
+                                                persistWorkspace(updatedBlocks = next)
+                                            }
+                                        }, modifier = Modifier.weight(1f)) { Text("رنگ گروه", fontSize = 11.sp) }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf("چپ" to "left", "مرکز افقی" to "centerH", "راست" to "right").forEach { (label, mode) ->
@@ -2396,13 +2412,20 @@ private fun AppStudioApp() {
                                     Text("ترتیب فهرست از پایین‌ترین لایه تا بالاترین لایه است.", color = Color(0xFF64748B), fontSize = 10.sp)
                                     canvasBlocks.forEachIndexed { index, layer ->
                                         val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
-                                        Card(modifier = Modifier.fillMaxWidth().clickable { selectedBlock = index; selectedBlockIds = setOf(layer.id); multiSelectMode = false }, colors = CardDefaults.cardColors(containerColor = if (active) Color(0xFFEAF0FF) else Color(0xFFF7F8FC)), shape = RoundedCornerShape(12.dp)) {
+                                        Card(modifier = Modifier.fillMaxWidth().clickable { selectedBlock = index; selectedBlockIds = setOf(layer.id); multiSelectMode = false }, colors = CardDefaults.cardColors(containerColor = when {
+                                                active -> Color(0xFFEAF0FF)
+                                                layer.groupColor == "#DCE8FF" -> Color(0xFFDCE8FF)
+                                                layer.groupColor == "#DDF5E5" -> Color(0xFFDDF5E5)
+                                                layer.groupColor == "#FFE8CC" -> Color(0xFFFFE8CC)
+                                                layer.groupColor == "#EDE1FF" -> Color(0xFFEDE1FF)
+                                                else -> Color(0xFFF7F8FC)
+                                            }), shape = RoundedCornerShape(12.dp)) {
                                             Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     Text("${index + 1}", color = Color(0xFF64748B), fontSize = 10.sp)
                                                     Column(Modifier.weight(1f)) {
                                                         Text(layer.layerName.ifBlank { layer.text.ifBlank { layer.kind } }, color = Color(0xFF17233C), fontSize = 12.sp, maxLines = 1)
-                                                        Text("${layer.kind}  ${if (layer.groupId.isBlank()) "" else "· عضو گروه"}", color = Color(0xFF8792A8), fontSize = 9.sp)
+                                                        Text("${layer.kind}  ${if (layer.groupId.isBlank()) "" else "· " + layer.groupName.ifBlank { "عضو گروه" }}", color = Color(0xFF8792A8), fontSize = 9.sp)
                                                     }
                                                     if (layer.groupId.isNotBlank()) {
                                                         val groupMembers = canvasBlocks.filter { it.groupId == layer.groupId }
@@ -2422,7 +2445,7 @@ private fun AppStudioApp() {
                                                         }
                                                         TextButton(onClick = {
                                                             val memberIds = groupMembers.map { it.id }.toSet()
-                                                            val next = canvasBlocks.map { block -> if (block.id in memberIds) block.copy(groupId = "") else block }
+                                                            val next = canvasBlocks.map { block -> if (block.id in memberIds) block.copy(groupId = "", groupName = "", groupColor = "") else block }
                                                             recordCanvasHistory(); canvasBlocks = next; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
                                                             selectedBlockIds = memberIds; selectedBlock = next.indexOfFirst { it.id in memberIds }; multiSelectMode = true
                                                         }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("لغو گروه", fontSize = 10.sp) }
