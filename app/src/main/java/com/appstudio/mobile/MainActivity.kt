@@ -197,6 +197,25 @@ private fun distributeCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Se
     }
 }
 
+private fun moveCanvasLayerUnit(blocks: List<CanvasBlock>, layerId: String, direction: Int): List<CanvasBlock> {
+    if (direction == 0) return blocks
+    val units = blocks.indices
+        .groupBy { index ->
+            val block = blocks[index]
+            block.groupId.takeIf { it.isNotBlank() }?.let { "group:$it" } ?: "single:${block.id}"
+        }
+        .values
+        .map { it.sorted() }
+        .sortedBy { it.firstOrNull() ?: Int.MAX_VALUE }
+        .toMutableList()
+    val sourceUnit = units.indexOfFirst { indices -> indices.any { blocks[it].id == layerId } }
+    val targetUnit = sourceUnit + direction.coerceIn(-1, 1)
+    if (sourceUnit !in units.indices || targetUnit !in units.indices) return blocks
+    val moving = units.removeAt(sourceUnit)
+    units.add(targetUnit, moving)
+    return units.flatten().map { blocks[it] }
+}
+
 private fun colorFromHex(value: String): Color = try {
     Color(android.graphics.Color.parseColor(value))
 } catch (_: Exception) { Color(0xFF172033) }
@@ -2481,7 +2500,7 @@ private fun AppStudioApp() {
                                         }
                                         if (layer.groupId.isBlank() || layer.groupId !in collapsedGroupIds) {
                                             val active = selectedBlockIds.contains(layer.id) || selectedBlock == index
-                                            Card(modifier = Modifier.fillMaxWidth().clickable { selectedBlock = index; selectedBlockIds = setOf(layer.id); multiSelectMode = false }, colors = CardDefaults.cardColors(containerColor = when {
+                                            Card(modifier = Modifier.fillMaxWidth().clickable {\n                                                if (multiSelectMode) {\n                                                    val nextSelection = selectedBlockIds.toMutableSet().also { ids -> if (layer.id in ids) ids.remove(layer.id) else ids.add(layer.id) }\n                                                    selectedBlockIds = nextSelection\n                                                    selectedBlock = nextSelection.firstOrNull()?.let { id -> canvasBlocks.indexOfFirst { it.id == id } } ?: -1\n                                                } else {\n                                                    selectedBlock = index; selectedBlockIds = setOf(layer.id)\n                                                }\n                                            }, colors = CardDefaults.cardColors(containerColor = when {
                                                 active -> Color(0xFFEAF0FF)
                                                 layer.groupColor == "#DCE8FF" -> Color(0xFFDCE8FF)
                                                 layer.groupColor == "#DDF5E5" -> Color(0xFFDDF5E5)
@@ -2533,14 +2552,22 @@ private fun AppStudioApp() {
                                                         val groupLocked = if (layer.groupId.isBlank()) layer.locked else canvasBlocks.filter { it.groupId == layer.groupId }.all { it.locked }
                                                         Text(if (groupLocked) "🔒" else "🔓", fontSize = 11.sp)
                                                     }
-                                                    TextButton(onClick = { if (index > 0) {
-                                                        recordCanvasHistory(); val next = canvasBlocks.toMutableList(); val item = next.removeAt(index); next.add(index - 1, item)
-                                                        canvasBlocks = next; selectedBlock = index - 1; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
-                                                    } }, enabled = index > 0, contentPadding = PaddingValues(horizontal = 3.dp)) { Text("↑", fontSize = 14.sp) }
-                                                    TextButton(onClick = { if (index < canvasBlocks.lastIndex) {
-                                                        recordCanvasHistory(); val next = canvasBlocks.toMutableList(); val item = next.removeAt(index); next.add(index + 1, item)
-                                                        canvasBlocks = next; selectedBlock = index + 1; saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
-                                                    } }, enabled = index < canvasBlocks.lastIndex, contentPadding = PaddingValues(horizontal = 3.dp)) { Text("↓", fontSize = 14.sp) }
+                                                    TextButton(onClick = {
+                                                        val next = moveCanvasLayerUnit(canvasBlocks, layer.id, -1)
+                                                        if (next != canvasBlocks) {
+                                                            recordCanvasHistory(); canvasBlocks = next
+                                                            selectedBlock = next.indexOfFirst { it.id == layer.id }
+                                                            saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                        }
+                                                    }, enabled = canvasBlocks.take(index).none { previous -> if (layer.groupId.isBlank()) previous.id == layer.id else previous.groupId == layer.groupId }, contentPadding = PaddingValues(horizontal = 3.dp)) { Text("↑", fontSize = 14.sp) }
+                                                    TextButton(onClick = {
+                                                        val next = moveCanvasLayerUnit(canvasBlocks, layer.id, 1)
+                                                        if (next != canvasBlocks) {
+                                                            recordCanvasHistory(); canvasBlocks = next
+                                                            selectedBlock = next.indexOfFirst { it.id == layer.id }
+                                                            saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
+                                                        }
+                                                    }, enabled = canvasBlocks.drop(index + 1).none { following -> if (layer.groupId.isBlank()) following.id == layer.id else following.groupId == layer.groupId }, contentPadding = PaddingValues(horizontal = 3.dp)) { Text("↓", fontSize = 14.sp) }
                                                 }
                                                 if (editingLayerId == layer.id) {
                                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
