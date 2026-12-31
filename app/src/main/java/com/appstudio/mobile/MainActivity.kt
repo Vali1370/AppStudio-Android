@@ -925,7 +925,6 @@ private fun AppStudioApp() {
     var groupNameDraft by remember { mutableStateOf("") }
     var layersPanelExpanded by remember { mutableStateOf(true) }
     var collapsedGroupIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var draggingLayerId by remember { mutableStateOf<String?>(null) }
     var dropTargetLayerId by remember { mutableStateOf<String?>(null) }
     var pendingLayerDropDirection by remember { mutableIntStateOf(0) }
     var verticalAlignmentGuide by remember { mutableStateOf(false) }
@@ -2504,8 +2503,7 @@ private fun AppStudioApp() {
                                                     var groupDragDistance = 0f
                                                     Text("⠿", color = Color(0xFF315FEA), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
-                                                            onDragStart = { groupDragDistance = 0f; draggingLayerId = layer.id; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
-                                                        ,
+                                                            onDragStart = { groupDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
                                                             onDragEnd = {
                                                                 val direction = pendingLayerDropDirection
                                                                 if (direction != 0) {
@@ -2517,7 +2515,7 @@ private fun AppStudioApp() {
                                                                         saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
                                                                     }
                                                                 }
-                                                                draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0
+                                                                dropTargetLayerId = null; pendingLayerDropDirection = 0
                                                             },
                                                             onDragCancel = { draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
