@@ -2566,7 +2566,7 @@ private fun AppStudioApp() {
                                                     var layerDragDistance = 0f
                                                     Text("⠿", color = Color(0xFF64748B), fontSize = 20.sp, modifier = Modifier.pointerInput(layer.id) {
                                                         detectDragGesturesAfterLongPress(
-                                                            onDragStart = { layerDragDistance = 0f; draggingLayerId = layer.id; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
+                                                            onDragStart = { layerDragDistance = 0f; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
                                                         ,
                                                             onDragEnd = {
                                                                 val direction = pendingLayerDropDirection
@@ -2579,9 +2579,9 @@ private fun AppStudioApp() {
                                                                         saveCanvas(context, next); persistWorkspace(updatedBlocks = next)
                                                                     }
                                                                 }
-                                                                draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0
+                                                                dropTargetLayerId = null; pendingLayerDropDirection = 0
                                                             },
-                                                            onDragCancel = { draggingLayerId = null; dropTargetLayerId = null; pendingLayerDropDirection = 0 }
+                                                            onDragCancel = { dropTargetLayerId = null; pendingLayerDropDirection = 0 }
                                                         ) { change, dragAmount ->
                                                             change.consume()
                                                             layerDragDistance += dragAmount.y
