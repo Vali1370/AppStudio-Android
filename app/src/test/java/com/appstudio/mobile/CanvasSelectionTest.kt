@@ -116,14 +116,16 @@ class CanvasSelectionTest {
         val blocks = listOf(
             positioned("a", 20, 20, groupId = "locked-group"),
             positioned("b", 40, 35, groupId = "locked-group", locked = true),
-            positioned("c", 100, 70)
+            positioned("c", 100, 70),
+            positioned("d", 150, 90)
         )
 
-        val aligned = alignCanvasSelection(blocks, setOf("a", "c"), "left")
+        val aligned = alignCanvasSelection(blocks, setOf("a", "c", "d"), "left")
 
         assertEquals(20, aligned[0].xDp)
         assertEquals(40, aligned[1].xDp)
-        assertEquals(20, aligned[2].xDp)
+        assertEquals(100, aligned[2].xDp)
+        assertEquals(100, aligned[3].xDp)
     }
 
     @Test
