@@ -2353,106 +2353,73 @@ private fun AppStudioApp() {
                                             if (block.locked) {
                                                 Icon(Icons.Default.Lock, contentDescription = "جزء قفل‌شده", tint = Color(0xFF315FEA), modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp))
                                             }
-                                            val multiResizeHandle = multiSelectMode && selectedBlockIds.size > 1
-                                            val showResizeHandle = selected && !block.locked &&
-                                                (!multiResizeHandle || block.id == selectedBlockIds.lastOrNull())
-                                            if (showResizeHandle) {
-                                                val resizeHandles = listOf(
-                                                    Alignment.TopStart to "top-left",
-                                                    Alignment.TopCenter to "top",
-                                                    Alignment.TopEnd to "top-right",
-                                                    Alignment.CenterStart to "left",
-                                                    Alignment.CenterEnd to "right",
-                                                    Alignment.BottomStart to "bottom-left",
-                                                    Alignment.BottomCenter to "bottom",
-                                                    Alignment.BottomEnd to "bottom-right"
-                                                )
-                                                resizeHandles.forEach { (handleAlignment, handle) ->
-                                                    Box(Modifier.align(handleAlignment).size(if (handleAlignment == Alignment.CenterStart || handleAlignment == Alignment.CenterEnd || handleAlignment == Alignment.TopCenter || handleAlignment == Alignment.BottomCenter) 13.dp else 17.dp)
-                                                        .background(Color(0xFF315FEA), RoundedCornerShape(4.dp))
-                                                        .pointerInput(block.id, index, selectedBlockIds, multiSelectMode, handle, "resize") {
-                                                            var initialBlocks = emptyList<CanvasBlock>()
-                                                            var resizeIndices = emptyList<Int>()
-                                                            var totalDragX = 0f
-                                                            var totalDragY = 0f
-                                                            val fromLeft = handle.contains("left")
-                                                            val fromRight = handle.contains("right")
-                                                            val fromTop = handle.startsWith("top")
-                                                            val fromBottom = handle.startsWith("bottom")
-                                                            val horizontal = fromLeft || fromRight
-                                                            val vertical = fromTop || fromBottom
-                                                            val corner = horizontal && vertical
-                                                            detectDragGestures(
-                                                                onDragStart = {
-                                                                    recordCanvasHistory()
-                                                                    initialBlocks = canvasBlocks.toList()
-                                                                    resizeIndices = if (multiSelectMode && selectedBlockIds.size > 1) {
-                                                                        editableSelectionUnits(initialBlocks, selectedBlockIds).flatten()
-                                                                    } else listOf(index)
-                                                                    totalDragX = 0f
-                                                                    totalDragY = 0f
-                                                                }
-                                                            ) { change, dragAmount ->
-                                                                change.consume()
-                                                                totalDragX += dragAmount.x / density.density
-                                                                totalDragY += dragAmount.y / density.density
-                                                                if (resizeIndices.isEmpty()) return@detectDragGestures
-                                                                val left = resizeIndices.minOf { initialBlocks[it].xDp }
-                                                                val topBound = resizeIndices.minOf { memberIndex ->
-                                                                    val member = initialBlocks[memberIndex]
-                                                                    if (member.yDp < 0) 34 + memberIndex * 64 else member.yDp
-                                                                }
-                                                                val right = resizeIndices.maxOf { initialBlocks[it].xDp + initialBlocks[it].widthDp }
-                                                                val bottom = resizeIndices.maxOf { memberIndex ->
-                                                                    val member = initialBlocks[memberIndex]
-                                                                    (if (member.yDp < 0) 34 + memberIndex * 64 else member.yDp) + member.heightDp
-                                                                }
-                                                                val boundsWidth = (right - left).coerceAtLeast(1)
-                                                                val boundsHeight = (bottom - topBound).coerceAtLeast(1)
-                                                                val minScaleX = resizeIndices.maxOf { 80f / initialBlocks[it].widthDp.coerceAtLeast(1) }
-                                                                val maxScaleX = resizeIndices.minOf { 230f / initialBlocks[it].widthDp.coerceAtLeast(1) }
-                                                                val minScaleY = resizeIndices.maxOf { 36f / initialBlocks[it].heightDp.coerceAtLeast(1) }
-                                                                val maxScaleY = resizeIndices.minOf { 180f / initialBlocks[it].heightDp.coerceAtLeast(1) }
-                                                                var scaleX = if (horizontal) ((boundsWidth + if (fromLeft) -totalDragX else totalDragX) / boundsWidth).coerceIn(minScaleX, maxScaleX) else 1f
-                                                                var scaleY = if (vertical) ((boundsHeight + if (fromTop) -totalDragY else totalDragY) / boundsHeight).coerceIn(minScaleY, maxScaleY) else 1f
-                                                                if (corner) {
-                                                                    val minUniform = maxOf(minScaleX, minScaleY)
-                                                                    val maxUniform = minOf(maxScaleX, maxScaleY)
-                                                                    val requested = if (kotlin.math.abs(scaleX - 1f) >= kotlin.math.abs(scaleY - 1f)) scaleX else scaleY
-                                                                    scaleX = requested.coerceIn(minUniform, maxUniform)
-                                                                    scaleY = scaleX
-                                                                }
-                                                                val resized = initialBlocks.toMutableList()
-                                                                resizeIndices.forEach { memberIndex ->
-                                                                    val member = initialBlocks[memberIndex]
-                                                                    val memberTop = if (member.yDp < 0) 34 + memberIndex * 64 else member.yDp
-                                                                    val anchorLeft = if (fromLeft) right else left
-                                                                    val anchorTop = if (fromTop) bottom else topBound
-                                                                    val newWidth = (member.widthDp * scaleX).toInt().coerceIn(80, 230)
-                                                                    val newHeight = (member.heightDp * scaleY).toInt().coerceIn(36, 180)
-                                                                    val newX = anchorLeft + (member.xDp - anchorLeft) * scaleX
-                                                                    val newY = anchorTop + (memberTop - anchorTop) * scaleY
-                                                                    resized[memberIndex] = member.copy(
-                                                                        xDp = newX.toInt().coerceIn(0, 245 - newWidth.coerceAtMost(220)),
-                                                                        yDp = newY.toInt().coerceIn(24, 390),
-                                                                        widthDp = newWidth,
-                                                                        heightDp = newHeight
-                                                                    )
-                                                                }
-                                                                canvasBlocks = resized
-                                                                saveCanvas(context, resized)
-                                                                persistWorkspace(updatedBlocks = resized)
-                                                            }
-                                                        }, contentAlignment = Alignment.Center) {
-                                                        if (handle == "bottom-right") {
-                                                            Icon(Icons.Default.OpenInFull, null, tint = Color.White, modifier = Modifier.size(11.dp))
-                                                        } else {
-                                                            Box(Modifier.size(5.dp).background(Color.White, CircleShape))
-                                                        }
                                                     }
                                                 }
                                             }
                                         }
+                                        }
+                                    }
+                                    val selectedResizeIndices = editableSelectionUnits(canvasBlocks, selectedBlockIds).flatten().distinct().filter { canvasBlocks[it].visible }
+                                    val selectionBounds = selectedResizeIndices.takeIf { selectedBlockIds.isNotEmpty() && it.isNotEmpty() }?.let { indices ->
+                                        val left = indices.minOf { canvasBlocks[it].xDp }
+                                        val top = indices.minOf { idx -> if (canvasBlocks[idx].yDp < 0) 34 + idx * 64 else canvasBlocks[idx].yDp }
+                                        val right = indices.maxOf { canvasBlocks[it].xDp + canvasBlocks[it].widthDp }
+                                        val bottom = indices.maxOf { idx -> (if (canvasBlocks[idx].yDp < 0) 34 + idx * 64 else canvasBlocks[idx].yDp) + canvasBlocks[idx].heightDp }
+                                        listOf(left, top, right - left, bottom - top)
+                                    }
+                                    if (selectionBounds != null) {
+                                        val left = selectionBounds[0]; val top = selectionBounds[1]
+                                        val boundsWidth = selectionBounds[2].coerceAtLeast(1); val boundsHeight = selectionBounds[3].coerceAtLeast(1)
+                                        val canResize = selectedResizeIndices.any { !canvasBlocks[it].locked } &&
+                                            selectedResizeIndices.none { idx -> canvasBlocks[idx].groupId.isNotBlank() && canvasBlocks.any { it.groupId == canvasBlocks[idx].groupId && it.locked } }
+                                        Box(Modifier.offset(x = left.dp, y = top.dp).width(boundsWidth.dp).height(boundsHeight.dp)
+                                            .border(2.dp, Color(0xFF315FEA), RoundedCornerShape(3.dp))) {
+                                            if (canResize) {
+                                                val handles = listOf(Alignment.TopStart to "top-left", Alignment.TopCenter to "top", Alignment.TopEnd to "top-right",
+                                                    Alignment.CenterStart to "left", Alignment.CenterEnd to "right", Alignment.BottomStart to "bottom-left",
+                                                    Alignment.BottomCenter to "bottom", Alignment.BottomEnd to "bottom-right")
+                                                handles.forEach { (alignment, handle) ->
+                                                    Box(Modifier.align(alignment).size(15.dp).background(Color(0xFF315FEA), RoundedCornerShape(4.dp))
+                                                        .pointerInput(selectedBlockIds, multiSelectMode, handle) {
+                                                            var initial = emptyList<CanvasBlock>(); var indices = emptyList<Int>()
+                                                            var dx = 0f; var dy = 0f
+                                                            val fl = handle.contains("left"); val fr = handle.contains("right")
+                                                            val ft = handle.startsWith("top"); val fb = handle.startsWith("bottom")
+                                                            val horizontal = fl || fr; val vertical = ft || fb; val corner = horizontal && vertical
+                                                            detectDragGestures(onDragStart = {
+                                                                recordCanvasHistory(); initial = canvasBlocks.toList()
+                                                                indices = editableSelectionUnits(initial, selectedBlockIds).flatten().distinct()
+                                                                dx = 0f; dy = 0f
+                                                            }) { change, amount ->
+                                                                change.consume(); dx += amount.x / density.density; dy += amount.y / density.density
+                                                                if (indices.isEmpty()) return@detectDragGestures
+                                                                val l = indices.minOf { initial[it].xDp }
+                                                                val t = indices.minOf { i -> if (initial[i].yDp < 0) 34 + i * 64 else initial[i].yDp }
+                                                                val r = indices.maxOf { initial[it].xDp + initial[it].widthDp }
+                                                                val b = indices.maxOf { i -> (if (initial[i].yDp < 0) 34 + i * 64 else initial[i].yDp) + initial[i].heightDp }
+                                                                val bw = (r-l).coerceAtLeast(1); val bh = (b-t).coerceAtLeast(1)
+                                                                val minX = indices.maxOf { 80f / initial[it].widthDp.coerceAtLeast(1) }
+                                                                val maxX = indices.minOf { 230f / initial[it].widthDp.coerceAtLeast(1) }
+                                                                val minY = indices.maxOf { 36f / initial[it].heightDp.coerceAtLeast(1) }
+                                                                val maxY = indices.minOf { 180f / initial[it].heightDp.coerceAtLeast(1) }
+                                                                var sx = if (horizontal) ((bw + if (fl) -dx else dx) / bw).coerceIn(minX,maxX) else 1f
+                                                                var sy = if (vertical) ((bh + if (ft) -dy else dy) / bh).coerceIn(minY,maxY) else 1f
+                                                                if (corner) { val low=maxOf(minX,minY); val high=minOf(maxX,maxY); sx=(if (kotlin.math.abs(sx-1f)>=kotlin.math.abs(sy-1f)) sx else sy).coerceIn(low,high); sy=sx }
+                                                                val next=initial.toMutableList()
+                                                                indices.forEach { i ->
+                                                                    val item=initial[i]; val itemTop=if(item.yDp<0) 34+i*64 else item.yDp
+                                                                    val anchorX=if(fl) r else l; val anchorY=if(ft) b else t
+                                                                    val w=(item.widthDp*sx).toInt().coerceIn(80,230); val h=(item.heightDp*sy).toInt().coerceIn(36,180)
+                                                                    next[i]=item.copy(xDp=(anchorX+(item.xDp-anchorX)*sx).toInt().coerceIn(0,245-w.coerceAtMost(220)),
+                                                                        yDp=(anchorY+(itemTop-anchorY)*sy).toInt().coerceIn(24,390),widthDp=w,heightDp=h)
+                                                                }
+                                                                canvasBlocks=next; saveCanvas(context,next); persistWorkspace(updatedBlocks=next)
+                                                            }
+                                                        }, contentAlignment = Alignment.Center) {
+                                                        Box(Modifier.size(5.dp).background(Color.White, CircleShape))
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                     if (verticalAlignmentGuide) {
