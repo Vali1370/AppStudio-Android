@@ -2356,9 +2356,6 @@ private fun AppStudioApp() {
                                                     }
                                                 }
                                             }
-                                        }
-                                        }
-                                    }
                                     val selectedResizeIndices = editableSelectionUnits(canvasBlocks, selectedBlockIds).flatten().distinct().filter { canvasBlocks[it].visible }
                                     val selectionBounds = selectedResizeIndices.takeIf { selectedBlockIds.isNotEmpty() && it.isNotEmpty() }?.let { indices ->
                                         val left = indices.minOf { canvasBlocks[it].xDp }
