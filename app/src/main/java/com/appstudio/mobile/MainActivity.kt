@@ -150,7 +150,7 @@ internal fun editableSelectionUnits(blocks: List<CanvasBlock>, selectedIds: Set<
     return grouped.values.map { it.sorted() }
 }
 
-private fun alignCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>, alignment: String): List<CanvasBlock> {
+internal fun alignCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>, alignment: String): List<CanvasBlock> {
     val units = editableSelectionUnits(blocks, selectedIds)
     if (units.sumOf { it.size } < 2) return blocks
     val bounds = units.map { indices ->
@@ -189,7 +189,7 @@ private fun alignCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<Str
     }
 }
 
-private fun distributeCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>, horizontal: Boolean): List<CanvasBlock> {
+internal fun distributeCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Set<String>, horizontal: Boolean): List<CanvasBlock> {
     val units = editableSelectionUnits(blocks, selectedIds).sortedBy { indices ->
         if (horizontal) indices.minOf { blocks[it].xDp }
         else indices.minOf { if (blocks[it].yDp < 0) 34 + it * 64 else blocks[it].yDp }
@@ -222,12 +222,12 @@ private fun distributeCanvasSelection(blocks: List<CanvasBlock>, selectedIds: Se
     }
 }
 
-private fun moveCanvasLayerUnit(blocks: List<CanvasBlock>, layerId: String, direction: Int): List<CanvasBlock> {
+internal fun moveCanvasLayerUnit(blocks: List<CanvasBlock>, layerId: String, direction: Int): List<CanvasBlock> {
     if (direction == 0) return blocks
     val units = blocks.indices
         .groupBy { index ->
             val block = blocks[index]
-            block.groupId.takeIf { it.isNotBlank() }?.let { "group:$it" } ?: "single:${block.id}"
+            (block.groupId.isNotBlank()) to block.groupId.ifBlank { block.id }
         }
         .values
         .map { it.sorted() }
@@ -241,11 +241,11 @@ private fun moveCanvasLayerUnit(blocks: List<CanvasBlock>, layerId: String, dire
     return units.flatten().map { blocks[it] }
 }
 
-private fun moveCanvasLayerUnitToTarget(blocks: List<CanvasBlock>, layerId: String, targetId: String, direction: Int): List<CanvasBlock> {
+internal fun moveCanvasLayerUnitToTarget(blocks: List<CanvasBlock>, layerId: String, targetId: String, direction: Int): List<CanvasBlock> {
     val units = blocks.indices
         .groupBy { index ->
             val block = blocks[index]
-            block.groupId.takeIf { it.isNotBlank() }?.let { "group:$it" } ?: "single:${block.id}"
+            (block.groupId.isNotBlank()) to block.groupId.ifBlank { block.id }
         }
         .values.map { it.sorted() }.sortedBy { it.firstOrNull() ?: Int.MAX_VALUE }.toMutableList()
     val source = units.indexOfFirst { unit -> unit.any { blocks[it].id == layerId } }
@@ -259,11 +259,11 @@ private fun moveCanvasLayerUnitToTarget(blocks: List<CanvasBlock>, layerId: Stri
     return units.flatten().map { blocks[it] }
 }
 
-private fun canvasLayerUnitNeighborId(blocks: List<CanvasBlock>, layerId: String, direction: Int): String? {
+internal fun canvasLayerUnitNeighborId(blocks: List<CanvasBlock>, layerId: String, direction: Int): String? {
     val units = blocks.indices
         .groupBy { index ->
             val block = blocks[index]
-            block.groupId.takeIf { it.isNotBlank() }?.let { "group:$it" } ?: "single:${block.id}"
+            (block.groupId.isNotBlank()) to block.groupId.ifBlank { block.id }
         }
         .values.sortedBy { it.minOrNull() ?: Int.MAX_VALUE }
     val source = units.indexOfFirst { unit -> unit.any { blocks[it].id == layerId } }
