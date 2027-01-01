@@ -119,13 +119,13 @@ internal data class CanvasBlock(
 )
 
 
-private fun expandCanvasSelectionToGroups(blocks: List<CanvasBlock>, selectedIds: Set<String>): Set<String> {
+internal fun expandCanvasSelectionToGroups(blocks: List<CanvasBlock>, selectedIds: Set<String>): Set<String> {
     if (selectedIds.isEmpty()) return emptySet()
     val selectedGroupIds = blocks.filter { it.id in selectedIds && it.groupId.isNotBlank() }.map { it.groupId }.toSet()
     return blocks.filter { it.id in selectedIds || (it.groupId.isNotBlank() && it.groupId in selectedGroupIds) }.map { it.id }.toSet()
 }
 
-private fun canvasSelectionUnitCount(blocks: List<CanvasBlock>, selectedIds: Set<String>): Int {
+internal fun canvasSelectionUnitCount(blocks: List<CanvasBlock>, selectedIds: Set<String>): Int {
     val expandedIds = expandCanvasSelectionToGroups(blocks, selectedIds)
     return blocks.asSequence()
         .filter { it.id in expandedIds }
@@ -134,7 +134,7 @@ private fun canvasSelectionUnitCount(blocks: List<CanvasBlock>, selectedIds: Set
         .count()
 }
 
-private fun editableSelectionUnits(blocks: List<CanvasBlock>, selectedIds: Set<String>): List<List<Int>> {
+internal fun editableSelectionUnits(blocks: List<CanvasBlock>, selectedIds: Set<String>): List<List<Int>> {
     val expandedIds = selectedIds.toMutableSet()
     blocks.filter { it.id in selectedIds && it.groupId.isNotBlank() }
         .forEach { selected -> blocks.filter { it.groupId == selected.groupId }.forEach { expandedIds.add(it.id) } }
