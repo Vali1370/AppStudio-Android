@@ -2383,8 +2383,9 @@ private fun AppStudioApp() {
                                                 .then(if (selected) Modifier.border(2.dp, Color(0xFF3975F6), shape) else Modifier)
                                                 .clip(shape).background(colorFromHex(block.backgroundColor))
                                                 .then(if (!block.locked && (block.groupId.isBlank() || canvasBlocks.filter { it.groupId == block.groupId }.none { it.locked })) Modifier.pointerInput(block.id, index, selectedBlockIds, multiSelectMode) {
+                                                    var dragHistoryRecorded = false
                                                     detectDragGestures(
-                                                        onDragStart = { recordCanvasHistory() },
+                                                        onDragStart = { dragHistoryRecorded = false },
                                                         onDragEnd = { verticalAlignmentGuide = false; horizontalAlignmentGuide = false },
                                                         onDragCancel = { verticalAlignmentGuide = false; horizontalAlignmentGuide = false }
                                                     ) { change, dragAmount ->
@@ -2427,9 +2428,15 @@ private fun AppStudioApp() {
                                                                 yDp = if (horizontalAlignmentGuide) 220 - current.heightDp / 2 else proposedY
                                                             )
                                                         }
-                                                        canvasBlocks = moved
-                                                        saveCanvas(context, moved)
-                                                        persistWorkspace(updatedBlocks = moved)
+                                                        if (moved != canvasBlocks) {
+                                                            if (!dragHistoryRecorded) {
+                                                                recordCanvasHistory()
+                                                                dragHistoryRecorded = true
+                                                            }
+                                                            canvasBlocks = moved
+                                                            saveCanvas(context, moved)
+                                                            persistWorkspace(updatedBlocks = moved)
+                                                        }
                                                     }
                                                 } else Modifier)
                                                 .clickable {
