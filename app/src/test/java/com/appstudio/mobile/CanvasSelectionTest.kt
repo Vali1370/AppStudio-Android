@@ -72,4 +72,119 @@ class CanvasSelectionTest {
 
         assertEquals(listOf(listOf(2)), editableSelectionUnits(blocks, setOf("a", "c")))
     }
+
+    private fun positioned(
+        id: String,
+        x: Int,
+        y: Int,
+        width: Int = 10,
+        height: Int = 10,
+        groupId: String = "",
+        locked: Boolean = false
+    ) = CanvasBlock(
+        kind = "عنوان",
+        text = id,
+        id = id,
+        xDp = x,
+        yDp = y,
+        widthDp = width,
+        heightDp = height,
+        groupId = groupId,
+        locked = locked
+    )
+
+    @Test
+    fun aligningSelectionMovesWholeGroupAndPreservesMemberOffsets() {
+        val blocks = listOf(
+            positioned("a", 10, 20, groupId = "g"),
+            positioned("b", 30, 45, groupId = "g"),
+            positioned("c", 100, 80)
+        )
+
+        val aligned = alignCanvasSelection(blocks, setOf("a", "c"), "left")
+
+        assertEquals(10, aligned[0].xDp)
+        assertEquals(30, aligned[1].xDp)
+        assertEquals(25, aligned[1].xDp - aligned[0].xDp)
+        assertEquals(10, aligned[2].xDp)
+        assertEquals(20, aligned[0].yDp)
+        assertEquals(45, aligned[1].yDp)
+    }
+
+    @Test
+    fun lockedGroupIsNotMovedDuringAlignment() {
+        val blocks = listOf(
+            positioned("a", 20, 20, groupId = "locked-group"),
+            positioned("b", 40, 35, groupId = "locked-group", locked = true),
+            positioned("c", 100, 70)
+        )
+
+        val aligned = alignCanvasSelection(blocks, setOf("a", "c"), "left")
+
+        assertEquals(20, aligned[0].xDp)
+        assertEquals(40, aligned[1].xDp)
+        assertEquals(20, aligned[2].xDp)
+    }
+
+    @Test
+    fun distributingFewerThanThreeUnitsIsNoOp() {
+        val blocks = listOf(positioned("a", 0, 0), positioned("b", 80, 0))
+
+        assertEquals(blocks, distributeCanvasSelection(blocks, setOf("a", "b"), horizontal = true))
+    }
+
+    @Test
+    fun horizontalDistributionUsesEqualGapsBetweenThreeUnits() {
+        val blocks = listOf(
+            positioned("a", 0, 0),
+            positioned("b", 40, 0),
+            positioned("c", 100, 0)
+        )
+
+        val distributed = distributeCanvasSelection(blocks, setOf("a", "b", "c"), horizontal = true)
+
+        assertEquals(listOf(0, 50, 100), distributed.map { it.xDp })
+    }
+
+    @Test
+    fun movingLayerGroupKeepsItsMembersTogetherAndInOriginalOrder() {
+        val blocks = listOf(
+            positioned("a", 0, 0, groupId = "g"),
+            positioned("b", 0, 20, groupId = "g"),
+            positioned("c", 0, 40),
+            positioned("d", 0, 60)
+        )
+
+        val moved = moveCanvasLayerUnit(blocks, "a", 1)
+
+        assertEquals(listOf("c", "a", "b", "d"), moved.map { it.id })
+    }
+
+    @Test
+    fun movingLayerUnitToTargetSupportsBeforeAndAfter() {
+        val blocks = listOf(positioned("a", 0, 0), positioned("b", 0, 20), positioned("c", 0, 40))
+
+        assertEquals(
+            listOf("a", "c", "b"),
+            moveCanvasLayerUnitToTarget(blocks, "b", "c", direction = 1).map { it.id }
+        )
+        assertEquals(
+            listOf("b", "a", "c"),
+            moveCanvasLayerUnitToTarget(blocks, "b", "a", direction = -1).map { it.id }
+        )
+    }
+
+    @Test
+    fun layerNeighborResolvesTheAdjacentUnitAndTypedKeysDoNotCollide() {
+        val blocks = listOf(
+            positioned("group-member", 0, 0, groupId = "single:standalone"),
+            positioned("standalone", 0, 20),
+            positioned("last", 0, 40)
+        )
+
+        assertEquals("standalone", canvasLayerUnitNeighborId(blocks, "group-member", 1))
+        assertEquals("group-member", canvasLayerUnitNeighborId(blocks, "standalone", -1))
+        assertEquals(listOf("standalone", "group-member", "last"), moveCanvasLayerUnit(blocks, "group-member", 1).map { it.id })
+    }
+
 }
