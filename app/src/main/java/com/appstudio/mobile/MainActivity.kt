@@ -129,7 +129,7 @@ internal fun canvasSelectionUnitCount(blocks: List<CanvasBlock>, selectedIds: Se
     val expandedIds = expandCanvasSelectionToGroups(blocks, selectedIds)
     return blocks.asSequence()
         .filter { it.id in expandedIds }
-        .map { block -> block.groupId.takeIf { it.isNotBlank() } ?: "single:${block.id}" }
+        .map { block -> (block.groupId.isNotBlank()) to block.groupId.ifBlank { block.id } }
         .distinct()
         .count()
 }
@@ -143,7 +143,10 @@ internal fun editableSelectionUnits(blocks: List<CanvasBlock>, selectedIds: Set<
         block.id in expandedIds && !block.locked &&
             (block.groupId.isBlank() || blocks.none { it.groupId == block.groupId && it.locked })
     }
-    val grouped = eligible.groupBy { index -> blocks[index].groupId.ifBlank { "single:${blocks[index].id}" } }
+    val grouped = eligible.groupBy { index ->
+        val block = blocks[index]
+        (block.groupId.isNotBlank()) to block.groupId.ifBlank { block.id }
+    }
     return grouped.values.map { it.sorted() }
 }
 
