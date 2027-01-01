@@ -1012,6 +1012,8 @@ private fun CanvasGeometryPanel(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
 private fun AppStudioApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
