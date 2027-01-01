@@ -925,12 +925,19 @@ private fun applyCanvasGeometry(
     }
     val oldWidth = (right - left).coerceAtLeast(1)
     val oldHeight = (bottom - top).coerceAtLeast(1)
-    val newWidth = targetWidth.coerceIn(80, 230)
-    val newHeight = targetHeight.coerceIn(36, 390)
-    val newX = targetX.coerceIn(0, 245 - newWidth.coerceAtMost(220))
-    val newY = targetY.coerceIn(24, 430 - newHeight)
-    val scaleX = newWidth.toFloat() / oldWidth
-    val scaleY = newHeight.toFloat() / oldHeight
+
+    // Use one shared scale per axis. Clamping each child independently distorts
+    // the relative proportions of a multi-selection when a child hits a size limit.
+    val minScaleX = indices.maxOf { 80f / blocks[it].widthDp.coerceAtLeast(1) }
+    val maxScaleX = indices.minOf { 230f / blocks[it].widthDp.coerceAtLeast(1) }
+    val minScaleY = indices.maxOf { 36f / blocks[it].heightDp.coerceAtLeast(1) }
+    val maxScaleY = indices.minOf { 180f / blocks[it].heightDp.coerceAtLeast(1) }
+    val scaleX = (targetWidth.coerceAtLeast(1).toFloat() / oldWidth).coerceIn(minScaleX, maxScaleX)
+    val scaleY = (targetHeight.coerceAtLeast(1).toFloat() / oldHeight).coerceIn(minScaleY, maxScaleY)
+    val scaledBoundsWidth = (oldWidth * scaleX).toInt().coerceAtLeast(1)
+    val scaledBoundsHeight = (oldHeight * scaleY).toInt().coerceAtLeast(1)
+    val newX = targetX.coerceIn(0, (245 - scaledBoundsWidth.coerceAtMost(220)).coerceAtLeast(0))
+    val newY = targetY.coerceIn(24, (430 - scaledBoundsHeight).coerceAtLeast(24))
     val updated = blocks.toMutableList()
     indices.forEach { index ->
         val block = blocks[index]
@@ -946,7 +953,6 @@ private fun applyCanvasGeometry(
     }
     return updated
 }
-
 @Composable
 private fun CanvasGeometryPanel(
     blocks: List<CanvasBlock>,
