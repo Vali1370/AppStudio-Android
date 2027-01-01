@@ -1010,6 +1010,7 @@ private fun CanvasGeometryPanel(
             }
         }
     }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
