@@ -908,9 +908,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-
 private fun applyCanvasGeometry(
     blocks: List<CanvasBlock>,
     indices: List<Int>,
@@ -1009,7 +1006,6 @@ private fun CanvasGeometryPanel(
                 Text("${indices.size} لایهٔ قابل ویرایش · لایه‌های قفل‌شده از تغییر مستثنا هستند", color = Color(0xFF8792A8), fontSize = 10.sp)
             }
         }
-    }
     }
 }
 
