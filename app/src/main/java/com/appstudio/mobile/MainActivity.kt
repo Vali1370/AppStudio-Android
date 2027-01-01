@@ -2625,26 +2625,33 @@ private fun AppStudioApp() {
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilledTonalButton(onClick = {
-                                            recordCanvasHistory()
-                                            val group = java.util.UUID.randomUUID().toString()
                                             val relatedIds = canvasBlocks.filter { block ->
                                                 block.id in selectedBlockIds || (block.groupId.isNotBlank() && canvasBlocks.any { it.id in selectedBlockIds && it.groupId == block.groupId })
                                             }.map { it.id }.toSet()
+                                            val group = java.util.UUID.randomUUID().toString()
                                             val next = canvasBlocks.map { if (it.id in relatedIds) it.copy(groupId = group, groupName = "", groupColor = "") else it }
-                                            canvasBlocks = next
-                                            selectedBlockIds = relatedIds
-                                            saveCanvas(context, next)
-                                            persistWorkspace(updatedBlocks = next)
+                                            if (next != canvasBlocks) {
+                                                recordCanvasHistory()
+                                                canvasBlocks = next
+                                                selectedBlockIds = relatedIds
+                                                saveCanvas(context, next)
+                                                persistWorkspace(updatedBlocks = next)
+                                            }
                                             multiSelectMode = false
-                                        }, modifier = Modifier.weight(1f)) { Text("گروه‌بندی", fontSize = 11.sp) }
+                                        }, enabled = selectedBlockIds.size >= 2, modifier = Modifier.weight(1f)) { Text("گروه‌بندی", fontSize = 11.sp) }
                                         OutlinedButton(onClick = {
-                                            recordCanvasHistory()
-                                            val next = canvasBlocks.map { if (selectedBlockIds.contains(it.id)) it.copy(groupId = "", groupName = "", groupColor = "") else it }
-                                            canvasBlocks = next
-                                            saveCanvas(context, next)
-                                            persistWorkspace(updatedBlocks = next)
+                                            val relatedIds = canvasBlocks.filter { block ->
+                                                block.id in selectedBlockIds || (block.groupId.isNotBlank() && canvasBlocks.any { it.id in selectedBlockIds && it.groupId == block.groupId })
+                                            }.map { it.id }.toSet()
+                                            val next = canvasBlocks.map { if (it.id in relatedIds) it.copy(groupId = "", groupName = "", groupColor = "") else it }
+                                            if (next != canvasBlocks) {
+                                                recordCanvasHistory()
+                                                canvasBlocks = next
+                                                saveCanvas(context, next)
+                                                persistWorkspace(updatedBlocks = next)
+                                            }
                                             multiSelectMode = false
-                                        }, modifier = Modifier.weight(1f)) { Text("لغو گروه", fontSize = 11.sp) }
+                                        }, enabled = canvasBlocks.any { it.id in selectedBlockIds && it.groupId.isNotBlank() }, modifier = Modifier.weight(1f)) { Text("لغو گروه", fontSize = 11.sp) }
                                     }
                                      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         OutlinedButton(onClick = {
