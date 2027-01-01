@@ -2463,7 +2463,7 @@ private fun AppStudioApp() {
                                                     }
                                                 }
                                             }
-                                    val selectedResizeIndices = editableSelectionUnits(canvasBlocks, selectedBlockIds).flatten().distinct().filter { canvasBlocks[it].visible }
+                                    val selectedResizeIndices = editableSelectionUnits(canvasBlocks, selectedBlockIds).flatten().distinct()
                                     val selectionBounds = selectedResizeIndices.takeIf { selectedBlockIds.isNotEmpty() && it.isNotEmpty() }?.let { indices ->
                                         val left = indices.minOf { canvasBlocks[it].xDp }
                                         val top = indices.minOf { idx -> if (canvasBlocks[idx].yDp < 0) 34 + idx * 64 else canvasBlocks[idx].yDp }
@@ -2541,7 +2541,7 @@ private fun AppStudioApp() {
                             canvasBlocks.getOrNull(selectedBlock)?.let { setOf(it.id) } ?: emptySet()
                         }
                         val geometryIndices = editableSelectionUnits(canvasBlocks, geometrySelectionIds)
-                            .flatten().distinct().filter { canvasBlocks[it].visible }
+                            .flatten().distinct()
                         CanvasGeometryPanel(canvasBlocks, geometryIndices) { x, y, width, height ->
                             val next = applyCanvasGeometry(canvasBlocks, geometryIndices, x, y, width, height)
                             if (next != canvasBlocks) {
