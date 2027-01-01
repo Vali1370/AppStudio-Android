@@ -27,7 +27,8 @@ object ProjectPackageExporter {
         require(isValidVersionName(versionName)) { "نام نسخه فقط می‌تواند شامل حروف لاتین، عدد، نقطه، خط تیره و + باشد (حداکثر ۳۲ نویسه)." }
         require(versionCodeInput > 0) { "کد نسخه باید عدد صحیح مثبت باشد." }
         val safeLabel = appLabelInput.trim().ifBlank { project.name }.take(40)
-        val html = ProjectAssets.exportHtml(context, project.id, project.html)
+        val configuredHtml = AppStudioRuntimeSettings.inject(project.html, project.appSettings, project.id)
+        val html = ProjectAssets.exportHtml(context, project.id, configuredHtml)
         val assetEntries = ProjectAssets.exportEntries(context, project.id)
         val manifest = JSONObject()
             .put("format", "appstudio-android-project")
@@ -137,7 +138,7 @@ object ProjectPackageExporter {
                         compileSdk 35
                         defaultConfig {
                             applicationId '$packageId'
-                            minSdk 24
+                            minSdk 29
                             targetSdk 35
                             versionCode ${versionCodeInput}
                             versionName '$versionName'
@@ -160,6 +161,7 @@ object ProjectPackageExporter {
                 addText(zip, "app/src/main/AndroidManifest.xml", """
                     <?xml version="1.0" encoding="utf-8"?>
                     <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                        <uses-permission android:name="android.permission.INTERNET" />
                         <application
                             android:label="$appLabel"
                             android:icon="@drawable/ic_launcher"
@@ -356,7 +358,7 @@ object ProjectPackageExporter {
         }
 
         require(appGradle.contains("compileSdk 35") &&
-            appGradle.contains("minSdk 24") &&
+            appGradle.contains("minSdk 29") &&
             appGradle.contains("targetSdk 35")
         ) { "تنظیمات SDK در فایل Gradle خروجی معتبر نیست." }
     }
