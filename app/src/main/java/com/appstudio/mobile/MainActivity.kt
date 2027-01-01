@@ -910,6 +910,108 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
+
+private fun applyCanvasGeometry(
+    blocks: List<CanvasBlock>,
+    indices: List<Int>,
+    targetX: Int,
+    targetY: Int,
+    targetWidth: Int,
+    targetHeight: Int
+): List<CanvasBlock> {
+    if (indices.isEmpty()) return blocks
+    val left = indices.minOf { blocks[it].xDp }
+    val top = indices.minOf { index -> if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp }
+    val right = indices.maxOf { blocks[it].xDp + blocks[it].widthDp }
+    val bottom = indices.maxOf { index ->
+        (if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp) + blocks[index].heightDp
+    }
+    val oldWidth = (right - left).coerceAtLeast(1)
+    val oldHeight = (bottom - top).coerceAtLeast(1)
+    val newWidth = targetWidth.coerceIn(80, 230)
+    val newHeight = targetHeight.coerceIn(36, 390)
+    val newX = targetX.coerceIn(0, 245 - newWidth.coerceAtMost(220))
+    val newY = targetY.coerceIn(24, 430 - newHeight)
+    val scaleX = newWidth.toFloat() / oldWidth
+    val scaleY = newHeight.toFloat() / oldHeight
+    val updated = blocks.toMutableList()
+    indices.forEach { index ->
+        val block = blocks[index]
+        val oldBlockY = if (block.yDp < 0) 34 + index * 64 else block.yDp
+        val width = (block.widthDp * scaleX).toInt().coerceIn(80, 230)
+        val height = (block.heightDp * scaleY).toInt().coerceIn(36, 180)
+        updated[index] = block.copy(
+            xDp = (newX + (block.xDp - left) * scaleX).toInt().coerceIn(0, 245 - width.coerceAtMost(220)),
+            yDp = (newY + (oldBlockY - top) * scaleY).toInt().coerceIn(24, 430 - height),
+            widthDp = width,
+            heightDp = height
+        )
+    }
+    return updated
+}
+
+@Composable
+private fun CanvasGeometryPanel(
+    blocks: List<CanvasBlock>,
+    indices: List<Int>,
+    onApply: (Int, Int, Int, Int) -> Unit
+) {
+    val selectionKey = indices.joinToString("|") { blocks[it].id }
+    val bounds = remember(blocks, indices) {
+        if (indices.isEmpty()) null else {
+            val left = indices.minOf { blocks[it].xDp }
+            val top = indices.minOf { index -> if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp }
+            val right = indices.maxOf { blocks[it].xDp + blocks[it].widthDp }
+            val bottom = indices.maxOf { index ->
+                (if (blocks[index].yDp < 0) 34 + index * 64 else blocks[index].yDp) + blocks[index].heightDp
+            }
+            listOf(left, top, right - left, bottom - top)
+        }
+    }
+    var xText by remember { mutableStateOf("") }
+    var yText by remember { mutableStateOf("") }
+    var widthText by remember { mutableStateOf("") }
+    var heightText by remember { mutableStateOf("") }
+    LaunchedEffect(selectionKey, bounds) {
+        bounds?.let {
+            xText = it[0].toString()
+            yText = it[1].toString()
+            widthText = it[2].toString()
+            heightText = it[3].toString()
+        } ?: run {
+            xText = ""; yText = ""; widthText = ""; heightText = ""
+        }
+    }
+    val x = xText.toIntOrNull()
+    val y = yText.toIntOrNull()
+    val width = widthText.toIntOrNull()
+    val height = heightText.toIntOrNull()
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("تنظیم دقیق موقعیت و اندازه", color = Color(0xFF17233C), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            if (bounds == null) {
+                Text("برای ویرایش عددی، یک جزء یا چند جزء را انتخاب کن.", color = Color(0xFF64748B), fontSize = 11.sp)
+            } else {
+                Text("مقادیر مربوط به کادر کل انتخاب هستند؛ تغییر اندازه، چیدمان نسبی اجزا را حفظ می‌کند.", color = Color(0xFF64748B), fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(xText, { xText = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), label = { Text("X") }, singleLine = true)
+                    OutlinedTextField(yText, { yText = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), label = { Text("Y") }, singleLine = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(widthText, { widthText = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), label = { Text("عرض") }, singleLine = true)
+                    OutlinedTextField(heightText, { heightText = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), label = { Text("ارتفاع") }, singleLine = true)
+                }
+                Button(
+                    onClick = { if (x != null && y != null && width != null && height != null) onApply(x, y, width, height) },
+                    enabled = x != null && y != null && width != null && height != null,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("اعمال موقعیت و اندازه") }
+                Text("${indices.size} لایهٔ قابل ویرایش · لایه‌های قفل‌شده از تغییر مستثنا هستند", color = Color(0xFF8792A8), fontSize = 10.sp)
+            }
+        }
+    }
+}
+
 private fun AppStudioApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -2428,6 +2530,20 @@ private fun AppStudioApp() {
                                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).width(82.dp).height(4.dp).background(Color(0xFFCBD1DA), CircleShape))
                                 }
                                 Text("${canvasBlocks.size} جزء · برای جابه‌جایی بکش؛ گوشه آبی برای تغییر اندازه", color = Color(0xFF64748B), fontSize = 10.sp)
+                            }
+                        }
+                        val geometrySelectionIds = selectedBlockIds.ifEmpty {
+                            canvasBlocks.getOrNull(selectedBlock)?.let { setOf(it.id) } ?: emptySet()
+                        }
+                        val geometryIndices = editableSelectionUnits(canvasBlocks, geometrySelectionIds)
+                            .flatten().distinct().filter { canvasBlocks[it].visible }
+                        CanvasGeometryPanel(canvasBlocks, geometryIndices) { x, y, width, height ->
+                            val next = applyCanvasGeometry(canvasBlocks, geometryIndices, x, y, width, height)
+                            if (next != canvasBlocks) {
+                                recordCanvasHistory()
+                                canvasBlocks = next
+                                saveCanvas(context, next)
+                                persistWorkspace(updatedBlocks = next)
                             }
                         }
                         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
