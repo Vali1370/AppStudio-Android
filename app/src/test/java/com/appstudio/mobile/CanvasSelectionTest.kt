@@ -29,6 +29,17 @@ class CanvasSelectionTest {
     }
 
     @Test
+    fun groupIdsCannotCollideWithStandaloneSelectionKeys() {
+        val blocks = listOf(
+            block("a", "single:b"),
+            block("b")
+        )
+
+        assertEquals(2, canvasSelectionUnitCount(blocks, setOf("a", "b")))
+        assertEquals(listOf(listOf(0), listOf(1)), editableSelectionUnits(blocks, setOf("a", "b")))
+    }
+
+    @Test
     fun emptyOrUnknownSelectionDoesNotCreateUnits() {
         val blocks = listOf(block("a"), block("b", "group-1"))
 
