@@ -125,6 +125,15 @@ private fun expandCanvasSelectionToGroups(blocks: List<CanvasBlock>, selectedIds
     return blocks.filter { it.id in selectedIds || (it.groupId.isNotBlank() && it.groupId in selectedGroupIds) }.map { it.id }.toSet()
 }
 
+private fun canvasSelectionUnitCount(blocks: List<CanvasBlock>, selectedIds: Set<String>): Int {
+    val expandedIds = expandCanvasSelectionToGroups(blocks, selectedIds)
+    return blocks.asSequence()
+        .filter { it.id in expandedIds }
+        .map { block -> block.groupId.takeIf { it.isNotBlank() } ?: "single:${block.id}" }
+        .distinct()
+        .count()
+}
+
 private fun editableSelectionUnits(blocks: List<CanvasBlock>, selectedIds: Set<String>): List<List<Int>> {
     val expandedIds = selectedIds.toMutableSet()
     blocks.filter { it.id in selectedIds && it.groupId.isNotBlank() }
@@ -2645,7 +2654,7 @@ private fun AppStudioApp() {
                                                 persistWorkspace(updatedBlocks = next)
                                             }
                                             multiSelectMode = false
-                                        }, enabled = selectedBlockIds.size >= 2, modifier = Modifier.weight(1f)) { Text("گروه‌بندی", fontSize = 11.sp) }
+                                        }, enabled = canvasSelectionUnitCount(canvasBlocks, selectedBlockIds) >= 2, modifier = Modifier.weight(1f)) { Text("گروه‌بندی", fontSize = 11.sp) }
                                         OutlinedButton(onClick = {
                                             val relatedIds = canvasBlocks.filter { block ->
                                                 block.id in selectedBlockIds || (block.groupId.isNotBlank() && canvasBlocks.any { it.id in selectedBlockIds && it.groupId == block.groupId })
