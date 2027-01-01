@@ -3056,7 +3056,6 @@ private fun AppStudioApp() {
                                     Text("ابزارهای جزء انتخاب‌شده", color = Color(0xFF17233C), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         FilledTonalButton(onClick = {
-                                            recordCanvasHistory()
                                             val copy = selected.copy(id = java.util.UUID.randomUUID().toString(), xDp = (selected.xDp + 14).coerceAtMost(245 - selected.widthDp.coerceAtMost(220)), yDp = ((if (selected.yDp < 0) 34 + selectedBlock * 64 else selected.yDp) + 14).coerceAtMost(390))
                                             recordCanvasHistory()
                                             val next = canvasBlocks.toMutableList().also { it.add(selectedBlock + 1, copy) }
